@@ -7,7 +7,7 @@
    server/ui/js/23-explainer.js. Their review, the daily plan, posting and Results are the reels' own
    (py/studio/explainer.py); approving stays in Review. State is `var` (a render can run before this part loads). ---------- */
 var VX_TYPES = ["all", "reel", "walk", "explainer", "long", "vlog", "photo"];
-var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image", app: "phone" };
+var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image", app: "phone", picture: "sparkle", filmed: "clapper", drawn: "flower", facts: "list", brought: "download" };
 var vxSel = (() => { try { const v = localStorage.getItem("lc.vx.type"); return VX_TYPES.includes(v) ? v : "all"; } catch { return "all"; } })();
 var vxNewOpen = false, vxPerf = null, vxPerfAt = 0;
 
@@ -406,7 +406,8 @@ document.addEventListener("click", async (e) => {
 function btRows(rows) {
   return (rows || []).map((r) => ({ type: r.type, posted: r.posted || 0, posts: r.posts || 0,
     eng: r.youtube?.engaged ?? null, views: r.youtube?.views ?? null, ytN: r.youtube?.n || 0, kept: r.youtube?.kept ?? null,
-    plays: r.instagram?.plays ?? null, igN: r.instagram?.n || 0 }));
+    plays: r.instagram?.plays ?? null, igN: r.instagram?.n || 0, ...(r.facebook ? { fb: r.facebook.plays, fbN: r.facebook.n } : {}),
+    ...(r.youtube?.engagedN != null ? { engN: r.youtube.engagedN } : {}), ...(r.next ? { next: r.next } : {}), ...(r.forms?.length ? { forms: btRows(r.forms) } : {}) }));
 }
 /** The type with the highest median share kept, among types with ten Shorts or more, when two or more have that many
     (else null). 15 Dec 2026: "Most kept: Site walks" rested on four Shorts. */
@@ -420,16 +421,20 @@ function btHtml() {
   const out = (V.outsideTypes || []).map((r) => ({ type: r.kind === "timelapse" ? "lapse" : "elsewhere", posted: r.n, posts: r.n, eng: r.engaged ?? null, views: r.median, ytN: r.engagedN ?? r.n, kept: r.kept ?? null, plays: null, igN: 0, out: true }));
   const rows = [...btRows(V.byType), ...out].sort((a, b) => (b.eng ?? -1) - (a.eng ?? -1)), best = btBest(rows), num = (n) => Number(n).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
   const none = `<span class="meta" title="${esc(tr("bty.none"))}">–</span>`;
-  const most = (f) => Math.max(1, ...rows.map((r) => r[f] || 0));
-  const cell = (v, n, top, fmt = num) => (v == null ? none : `<span class="bt-bar" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b></span>`);
+  // Explainers stand above the ways they are made (31 Dec 2026): a filmed story and a film of facts are not one thing.
+  const all = rows.flatMap((r) => [r, ...(r.forms || []).map((f) => ({ ...f, sub: true }))]), fb = all.some((r) => r.fb != null);
+  const most = (f) => Math.max(1, ...all.map((r) => r[f] || 0));
+  // Under five videos a median says little: the number stays, greyed, with how many it rests on.
+  const cell = (v, n, top, fmt = num) => (v == null ? none : `<span class="bt-bar${n < 5 ? " few" : ""}" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b>${n < 5 ? `<small>${esc(tr("bty.few", { n }))}</small>` : ""}</span>`);
+  const ahead = (r) => (r.next ? `<span class="bt-next">${ico("cal", "sm")}${esc(tr("bty.next", { n: r.next.n, d: new Date(r.next.at).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", timeZone: audTz() }) }))}</span>` : "");
   // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
   const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))} ${why("bty.note")}</h2></div>
-    <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}"><th scope="row">${vxTag(r.type)}</th>
+    <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th>${fb ? `<th scope="col">${esc(tr("bty.fb"))}</th>` : ""}</tr></thead>
+    <tbody>${all.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}${r.sub ? " bt-sub" : ""}"><th scope="row">${vxTag(r.type)}${ahead(r)}</th>
       ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b title="${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}">${r.posted}</b></td>
-      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}</span>` : cell(r.eng, r.ytN, most("eng"))}</td>
-      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.ytN, most("kept"), (v) => `${v}%`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN, most("plays"))}</td>`
-      : `<td colspan="4" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
+      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}${r.ytN < 5 ? ` · ${esc(tr("bty.few", { n: r.ytN }))}` : ""}</span>` : cell(r.eng, r.engN ?? r.ytN, most("eng"))}</td>
+      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.engN ?? r.ytN, most("kept"), (v) => `${v}%`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN, most("plays"))}</td>${fb ? `<td data-l="${esc(tr("bty.fb"))}">${cell(r.fb, r.fbN, most("fb"))}</td>` : ""}`
+      : `<td colspan="${fb ? 5 : 4}" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
     ${best ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
   return matchMedia("(max-width: 700px)").matches ? `<details class="p30-fold"><summary>${esc(tr("bty.h"))}</summary>${bt}</details>` : bt;
 }

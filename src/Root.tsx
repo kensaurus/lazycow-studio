@@ -16,6 +16,7 @@ import { Vlog, VlogThumb, vlogFrames, type ThumbProps, type VlogProps } from "./
 import { Post, emptyPost } from "./Post";
 import { Explainer, ExplainerSheet, explainerFrames, sheetSize, type ExplainerProps, type SheetProps } from "./Explainer";
 import { ProductPreview, emptyProduct } from "./ProductPreview";
+import { Trick, emptyTrick, trickFrames } from "./trick";
 
 const emptyStory: StoryProps = { shots9x16: [], shots16x9: [], beats: [], handle: "@cafe.kumo", bed: null };
 
@@ -39,6 +40,9 @@ export const RemotionRoot: React.FC = () => (
       defaultProps={{ scenes: [] } as SheetProps}
       // As long as the film (rendered as a still at frame 0): a frame frozen past the composition's end reads as its last.
       calculateMetadata={({ props }) => ({ ...sheetSize(props), durationInFrames: explainerFrames(props, spec.fps) })} />
+    {/* A film carried by one picture idea (py/studio/trick.py): a capsule machine, a museum, torn paper, a turning board, records. */}
+    <Composition id="Trick-9x16" component={Trick} fps={spec.fps} width={1080} height={1920} durationInFrames={spec.fps} defaultProps={emptyTrick}
+      calculateMetadata={({ props }) => ({ durationInFrames: trickFrames(props, spec.fps) })} />
     {/* Product videos from an app's release kit (py/studio/product.py, docs/product-kit.md): size from the preset. */}
     <Composition id="ProductPreview" component={ProductPreview} fps={emptyProduct.preset.fps} width={emptyProduct.preset.width} height={emptyProduct.preset.height}
       durationInFrames={emptyProduct.durationInFrames} defaultProps={emptyProduct}

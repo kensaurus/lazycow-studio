@@ -153,6 +153,46 @@ const QUIET_HINT = {
     ja: "TikTokは、投稿した場所の近くの人に先に見せます。自分の国でスマホのTikTokアプリから1本投稿して比べてください。" },
 };
 
+const FAMILY = { "instagram-story": "instagram", "photo-story": "instagram" };
+const SILENT_DAYS = 14, BLIND_POSTS = 5;
+/**
+ * A network that posts went to and where nothing has gone out for two weeks, with nothing booked: why, and what to press.
+ * 30 Dec 2026: TikTok was taken out of the plan on 27 Nov and nobody asked again for five weeks (the owner did); X, which a
+ * person posts by hand, had been silent for 20 days. A stop on purpose is dismissed, and asked about again after 30 days.
+ * nets: {id: {off, hand}} (Accounts), plan: {on, networks}, told: networks another line speaks about already.
+ */
+export function silentProblems(posts = [], { nets = {}, plan = {}, told = [] } = {}, now = Date.now()) {
+  const seen = {};
+  for (const p of posts) {
+    const n = FAMILY[p.network] || p.network, at = Date.parse(p.at), s = (seen[n] ||= { out: 0, last: 0, next: false });
+    if (!Number.isFinite(at)) continue;
+    if (p.status === "posted" && at <= now && now - at < 120 * DAY) { s.out++; s.last = Math.max(s.last, at); }
+    if (SENT.has(p.status) && at > now) s.next = true;
+  }
+  return Object.entries(seen).filter(([n, s]) => s.out >= 3 && !s.next && now - s.last >= SILENT_DAYS * DAY && !told.includes(n)).map(([n, s]) => {
+    const name = netName(n), c = nets[n] || {}, day = new Date(s.last).toISOString();
+    const [en, ja, label, labelJa, href] = c.off ? [`${name} is switched off in Accounts.`, `${name}はアカウントの設定でオフになっています。`, "Open Accounts", "アカウントを開く", "#/accounts"]
+      : c.hand ? [`You post ${name} yourself: the video and its words wait in Post.`, `${name}は自分で投稿する設定です。動画と文章は「投稿」にあります。`, "Open Post", "投稿を開く", "#/posting"]
+        : plan.on === false ? ["The daily plan is off, so nothing is booked by itself.", "毎日の自動予約がオフなので、予約は入りません。", "Open Post", "投稿を開く", "#/posting"]
+          : !(plan.networks || []).includes(n) ? [`The daily plan leaves ${name} out.`, `毎日の自動予約に${name}が入っていません。`, "Open Post", "投稿を開く", "#/posting"]
+            : [`The daily plan found no video for ${name}.`, `毎日の自動予約で、${name}に出せる動画がありませんでした。`, "Open Review", "確認を開く", "#/review"];
+    return { id: `silent:${n}`, level: "amber", group: "posting", title: `Nothing goes out on ${name}`,
+      detail: `The last post was on ${when(day)}, and none is booked. ${en} Start again, or press Dismiss if you stopped on purpose: the studio asks again in 30 days.`,
+      fix: { label, href }, dismissable: true, again: 30,
+      ja: { title: `${name}に投稿していません`, detail: `最後の投稿は${whenJa(day)}で、予約もありません。${ja}再開するか、わざと止めている場合は「閉じる」を押してください。30日後にもう一度お知らせします。`, fix: labelJa } };
+  });
+}
+/** Networks the studio posts to without ever reading a number back: nobody can tell whether those posts work. */
+export function blindProblems(reach) {
+  const nets = (reach?.networks || []).filter((v) => !v.measured && v.out >= BLIND_POSTS).map((v) => v.network);
+  if (!nets.length) return [];
+  const names = nets.map(netName);
+  return [{ id: `blind:${nets.join("+")}`, level: "info", group: "numbers", title: `No numbers come back from ${names.join(" and ")}`,
+    detail: "The studio posts there but cannot read views or clicks, so it cannot tell you whether these posts work. Look at the network's own numbers once a month.",
+    fix: { label: "See the numbers", href: "#/results" }, dismissable: true, again: 30,
+    ja: { title: `${names.join("と")}の数字が届いていません`, detail: "投稿はしていますが、再生やクリックを読めないため、効果が分かりません。月に1度、そのサービスの画面で数字を確かめてください。", fix: "数字を見る" } }];
+}
+
 export function reachProblems(reach, { paused = true } = {}) {
   const out = [];
   for (const v of reach?.networks || []) {
@@ -183,6 +223,18 @@ export function reachProblems(reach, { paused = true } = {}) {
         ja: { title: paused ? `${name}はほとんど届いていません：予約を止めています` : `${name}はほとんど届いていません`,
           detail: `${name}の投稿${u.posts}件（${u.days}日間）は、1件あたり約${u.perPost}${views ? "再生" : "件のいいね・リポスト・返信"}でした。${paused ? `いまは自動の予約で${name}に新しい投稿を入れません。直近${u.days}日の投稿が10件を下回ったら、また試します（予約済みはそのまま）。` : ""}リールが届いているSNSに時間を使い、${name}にはそこ向けのものがあるときに手で投稿してください。`,
           fix: "数字を見る" },
+      });
+      continue;
+    }
+    if (!v?.stalled && v?.mostly) {  // most posts at 0 although one or two were seen (perf.reach "mostly", 30 Dec 2026: TikTok)
+      const n = v.network, name = netName(n), { posts: all, zero } = v.mostly, h = QUIET_HINT[n] || {};
+      out.push({
+        id: `mostly:${n}`, level: "amber", group: "numbers",
+        title: `${name} shows almost none of your posts`,
+        detail: `${zero} of your ${all} ${name} posts have 0 views. Zero means the network did not hand them out, not that people skipped them. ${h.en || `Check the account on ${name} for a restriction.`}`,
+        fix: { label: "See the numbers", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true, again: 30,
+        ja: { title: `${name}は投稿をほとんど表示していません`, detail: `${name}の投稿${all}件のうち${zero}件は再生が0です。0は、飛ばされたのではなく、配信されていないという意味です。${h.ja || `${name}でアカウントの制限を確かめてください。`}`,
+          fix: "数字を見る", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
       });
       continue;
     }
@@ -298,7 +350,7 @@ export function zoneProblem(zone, now = Date.now()) {
   };
 }
 
-export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, asks = null, now = Date.now() } = {}) {
+export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, asks = null, nets = null, plan = null, now = Date.now() } = {}) {
   const out = [backupProblem(backup), zoneProblem(zone, now)].filter(Boolean);
   // 1. Booked, but the reel is not approved (bookedUnapproved): what waits, and what goes out with its old video.
   for (const { slug, days, late, posts: list } of bookedUnapproved(posts, reviews, now)) {
@@ -456,6 +508,9 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
     });
   }
   out.push(...asksProblems(asks));
+  // 9. Silence: a network nothing has gone out on for two weeks, and one whose numbers never come back.
+  if (nets && plan) out.push(...silentProblems(posts, { nets, plan, told: (reach?.networks || []).filter((v) => reach.paused !== false && (v.stalled || v.unearned)).map((v) => v.network) }, now));
+  out.push(...blindProblems(reach));
   return sort(out);
 }
 
@@ -632,7 +687,7 @@ export function createStore(file, { now = () => Date.now(), saveTo = null } = {}
       for (const [id, it] of Object.entries(state.items)) if (it.source === "check" && !ids.has(id)) delete state.items[id];
       for (const f of found) {
         const old = state.items[f.id];
-        state.items[f.id] = { ...f, source: "check", first: old?.first || stamp(), last: stamp(), dismissed: old?.dismissed && old.detail === f.detail ? old.dismissed : null };
+        state.items[f.id] = { ...f, source: "check", first: old?.first || stamp(), last: stamp(), dismissed: old?.dismissed && old.detail === f.detail && !(f.again && now() - Date.parse(old.dismissed) > f.again * DAY) ? old.dismissed : null };
       }
       save();
       return JSON.stringify(this.open()) !== before;

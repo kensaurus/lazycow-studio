@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
-  lineAccount, lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, xLabel, xPicker, xUploaded, zonedIso,
+  ownBrowsers, tiktokHeard, tiktokRowAt, tiktokRows, onSite, wrongTikTok, linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
+  lineAccount, lineRadios, missingLines, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -210,6 +210,13 @@ test("30 Nov 2026: a borrowed text is re-tagged for its network and keeps the re
   assert.match(server, /String\(ch\.post \|\| ""\)\.replace\(\/utm_source=\[a-z-\]\+\/g, `utm_source=\$\{net\}`\)/);
   assert.equal("x?utm_source=threads&utm_medium=social&utm_campaign=a-1".replace(/utm_source=[a-z-]+/g, "utm_source=bluesky"),
     "x?utm_source=bluesky&utm_medium=social&utm_campaign=a-1");
+});
+
+test("missingLines names every line of a caption the box does not hold", () => {
+  const body = "12月の朝、除雪機で飛ばした雪です。\n何味にしますか？\n\nHow about  melon?";
+  assert.deepEqual(missingLines("12月の朝、除雪機で飛ばした雪です。\n\n#雪 ", body), ["何味にしますか？", "How about  melon?"]);
+  assert.deepEqual(missingLines("12月の朝、除雪機で飛ばした雪です。\n何味に\u200bしますか？\nHow about melon? #雪", body), []);
+  assert.deepEqual(missingLines("", ""), []);
 });
 
 test("splitTags separates trailing hashtag lines for TikTok", () => {
@@ -706,4 +713,85 @@ test("every 'may not have been scheduled' says so to the posting log too", () =>
   const lines = src.split("\n").filter((l) => /may not have been scheduled|probably not go out/.test(l));
   assert.ok(lines.length >= 7);
   for (const l of lines) assert.match(l, /return unsure\(/, l.trim().slice(0, 100));
+});
+
+test("a network's own browser is read only from an address on this computer", () => {
+  const env = { STUDIO_BROWSER_TIKTOK: "http://127.0.0.1:9444/", STUDIO_BROWSER_X: "http://192.168.1.9:9222", STUDIO_BROWSER_LINE_OA: "http://localhost:9333", STUDIO_BROWSER_LINKEDIN: "http://127.0.0.1:9222@evil:80" };
+  assert.deepEqual(ownBrowsers((k) => env[k]), { tiktok: "http://127.0.0.1:9444", "line-oa": "http://localhost:9333" });
+  assert.deepEqual(ownBrowsers(() => ""), {});
+});
+
+test("TikTok: another account than the project's is refused by name", () => {
+  assert.equal(wrongTikTok("@cafe.yama", "@Cafe.Yama"), "");
+  assert.equal(wrongTikTok("cafe.yama", "@cafe.yama"), "");
+  assert.equal(wrongTikTok("", "@other"), "", "no account named: nothing to compare");
+  assert.match(wrongTikTok("@cafe.yama", "@cafeyama"), /signed in as @cafeyama, and this project posts to @cafe\.yama/);
+  assert.match(wrongTikTok("@cafe.yama", ""), /did not show which account/);
+});
+
+test("TikTok: a booking is found by its real time, with or without the zone, and never by a look-alike date", () => {
+  const now = new Date("2026-12-31T00:00:00Z"), at = "2027-01-06T19:00+09:00";
+  const is = (text, zone = "Asia/Tokyo") => tiktokRowAt(text, at, zone, now);
+  assert.equal(is("DJ 2027年1月6日 午後7:00 誰でも 0 0 0"), true, "read in Japan: no zone shown");
+  assert.equal(is("DJ 2027年1月6日 午後7:00 (GMT+9) Tokyo", "Asia/Singapore"), true, "read elsewhere: the zone it was booked in");
+  assert.equal(is("DJ 2027年1月6日 午後6:00 (GMT+8) Singapore", "Asia/Singapore"), true);
+  assert.equal(is("DJ 2027年1月6日 午後6:00", "Asia/Singapore"), true);
+  assert.equal(is("DJ 2027年1月6日 午後7:00", "Asia/Singapore"), false, "an hour off");
+  assert.equal(is("11月6日 午後7:00"), false, "11月6日 holds 1月6日");
+  assert.equal(is("1月6日 午後7:00"), false, "this year's January is long past");
+  assert.equal(is("2027年1月6日 午前7:00"), false);
+  assert.equal(is("no date here"), false);
+  assert.equal(tiktokRowAt("12月31日 午後7:00", "2026-12-31T19:00+09:00", "Asia/Tokyo", now), true);
+  assert.equal(tiktokRowAt("12月31日 午後12:00", "2026-12-31T12:00+09:00", "Asia/Tokyo", now), true, "noon");
+});
+
+test("a booked time names the clock of the browser that was used, and only when it differs", () => {
+  const at = "2026-12-31T12:00+09:00";
+  assert.equal(onSite(at, "12:00", "Asia/Tokyo"), "2026-12-31 12:00 JST");
+  assert.equal(onSite(at, "11:00", "Asia/Singapore"), "2026-12-31 12:00 JST (the site shows 11:00, its browser's clock)");
+});
+
+test("TikTok: its list is read to the end, though only a few rows are in the page at a time", async () => {
+  const list = (n, fetched = n) => { let top = 0, have = fetched; return async (down) => {
+    const rows = Array.from({ length: n }, (_, i) => ({ id: String(i), text: `row ${i}` })).slice(top, Math.min(have, top + 8)), from = top;
+    if (down) { top = Math.min(top + 5, Math.max(0, have - 8)); if (top === from) have = n; }  // at the end the older rows are fetched
+    return { rows, end: top === from };
+  }; };
+  const pause = async () => {}, named = (n) => () => ({ ended: true, ids: new Set(Array.from({ length: n }, (_, i) => String(i))) });
+  const all = await tiktokRows(list(24), { pause, heard: named(24) });
+  assert.deepEqual([all.all.size, all.whole], [24, true]);
+  assert.equal((await tiktokRows(list(40, 20), { pause, heard: named(40) })).all.size, 40, "rows that are fetched only at the end");
+  assert.deepEqual([...(await tiktokRows(list(3), { pause, heard: named(3) })).all.keys()], ["0", "1", "2"]);
+  const found = await tiktokRows(list(24), { until: "17", pause });
+  assert.equal(found.all.has("17"), true); assert.equal(found.whole, false);
+  assert.equal((await tiktokRows(list(500), { steps: 4, pause, heard: named(500) })).whole, false, "not to the end: never called gone");
+  assert.equal((await tiktokRows(async () => ({ rows: [], end: true }), { pause })).all.size, 0);
+});
+
+test("TikTok: a slow list is not the end of the list: only TikTok's own word and every post it named are", async () => {
+  // 40 posts, 20 there at first; the older ones come some looks after the end was reached.
+  const slow = (late) => { let top = 0, k = 0, rest = Infinity; const have = () => (k >= rest ? 40 : 20); return { look: async (down) => {
+    const rows = Array.from({ length: 40 }, (_, i) => ({ id: String(i), text: `row ${i}` })).slice(top, Math.min(have(), top + 8)), from = top;
+    if (down) { k++; top = Math.min(top + 5, have() - 8); if (top === from && rest === Infinity) rest = k + late; }
+    return { rows, end: top === from };
+  }, heard: () => ({ ended: k >= rest, ids: new Set(Array.from({ length: have() }, (_, i) => String(i))) }) }; };
+  const pause = async () => {};
+  for (const late of [1, 3, 6, 30]) { const s = slow(late), got = await tiktokRows(s.look, { pause, heard: s.heard }); assert.deepEqual([late, got.all.size, got.whole], [late, 40, true]); }
+  const never = slow(1e6), got = await tiktokRows(never.look, { pause, heard: never.heard });
+  assert.deepEqual([got.all.size, got.whole], [20, false], "older posts never came: not whole, so nothing is called gone");
+  assert.equal((await tiktokRows(async () => ({ rows: [{ id: "1", text: "" }], end: true }), { pause })).whole, false, "TikTok said nothing");
+  assert.equal((await tiktokRows(async () => ({ rows: [{ id: "1", text: "" }], end: true }), { pause, heard: () => ({ ended: true, ids: new Set(["1", "2"]) }) })).whole, false, "a post it named was not seen");
+});
+
+test("TikTok: what its list says is heard, and the question for the newest post alone is not the list", async () => {
+  /** @type {any} */ let on; const h = tiktokHeard({ on: (_, f) => { on = f; } });
+  const say = (ask, answer, url = "https://www.tiktok.com/tiktok/creator/manage/item_list/v1/?a=1") => on({ url: () => url, request: () => ({ postData: () => JSON.stringify(ask) }), json: async () => answer });
+  await say({ cursor: 0, size: 1 }, { item_list: [{ item_id: "9" }], has_more: false });
+  assert.deepEqual([h.heard().ended, h.heard().ids.size], [false, 0]);
+  await say({ cursor: 0, size: 50 }, { item_list: [{ item_id: "1" }, { item_id: "2" }], has_more: true });
+  assert.deepEqual([h.heard().ended, [...h.heard().ids]], [false, ["1", "2"]]);
+  await say({ cursor: 50, size: 50 }, { item_list: [{ item_id: "3" }], has_more: false });
+  await say({ cursor: 0, size: 50 }, { item_list: [{ item_id: "1" }], has_more: true });
+  assert.deepEqual([h.heard().ended, h.heard().ids.size], [true, 3], "it asks again every few seconds from the start");
+  h.forget(); assert.deepEqual([h.heard().ended, h.heard().ids.size], [false, 0]);
 });

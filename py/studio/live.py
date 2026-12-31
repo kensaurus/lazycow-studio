@@ -32,8 +32,9 @@ DEFAULTS: dict = {
     # themeDays: no reel of the same theme within this many days on any network (0: Facebook's own rule only);
     # skipStalled: a network Learn › Reach marks stalled is not booked; rankByScore: best score first (BL-055).
     # skipSeen: a reel that repeats what a network's viewers saw lately, or is out of season, is not booked there (studio.seen).
+    # tiktokEvery: the fewest days between two TikTok posts (30 Dec 2026: the owner's choice after six posts in two days got 23 views; the cause is not known).
     # tiktokPerDay: TikTok posts a day (1-4), each at one of its listed hours (owner, 25 Nov: "2-3 videos a day").
-    "plan": {"on": True, "networks": [], "aheadDays": 14, "tiktokAheadDays": 9, "tiktokPerDay": 1, "hour": 9, "themeDays": 3,
+    "plan": {"on": True, "networks": [], "aheadDays": 14, "tiktokAheadDays": 9, "tiktokPerDay": 1, "tiktokEvery": 1, "hour": 9, "themeDays": 3,
              # perWeek: posts a week on one network at most (server/helper.mjs PER_WEEK; the server read it before a person
              # could set it); explainerSlot: an explainer may go out beside the day's reel, as a second post.
              "perWeek": 5, "explainerSlot": False,
@@ -102,7 +103,7 @@ def save_settings(fields: dict) -> dict:
                     vv = int(vv)
                 except (TypeError, ValueError):
                     raise ValueError(f"{k}.{kk}: a whole number") from None
-                lo, hi = {"aheadDays": (1, 60), "tiktokAheadDays": (1, 10), "tiktokPerDay": (1, 4), "perWeek": (1, 28), "hour": (0, 23), "themeDays": (0, 14), "missingAfterH": (1, 72),
+                lo, hi = {"aheadDays": (1, 60), "tiktokAheadDays": (1, 10), "tiktokPerDay": (1, 4), "tiktokEvery": (1, 14), "perWeek": (1, 28), "hour": (0, 23), "themeDays": (0, 14), "missingAfterH": (1, 72),
                           "graceH": (0, 48), "warnDays": (1, 30), "perDay": (1, 10), "queueDays": (1, 60), "explore": (0, 60)}.get(kk, (0, 10_000))
                 if not lo <= vv <= hi:
                     raise ValueError(f"{k}.{kk}: from {lo} to {hi}")

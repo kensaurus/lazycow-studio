@@ -126,6 +126,10 @@
   .bt-table td b { font-variant-numeric: tabular-nums; margin-right: 6px; }
   .bt-table tr.bt-nil td { color: var(--mute); }
   .bt-table tr.best th { box-shadow: inset 3px 0 0 var(--moss, #2e7d32); }
+  .bt-table tr.bt-sub th { padding-left: 34px; font-weight: 500; }
+  .bt-next { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; vertical-align: middle; font-size: 12px; font-weight: 400; color: var(--mute); }
+  .bt-bar.few { color: var(--mute); } .bt-bar.few small { font-size: 12px; white-space: nowrap; } .bt-bar.few b { flex: none; min-width: 0; margin: 0; }
+  @media (max-width: 1300px) { .bt-next { display: flex; margin: 3px 0 0; } .bt-bar .mtr { flex-basis: 64px; } .bt-table th, .bt-table td { padding-inline: 7px; } }
   .bt-best { margin: 6px 0 0; }
   /* A phone: one card per type, each number under its name. */
   @media (max-width: 700px) {
@@ -133,7 +137,7 @@
     .bt-table, .bt-table tbody, .bt-table tr { display: block; }
     .bt-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
     .bt-table th, .bt-table td { display: block; border: 0; padding: 0; white-space: normal; }
-    .bt-table th { grid-column: 1 / -1; }
+    .bt-table th { grid-column: 1 / -1; } .bt-table tr.bt-sub { margin-left: 18px; } .bt-table tr.bt-sub th { padding-left: 0; }
     .bt-table td[colspan] { grid-column: 1 / -1; }
     .bt-table td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--mute); }
   }

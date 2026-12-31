@@ -610,6 +610,24 @@ can promise views. In Review, a reel's headline gets the same look (`GET /api/op
 marks are in `shared/pulls.json`; the reading is `py/studio/pull.py`. An AI agent has the same three steps as tools:
 `video_ideas`, `check_script` and `save_script`.
 
+**Start with a picture.** A headline over a clip looks like every other video. This tab on the start page gives six films that one picture idea carries: a toy
+machine that keeps giving the same thing until the last capsule, a small museum for odd things, paper that tears open to the next place, a board that
+turns to the same view on another day, round food played as a record, and things cut out with scissors that land on bold paper. They are made from your own pictures, and they play at once as a rough. An idea your
+viewers have seen lately moves to the end of the row. Press *Other pictures* for other ones, or *Use this idea* to change the words, the pictures and their
+order, the piece of each picture that is seen, the colours, the music and the sounds. The rough follows as you type.
+
+The words that are there only name what is in the picture. Write your own: short, dry, and one thing nobody expects. The finished film has your clips moving, music that fits
+the pace of the set, and a sound for each thing that moves. It always waits for your own yes. For the paper cut-outs, take pictures with one clear thing in them. The studio finds its edge by itself; a picture it cannot
+cut cleanly is shown as a round print, and a clip gives the one still it starts with. The film has the same cut-outs as the rough. If the wrong thing is cut out, choose a smaller piece of the picture around the right one. End with one question
+people can answer in a word. *Let the assistant write it* gives the whole job to Claude Code on your computer. No idea can promise views; *Learn* shows which ones people stayed for.
+Agents use `picture_ideas` and `save_script`, programs `GET /api/tricks` (`py/studio/trick.py`, `src/trick/`, the sets in `shared/tricks.json`).
+
+**A film you finished elsewhere.** On the start page of a new explainer, *Choose the film* takes in a video from any editor: upright 9:16, up to three
+minutes. Play it, press *New words from here* where the words change, and write down what stands there. The studio cannot read words inside a
+finished picture, and its fact check needs them. The film is brought to 1080 x 1920 at the usual loudness, and from there it is like every other
+video: Review, calendar, results. It always waits for your own yes. The files are kept in `<data>/films` and are not part of a backup.
+AI agents use `add_film`, programs `POST /api/explainers/film` (`py/studio/finished.py`).
+
 A script is one JSON file:
 
 ```json
@@ -648,6 +666,24 @@ A whole explainer runs 15 to 60 seconds with 3 to 12 scenes.
 type, line weight and the way a scene comes in, and treats the cover's title its own way. Leave `skin` out (or choose
 **Auto** in the Storyboard's Look row) and the studio picks the style people have seen least in the explainers around
 now, then keeps it for that explainer, so a new render looks the same and explainers posted the same weeks differ.
+
+**The mix.** On top of the look, every new film gets its own typeface, title place, side, size, way for scenes and words to
+come in, and progress mark. They are drawn with a seed made from the film's name, so the same film always gets the same mix.
+The draw is not blind: a typeface has to suit the look, words keep off the busiest part of a picture, at most one choice is
+loud, and a mix close to what your films around now already have is unlikely. In the **Mix** row, **Another mix** draws
+again, **Choose parts** fixes one part and leaves the rest to the draw, and **Plain** switches it off. In a script:
+`"mix": {"turn": 2}`, `{"turn": 2, "face": "kaisei", "side": "center"}`, `"auto"` or `"off"`. The table is `shared/mix.json`.
+Picture films (**Start with a picture**) have a mix of their own: typeface, where the words stand, how things lean, the frame.
+Cut-outs also get an **art style**: paper, comic, pixel art, woodblock or folded paper. Each has its own edges, movement and sounds, and a new film does not get the one of the two made before it, unless you choose it.
+Films made before 31 December 2026, lessons, drawn films and finished films keep their look until you ask for a mix.
+
+**Wording.** Every script is read for signs people notice in machine-written text: big empty words, a set-up before the point,
+four sentences in a row that end alike, "not this but that" again and again, commas everywhere. The Storyboard shows each
+line and what to do about it. **Say it like a person** asks your connected AI to write only those lines again; a new line
+that loses a number or a name, or grows too long, is not offered (a name written only in kanji may slip through, so read
+both lines), and nothing changes until you press **Use this**. A
+script from an AI agent with such lines is sent back to the agent once. A sign is a reason to look again, not proof. If one
+is right for your trade, switch it off in Settings (the same list as for reels).
 
 **The sound.** The row under the look has three settings; a script can hold them too, and every one can be left out.
 

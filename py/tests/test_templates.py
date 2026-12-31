@@ -4,7 +4,7 @@ import pytest
 
 from studio import explainer as ex
 from studio import explainer_sound as sound
-from studio import lesson, pull, templates
+from studio import lesson, pull, templates, trick
 
 NONE = {"find": lambda *a: None, "taken": set()}
 LESSONS = [(r["id"], t) for r in templates.recipes() if r["group"] == "language" for t in r["examples"]]
@@ -31,7 +31,9 @@ def test_every_template_makes_a_script_that_passes_its_check(recipe, learn, lang
 def test_ids_are_one_of_a_kind_and_every_tab_has_templates():
     ids = [r["id"] for r in [*pull.recipes(), *templates.recipes()]]
     assert len(ids) == len(set(ids))
-    assert {g["id"] for g in templates.groups()} == {"ask"} | {r["group"] for r in templates.recipes()}
+    # Questions have their recipes in pulls.json, picture ideas their sets in tricks.json.
+    assert {g["id"] for g in templates.groups()} == {"ask", "picture"} | {r["group"] for r in templates.recipes()}
+    assert pull.recipes() and trick.SETS
 
 
 def test_what_is_empty_is_named_and_a_word_needs_its_meaning():

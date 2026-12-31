@@ -214,7 +214,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 113 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 115 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -332,6 +332,8 @@ Tests (`npm test`):
 | `read_script` | The project's explainer scripts, or one whole script to mend: read it, change it, `check_script`, then `save_script` with `replace: true` | no |
 | `check_script` | An explainer script before it is made: errors, warnings, and marks for whether people stay and press | no |
 | `save_script` | Keep a script as a draft: a whole one, or a template with your words (`learn: "th"` for a Thai lesson). `render: true` also queues the video. One that is there already under the same slug is written over only with `replace: true`. Nothing is approved or posted | yes, on this computer |
+| `picture_ideas` | Films carried by one picture idea (a toy machine, a museum, torn paper, a turning board, a record, paper cut-outs), made from pictures this library has, the least seen first. Each comes as a script; write the words, then `save_script` | yes |
+| `add_film` | Bring in a film that is finished already (any editor, 9:16, up to 3 minutes), with the words that stand in it. It waits in Review like every video | no |
 | `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix. Once rendered, also its first second: words on the first frame, and movement | no |
 
 **App videos need no AI and post nothing.** `make_product_video({ link, preset })` reads an app's App Store or Google Play

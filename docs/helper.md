@@ -50,6 +50,19 @@ for a site your Chrome is really signed out of".
 | `extension` | your Chrome; if the extension is missing it still falls back, and says so |
 | `own` | the old way: a separate window with its own profile (`STUDIO_HOME/browser`), signed in once per site there |
 
+### A browser of its own for one network
+
+TikTok notes the country a video is uploaded from. If your viewers are in another country than this computer, and you
+have a computer there, TikTok can be served from a Chrome on that one. Sign in there yourself, once.
+
+1. On the computer there: `google-chrome --user-data-dir=<a new folder> --remote-debugging-address=127.0.0.1 --remote-debugging-port=9444`
+2. On this one: `ssh -N -L 127.0.0.1:9444:127.0.0.1:9444 <that computer>`
+3. In `.env`: `STUDIO_BROWSER_TIKTOK=http://127.0.0.1:9444`, then restart the studio.
+
+Only addresses on this computer are read. A debugging port gives full control of a signed-in browser and asks for no
+password, so never open it to a network. If that Chrome does not answer, the booking stops and says so; it never goes out
+through your other browser instead. Reading TikTok's numbers still uses your own Chrome.
+
 The connect page opens in **a small Chrome window of its own**, titled "Welcome". It is not a tab: a new tab would land
 next to your active tab, and when that tab sits in another Playwright client's collapsed tab group, the new tab
 disappears into that group. The relay keeps waiting until you press **Allow & select** or Cancel; it has no deadline.

@@ -37,6 +37,7 @@ export const SETTINGS = {
   "plan.aheadDays": { group: "post", type: "number", min: 1, max: 60, what: T("Days booked ahead", "何日先まで予約するか"), does: { en: "How many days ahead it books." } },
   "plan.themeDays": { group: "post", type: "number", min: 0, max: 14, what: T("Days between videos on one theme", "同じ話題をあける日数"), does: { en: "The same theme rests this many days." } },
   "plan.tiktokPerDay": { group: "post", type: "number", min: 1, max: 4, what: T("TikTok posts a day", "TikTokの1日の投稿数"), does: { en: "At most this many a day on TikTok. One is a good start." } },
+  "plan.tiktokEvery": { group: "post", type: "number", min: 1, max: 14, what: T("Days between TikTok posts", "TikTokの投稿の間隔（日）"), does: { en: "How many days to leave between two videos on TikTok. 1 is every day." } },
   "drafts.kinds": { group: "make", type: "kinds", max: 3, what: T("Kinds of video", "動画の種類"), does: { en: "What the project's videos are, one to three: new videos are made as each in turn, and the cut, pace, sound and words follow. Settle it first." } },
   "drafts.on": { group: "make", type: "switch", what: T("Make drafts from new footage", "新しい素材から下書きを作る"), does: { en: "New footage becomes drafts by itself. They wait for the person." } },
   "drafts.perDay": { group: "make", type: "number", min: 1, max: 10, what: T("Drafts a day", "1日の下書きの数"), does: { en: "At most this many a day." } },

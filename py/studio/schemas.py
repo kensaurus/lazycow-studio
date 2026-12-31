@@ -41,6 +41,9 @@ ANGLES = _obj({"angles": {"type": "array", "items": _obj({"title": _STR, "why": 
 LINES = _obj({"lines": {"type": "array", "items": _obj({
     "ja": _STR, "en": _STR, "kind": {"type": "string", "enum": ["hook", "line"]}, "from": _STR}, ["ja", "en", "kind"])}})
 
+# Lines written again so that they sound like a person: tells.humanize.
+REWRITES = _obj({"lines": {"type": "array", "items": _obj({"n": {"type": "integer"}, "text": _STR}, ["n", "text"])}})
+
 # Notes about what to film, as picture-search phrases: shotwords._ai_english.
 SHOTS = _obj({"shots": _STRS})
 

@@ -173,6 +173,7 @@ function fakeStudio() {
     "GET /api/plan-check": () => ({ slug: "r1", level: "warn", verdict: "look", parts: [{ id: "reading", verdict: "look", says: "1 line too fast to read.", items: [{ says: "10 characters in 2.0 s" }] }] }),
     "GET /api/opening": () => ({ slug: "r1", verdict: "look", parts: [{ id: "words", verdict: "ok", value: 0, says: "The words are there on the first frame." }, { id: "moves", verdict: "look", value: 0.4, limit: 2, says: "The first second stands almost still." }] }),
     "GET /api/pulls": () => ({ recipes: [{ id: "question", group: "ask", about: { en: "Ask it, answer it." }, fields: ["question", "answer", "why", "place", "press"] }, { id: "word", group: "language", about: { en: "Hear it, say it." }, fields: { word: { type: "word" }, press: { optional: true } }, scenes: [{}] }], tongues: [{ id: "th", name: { en: "Thai" }, tones: { mid: [3, 3] } }], marks: {}, questions: [{ q: "Is cold coffee bad?", from: "you" }] }),
+    "GET /api/tricks": () => ({ turn: 0, sets: { capsule: { name: { en: "Toy capsules" }, what: { en: "One by one." } } }, ideas: [{ trick: "capsule", seen: 0, parts: [{ id: 4, words: "Snow", kind: "photo" }], rough: { parts: [] }, script: { slug: "capsule-1231", trick: "capsule", scenes: [] } }] }),
     "POST /api/pulls/script": (q, b) => ({ script: { slug: "cold-coffee", title: b.fields.question || b.fields.word?.t, learn: b.learn, scenes: [] }, ok: true, errors: [], warnings: [], seconds: 20, pull: { parts: [], good: 0, of: 0 } }),
     "POST /api/explainers/check": (q, b) => ({ ok: true, errors: [], warnings: [], seconds: 20, slug: b.script.slug, scenes: 5, pull: { parts: [{ id: "hook", verdict: "look", says: "Ask something.", scene: 0 }], good: 7, of: 8 } }),
     "POST /api/job/first": (q, b) => ({ ...job(b.slug, "queued"), position: 1, queue: b.on === false ? ["lake-2", b.slug] : [b.slug, "lake-2"] }),
@@ -183,6 +184,7 @@ function fakeStudio() {
     "GET /api/autopost": () => ({ settings: { plan: { on: false } }, today: "2099-11-20", ready: { bluesky: true, youtube: false } }),
     "POST /api/autopost/run": (q, b) => (b.what === "preview" ? { dryRun: true, timeZone: "Asia/Tokyo", approved: 1, waiting: [], skipped: [], plan: [{ slug: "fire-1107", network: "bluesky", at: "2099-11-21T19:00+09:00", day: "2099-11-21", headline: "A fire\nat dusk" }] } : { [STATUS]: 400, error: "only a preview here" }),
     "GET /api/explainers/script": (q) => ({ slug: q.get("slug"), script: q.get("slug") === "kumo-saved" ? { slug: "kumo-saved", title: "Kept", scenes: [] } : null }),
+    "POST /api/explainers/film": (q, b) => ({ file: "0123456789abcdef.mp4", seconds: 9, width: 1080, height: 1920, audio: true, script: { slug: "kiln", film: { file: "0123456789abcdef.mp4" }, from: b.path } }),
     "POST /api/explainers/save": (q, b) => b.agent !== true ? { saved: false } : b.script.slug === "kumo-out" ? { [STATUS]: 409, error: "approved", code: "locked" } : b.script.slug === "kumo-saved" && b.replace === false ? { [STATUS]: 409, error: "taken", code: "taken" } : ({ slug: b.script.slug, ok: true, saved: true, job: b.render ? job(b.script.slug, "queued") : null }),
     "GET /api/openings": (q) => ({ slug: q.get("slug"), items: [], youtube: { status: "coming soon", read: "2026-12-28" }, job: null }),
     "POST /api/openings": (q, b) => job(`openings-${b.slug}`),
@@ -238,8 +240,8 @@ function fakeStudio() {
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, port: server.address().port, calls, routes })));
 }
 
-function client(args, port, tools = "all") {
-  const child = spawn(process.execPath, args, { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "", LAZYCOW_MCP_TOOLS: tools }, stdio: ["pipe", "pipe", "pipe"] });
+function client(args, port, tools = "all", job = "") {
+  const child = spawn(process.execPath, args, { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "", LAZYCOW_MCP_TOOLS: tools, LAZYCOW_JOB: job }, stdio: ["pipe", "pipe", "pipe"] });
   const waiting = new Map();
   createInterface({ input: child.stdout }).on("line", (line) => {
     const msg = JSON.parse(line);
@@ -325,8 +327,10 @@ const CASES = {
   check_plan: [{ slug: "r1" }, "GET /api/plan-check"],
   video_ideas: [{ lang: "en" }, "GET /api/pulls"],
   free_days: [{ days: 3 }, "POST /api/autopost/run"],
+  picture_ideas: [{ turn: 1 }, "GET /api/tricks"],
   read_script: [{ slug: "kumo-saved" }, "GET /api/explainers/script"],
   check_script: [{ script: { slug: "cold-coffee", scenes: [] } }, "POST /api/explainers/check"],
+  add_film: [{ file: "C:/films/kiln.mp4", title: "The kiln", youtube: "One firing.", caption: "One firing.", parts: [{ at: 0, words: "Watch the door" }] }, "POST /api/explainers/film"],
   save_script: [{ recipe: "question", fields: { question: "Is cold coffee bad?", answer: "No", why: "Because heat hides the sugar", place: "We pick sweet beans", press: "Come and taste" }, render: true }, "POST /api/explainers/save"],
   best_times: [{ network: "youtube" }, "GET /api/perf/times"],
   visits_by_reel: [{ days: 30 }, "GET /api/visits/reels"],
@@ -393,6 +397,23 @@ test("save_script with a language lesson: the word's own fields and the language
     const ideas = (await c.call("tools/call", { name: "video_ideas", arguments: {} })).result;
     assert.match(ideas.content[0].text, /language\/word: Hear it, say it\. Fields: word \(word\), \[press\]/); assert.match(ideas.content[0].text, /th Thai \(tones: mid\)/);
   } finally { await c.stop(); server.close(); }
+});
+
+test("the assistant's picture job keeps picture films only, always for a person to approve, and never writes over another film", { timeout: 60_000 }, async () => {
+  const { server, port, calls, routes } = await fakeStudio(), c = client([SERVER], port, "save_script", "pictures"), kept = [];
+  const save = routes["POST /api/explainers/save"];
+  routes["POST /api/explainers/save"] = (q, b) => { kept.push(b.script); return save(q, b); };
+  try {
+    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const ask = (args) => c.call("tools/call", { name: "save_script", arguments: args }).then((r) => r.result);
+    const film = { slug: "tk-new", trick: "capsule", scenes: [] };
+    assert.equal((await ask({ script: { slug: "cold-coffee", scenes: [] } })).isError, true, "not a picture film");
+    assert.equal((await ask({ script: { ...film, slug: "tk-hers" }, replace: true })).isError, true, "somebody else's film");
+    assert.equal(kept.length, 0);
+    assert.notEqual((await ask({ script: film, ask: false })).isError, true);
+    assert.equal(kept[0].ask, true, "it waits for a person, whatever was asked");
+    assert.notEqual((await ask({ script: film, replace: true })).isError, true, "its own film it may mend");
+  } finally { await c.stop(); server.close(); void calls; }
 });
 
 test("save_script does not write over a script that is there, unless told to", { timeout: 60_000 }, async () => {
@@ -465,7 +486,7 @@ test("by default an agent sees a short list, and every other tool runs through f
       ["vlog from my trip", "make_trip_films"], ["carousel", "make_photo_posts"], ["trending topics", "research_ideas"], ["is my youtube login still working", "check_connections"], ["how many views did every post get", "perf_posts"],
       ["リールを再編集したい", "recut_reels"], ["予約の日時を変えたい", "move_post"], ["投稿を止めて", "stop_bookings"], ["コメントを読む", "list_comments"], ["バックアップを取って", "back_up"], ["旅行動画を作って", "make_trip_films"],
       ["AIの費用はいくら？", "ai_estimate"], ["ﾄﾚﾝﾄﾞを調べて", "research_ideas"], ["写真のカルーセル", "make_photo_posts"], ["字幕を直したい", "suggest_lines"], ["いつ投稿するのがいい？", "best_times"], ["プロジェクトを切り替える", "switch_project"], ["近くのイベント", "research_events"],
-      ["faq video", "video_ideas"], ["よくある質問の動画", "video_ideas"], ["台本を書いて", "save_script"], ["is my script good", "check_script"],
+      ["faq video", "video_ideas"], ["よくある質問の動画", "video_ideas"], ["台本を書いて", "save_script"], ["is my script good", "check_script"], ["import my own edited video", "add_film"], ["a creative idea for a viral film", "picture_ideas"], ["面白い動画のアイデア", "picture_ideas"], ["編集済みの動画を取り込みたい", "add_film"],
       // 30 Dec 2026: "find free days and book" found the tool that stops bookings, "直したい 台本" nothing, "approve video" one that sends it elsewhere.
       ["find free days and book a proposal", "free_days"], ["空いている日に予約したい", "free_days"], ["直したい 台本", "read_script"], ["fix a script", "read_script"], ["approve this video", "list_reels"], ["動画を承認したい", "list_reels"], ["reply to a comment", "list_comments"], ["render this one first", "render_next"], ["この動画を先に作って", "render_next"], ["booked but not approved", "bookings_to_watch"], ["未承認の予約", "bookings_to_watch"]]) {
       assert.equal((await run("find_tools", { query })).structuredContent.tools[0].name, name, query);

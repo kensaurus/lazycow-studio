@@ -4145,7 +4145,29 @@ paths:
           application/json:
             schema: { type: object, required: [script], properties: { script: { type: object, description: "The script: {slug, title, accent?, snow?, skin?, music?, effects?, voice?, scenes, yt, ig, tags} (docs/handbook.md, Explainers)." } } }
       responses:
-        "200": { description: "{ok, errors: [str], warnings: [str], seconds, slug, scenes, pull: {parts: [{id, verdict: ok|look, says, scene?}], good, of}}" }
+        "200": { description: "{ok, errors: [str], warnings: [str], signs: [{path, found, why, fix}] (wording that reads as machine-written), seconds, slug, scenes, pull: {parts: [{id, verdict: ok|look, says, scene?}], good, of}}" }
+  /api/explainers/mix:
+    post:
+      tags: [Other videos]
+      operationId: explainerMix
+      summary: How this film is drawn - typeface, places and motion, chosen with a seed and away from the films around it - and what can be fixed by hand. Nothing is saved.
+      requestBody:
+        content:
+          application/json: { schema: { type: object, required: [script], properties: { script: { type: object, description: "The script. Its mix: absent or auto, off, or {turn, face?, cover?, side?, enter?, words?, bar?, kicker?, size?} (picture films: face?, place?, frame?, and for cut-outs craft?: paper, comic, pixel, print or fold)." } } } }
+      responses:
+        "200": { description: "{mix: {face, ...} or null, own: what the script fixes, axes: {name: [values that go together here]}, turn}" }
+        "400": { description: No script, or none that can be read. }
+  /api/explainers/humanize:
+    post:
+      tags: [Other videos]
+      operationId: explainerHumanize
+      summary: The lines that read as machine-written, written again by the connected AI. A line that loses a number or a name it can recognise, or grows too long, is left out. Nothing is saved.
+      requestBody:
+        content:
+          application/json: { schema: { type: object, required: [script], properties: { script: { type: object } } } }
+      responses:
+        "200": { description: "{signs, lines: [{path, before, after, why}], left: [{path, before, why}], asked}" }
+        "400": { description: No script, or no AI is connected. }
   /api/explainers/save:
     post:
       tags: [Other videos]
@@ -4196,6 +4218,63 @@ paths:
         "200": { description: "The line as explainerLines shows it." }
         "400": { description: No line, or a recording with no sound in it. }
         "413": { description: Over 20 MB. }
+  /api/tricks:
+    get:
+      tags: [Other videos]
+      operationId: pictureIdeas
+      summary: Films carried by one picture idea, made from pictures this library has, the ideas people have seen least lately first. The first look takes some seconds.
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja] } }
+        - { name: turn, in: query, schema: { type: integer, minimum: 0, maximum: 40 }, description: "Another number, other pictures." }
+        - { name: set, in: query, schema: { type: string }, description: Only this idea (a key of sets). }
+      responses:
+        "200": { description: "{ideas: [{trick, seen, parts: [{id, words, kind}], script, rough}], sets: {id: {name, what, parts: [least, most], looks, ways}}, turn}. Send script to /api/explainers/save to keep it; words marked draft only name what is seen." }
+        "400": { description: Not a set's name. }
+  /api/tricks/rough:
+    post:
+      tags: [Other videos]
+      operationId: pictureIdeaRough
+      summary: What the page needs to play a script of this kind at once, with stills and without music. Nothing is saved.
+      requestBody:
+        content:
+          application/json: { schema: { type: object, required: [script], properties: { script: { type: object } } } }
+      responses:
+        "200": { description: "The film's props; each part has src (a still's file) and box (the piece of it that is seen, as shares). For cut-outs src is the film's own cut-out, cut its outline (points, as shares) and whole {src, box} where it comes from." }
+        "400": { description: No such idea, or no picture in it. }
+  /api/tricks/drawing.js:
+    get:
+      tags: [Other videos]
+      operationId: pictureIdeaDrawing
+      summary: The film's own drawing as a script for the page (window.LazycowTrick).
+      responses:
+        "200": { description: The script. }
+  /api/explainers/film:
+    get:
+      tags: [Other videos]
+      operationId: finishedFilmFile
+      summary: Play a finished film that was taken in.
+      parameters:
+        - { name: file, in: query, required: true, schema: { type: string }, description: The file name from takeFinishedFilm. }
+      responses:
+        "200": { description: The film. }
+        "400": { description: Not a film's name. }
+        "404": { description: Not there. }
+    post:
+      tags: [Other videos]
+      operationId: takeFinishedFilm
+      summary: "Take in a film made in any editor: its bytes as the body with name, or {path} of one on this computer. Saves no draft; finish the script in the answer and send it to /api/explainers/save."
+      parameters:
+        - { name: name, in: query, schema: { type: string }, description: "The film's file name (.mp4, .mov, .m4v, .webm, .mkv), when the body is the film." }
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja] } }
+      requestBody:
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+          application/json: { schema: { type: object, required: [path], properties: { path: { type: string }, lang: { type: string, enum: [en, ja] } } } }
+      responses:
+        "200": { description: "{file, seconds, width, height, audio, script}; script: {slug, title, film: {file}, scenes: [{kind: shown, sec, ja}], yt, ig, tags, ask}" }
+        "400": { description: Not a film this computer can read. }
+        "413": { description: Over 2 GB. }
+        "507": { description: Not enough free disk space. }
   /api/explainers/preview:
     post:
       tags: [Other videos]
@@ -4372,7 +4451,7 @@ paths:
                 type: object
                 additionalProperties: true
                 properties:
-                  settings: { type: object, additionalProperties: true, description: "plan {on, networks, aheadDays, tiktokAheadDays, tiktokPerDay (1-4 TikTok posts a day), hour} · verify {on, missingAfterH} · catchUp {on, graceH} · tidy {on} · health {on, warnDays} · drafts {on, perDay 1-10} · learn {steer, explore 0-60 (%)} · explainers {approve: approve rendered explainers that pass every check before each plan, off by default}" }
+                  settings: { type: object, additionalProperties: true, description: "plan {on, networks, aheadDays, tiktokAheadDays, tiktokPerDay (1-4 TikTok posts a day), tiktokEvery (1-14 days between two TikTok posts), hour} · verify {on, missingAfterH} · catchUp {on, graceH} · tidy {on} · health {on, warnDays} · drafts {on, perDay 1-10} · learn {steer, explore 0-60 (%)} · explainers {approve: approve rendered explainers that pass every check before each plan, off by default}" }
                   runs: { type: object, additionalProperties: true, description: "plan, check and health: when each last ran (when, day) and what it did" }
                   waiting: { type: array, items: { type: object, additionalProperties: true }, description: Booked posts whose time has passed and that nobody has seen live yet (late_h). }
                   chrome: { type: boolean, description: The helper is linked to your Chrome (needed for X, TikTok, Google Maps, LINE and LinkedIn). }

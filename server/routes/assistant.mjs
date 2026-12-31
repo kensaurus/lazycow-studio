@@ -17,7 +17,7 @@ export function assistantRoutes({ assistant, body, send, guard = () => {} }) {
     if (req.method === "POST" && url.pathname === "/api/assistant") {
       const b = await body(req);
       try {
-        if (b.action === "start") { if (b.job === "reels") guard(); send(res, 200, await assistant.start(b)); }
+        if (b.action === "start") { if (["reels", "pictures"].includes(b.job)) guard(); send(res, 200, await assistant.start(b)); }
         else if (b.action === "stop") send(res, 200, await assistant.stop());
         else if (b.action === "save") send(res, 200, await assistant.save(b));
         else send(res, 400, { error: "action: start, stop or save", code: "bad_input" });

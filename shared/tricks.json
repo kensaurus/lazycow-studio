@@ -1,0 +1,54 @@
+{
+  "about": "Films carried by one picture idea. src/trick/*.tsx draws each set, py/studio/trick.py checks and times it, the console and AI agents read the names here. cues: seconds after a part starts, and the sound made then. stays: how long the first words are still seen after their own part.",
+  "sets": {
+    "capsule": {
+      "name": { "en": "Capsule machine", "ja": "カプセルトイ" },
+      "what": { "en": "A toy machine drops your pictures one by one. Best with the same thing again and again, then a surprise.", "ja": "カプセルトイから写真が1つずつ出てきます。同じものが続いて、最後に意外なものが出るとおもしろくなります。" },
+      "parts": [3, 7], "sec": 2.4, "open": 1.5, "close": 1.9, "cut": [960, 960], "last": "rare",
+      "looks": ["cherry", "cobalt", "melon"],
+      "tempo": [100, 150], "coin": 0.8, "stays": 0.8, "cues": [[0.0, "crank"], [0.5, "drop"], [0.86, "pop"]],
+      "opens": { "en": "One turn,\none prize", "ja": "まわすと、\n何が出る？" }, "closes": { "en": "One more\ntry?", "ja": "もう1回\nまわす？" }
+    },
+    "museum": {
+      "name": { "en": "Small museum", "ja": "小さな博物館" },
+      "what": { "en": "Everyday things hang in a museum, each with a dry label. Best with odd things.", "ja": "身近なものを博物館に飾り、まじめな説明をつけます。変わったものほどおもしろくなります。" },
+      "parts": [3, 6], "sec": 3.2, "open": 1.8, "close": 2.4, "cut": [960, 1100], "last": "crowd",
+      "looks": ["bottle", "oxblood", "plaster"],
+      "tempo": [70, 118], "cues": [[0.0, "steps"], [0.75, "hush"]],
+      "opens": { "en": "Things we\nfound here", "ja": "ここで\n見つけたもの" }, "closes": { "en": "No gift shop", "ja": "売店は\nありません" }
+    },
+    "through": {
+      "name": { "en": "Through the paper", "ja": "紙をやぶると" },
+      "what": { "en": "Each picture tears open and you fall into the next. Best from near to far, or from outside to inside.", "ja": "写真がやぶれて、次の写真へ入っていきます。近くから遠く、外から中への順番が合います。" },
+      "parts": [4, 8], "sec": 2.0, "open": 0, "close": 0, "cut": [1340, 2382], "last": "",
+      "looks": ["mustard", "indigo", "brick"], "ways": ["in", "out"],
+      "tempo": [92, 150], "cues": [[-0.62, "rip"], [-0.4, "whoosh"]],
+      "opens": { "en": "", "ja": "" }, "closes": { "en": "", "ja": "" }
+    },
+    "board": {
+      "name": { "en": "Turning board", "ja": "まわる看板" },
+      "what": { "en": "One view on a turning billboard: every turn is another day. Needs the same view several times.", "ja": "同じ景色が、まわる看板で別の日に変わります。同じ場所から撮ったものが何枚か必要です。" },
+      "parts": [3, 6], "sec": 2.4, "open": 1.8, "close": 2.4, "cut": [1080, 1920], "last": "",
+      "looks": ["night", "paper", "rust"],
+      "tempo": [84, 132], "cues": [[0.0, "clack"]],
+      "opens": { "en": "Same place,\nanother day", "ja": "同じ場所の、\nちがう日" }, "closes": { "en": "Which day\nwould you pick?", "ja": "どの日に\n来たい？" }
+    },
+    "record": {
+      "name": { "en": "Record player", "ja": "レコード" },
+      "what": { "en": "Round things play as records. Needs round things seen from above: plates, pans, wheels, lids.", "ja": "丸いものをレコードにしてかけます。お皿、なべ、車輪など、上から見た丸いものが必要です。" },
+      "parts": [3, 6], "sec": 2.6, "open": 0, "close": 2.2, "cut": [1024, 1024], "last": "wreck", "round": true,
+      "looks": ["studio", "sorbet", "olive"],
+      "tempo": [92, 140], "cues": [[0.0, "thud"], [0.22, "needle"]],
+      "opens": { "en": "", "ja": "" }, "closes": { "en": "Next side?", "ja": "次は\n何をかける？" }
+    },
+    "collage": {
+      "name": { "en": "Paper cut-outs", "ja": "紙の切り抜き" },
+      "what": { "en": "Things from your pictures are cut out with scissors and land on bold paper, one for each line. Best with one clear thing in each picture.", "ja": "写真の中のものをはさみで切り抜き、色紙に1つずつ貼ります。1枚に1つ、はっきり写っているものが合います。" },
+      "parts": [3, 7], "sec": 2.2, "open": 1.8, "close": 2.4, "cut": [1000, 1000], "last": "all", "outline": true,
+      "looks": ["poster", "mustard", "garden"],
+      "tempo": [92, 150], "cues": [[0.0, "snip"], [0.3, "slap"]],
+      "crafts": { "comic": [[0.0, "whoosh"], [0.16, "thud"]], "pixel": [[0.0, "clack"], [0.36, "coin"]], "print": [[0.0, "whoosh"], [0.42, "slap"]], "fold": [[0.0, "slap"], [0.2, "snip"]] },
+      "opens": { "en": "What is\nin here?", "ja": "ここに\nあるもの" }, "closes": { "en": "Which one\nis yours?", "ja": "どれが\n好き？" }
+    }
+  }
+}

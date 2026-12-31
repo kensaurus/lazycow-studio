@@ -493,3 +493,39 @@ test("a swap that failed names the video, the network, the reason and what to do
   assert.equal(other.fix.href, "#/log/activity");
   assert.doesNotMatch(other.detail, /booking|tried again/, "a new post is not a swap");
 });
+
+/* 30 Dec 2026: TikTok was taken out of the plan on 27 Nov, five of its six posts had 0 views, and the studio said nothing for five weeks. */
+const LATE = Date.parse("2026-12-30T12:00:00Z");
+const went = (network, days, n = 3) => Array.from({ length: n }, (_, i) => ({ id: `${network}${i}`, slug: `r${i}`, network, status: "posted", at: new Date(LATE - (days + i) * 86400e3).toISOString() }));
+
+test("a network nothing has gone out on for two weeks is named, with why and where to press", () => {
+  const nets = { tiktok: {}, x: { hand: true }, linkedin: { off: true } }, plan = { on: true, networks: ["youtube", "x", "bluesky"] };
+  const found = findProblems({ posts: [...went("tiktok", 34), ...went("x", 20), ...went("linkedin", 40), ...went("bluesky", 15), ...went("youtube", 1), ...went("facebook", 13)], nets, plan, now: LATE }).filter((p) => p.id.startsWith("silent:"));
+  const by = Object.fromEntries(found.map((p) => [p.id.slice(7), p]));
+  assert.deepEqual(Object.keys(by).sort(), ["bluesky", "linkedin", "tiktok", "x"]);
+  assert.match(by.tiktok.detail, /daily plan leaves TikTok out/); assert.match(by.x.detail, /You post X yourself/); assert.match(by.linkedin.detail, /switched off/); assert.match(by.bluesky.detail, /found no video/);
+  for (const p of found) { assert.equal(p.level, "amber"); assert.ok(p.dismissable && p.ja.title && p.ja.detail && p.fix.href); }
+  assert.match(findProblems({ posts: went("bluesky", 15), nets, plan: { ...plan, on: false }, now: LATE })[0].detail, /daily plan is off/);
+});
+
+test("no silence line: something is booked, Stories stand in for Instagram, a trial of two posts, or another line says it", () => {
+  const nets = {}, plan = { on: true, networks: [] }, quiet = (posts, more = {}) => findProblems({ posts, nets, plan, now: LATE, ...more }).filter((p) => p.id.startsWith("silent:"));
+  assert.deepEqual(quiet([...went("tiktok", 34), { id: 9, slug: "n", network: "tiktok", status: "scheduled", at: new Date(LATE + 86400e3).toISOString() }]), []);
+  assert.deepEqual(quiet([...went("instagram", 31), ...went("instagram-story", 0)]), []);
+  assert.deepEqual(quiet(went("tiktok", 34, 2)), []);
+  assert.deepEqual(quiet(went("pinterest", 20), { reach: { networks: [{ network: "pinterest", out: 16, measured: 16, unearned: { posts: 16, days: 30, perPost: 0, metric: "reactions" } }] } }), []);
+});
+
+test("most posts at 0 views is said even when one was seen; numbers that never come back are said once", () => {
+  const reach = { networks: [{ network: "tiktok", out: 6, measured: 6, hasViews: true, views: 23, stalled: false, mostly: { posts: 6, zero: 5 } }, { network: "gbp", out: 14, measured: 0 }, { network: "line-oa", out: 7, measured: 0 }, { network: "x", out: 2, measured: 0 }] };
+  const found = findProblems({ reach, now: LATE });
+  assert.match(found.find((p) => p.id === "mostly:tiktok").detail, /5 of your 6 TikTok posts have 0 views/);
+  assert.equal(found.filter((p) => p.id.startsWith("blind:")).length, 1); assert.match(found.find((p) => p.id.startsWith("blind:")).title, /Google.* and LINE/);
+});
+
+test("a stop on purpose is asked about again after 30 days", () => {
+  let t = LATE; const store = createStore(join(mkdtempSync(join(tmpdir(), "lz-again-")), "problems.json"), { now: () => t });
+  const look = () => { store.checked(findProblems({ posts: went("tiktok", 34), nets: {}, plan: { on: true, networks: [] }, now: LATE })); return store.open().length; };
+  assert.equal(look(), 1); assert.equal(store.dismiss("silent:tiktok"), true); assert.equal(look(), 0);
+  t += 29 * 86400e3; assert.equal(look(), 0); t += 2 * 86400e3; assert.equal(look(), 1);
+});

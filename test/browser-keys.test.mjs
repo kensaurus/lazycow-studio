@@ -407,3 +407,17 @@ test("your own words on a picture: the box and its button are whole in a small w
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("a script's fields: words typed right after a click into the next one are kept, by mouse and by Tab", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/explainer/new`); await page.waitForFunction(() => page === "explainer" && overviewLoaded, null, { timeout: 30_000 });
+  await page.evaluate(() => { EX.start = false; EX.sel = EX.for = "new"; exCommit({ slug: "kumo", title: "Kumo", scenes: [{ kind: "cover", sec: 3, kicker: "How", ja: "One thing", en: "" }] }); });
+  await page.locator('[data-exf="scenes.0.kicker"]').click(); await page.keyboard.type("AAA");
+  await page.locator('[data-exf="scenes.0.ja"]').click(); await page.keyboard.type("BBB");
+  await page.keyboard.press("Tab"); await page.keyboard.type("CCC");
+  const s = await page.evaluate(() => JSON.parse(EX.text).scenes[0]);
+  assert.deepEqual([/AAA/.test(s.kicker), /BBB/.test(s.ja), /CCC/.test(s.en)], [true, true, true]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

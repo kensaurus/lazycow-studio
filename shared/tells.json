@@ -84,6 +84,17 @@
     { "id": "ja-childish", "lang": "ja", "group": "vague", "check": "kana",
       "match": [], "examples": ["すこし まって", "ぜんぶ、まちがえた"],
       "why": "ひらがなばかりの文や、言葉の間の空白は、絵本のように読めます。",
-      "fix": "ふつうの漢字で書く。読み方は声の設定で直す。" }
+      "fix": "ふつうの漢字で書く。読み方は声の設定で直す。" },
+    {"id": "en-tail", "lang": "en", "group": "inflated", "regex": ", (?:highlighting|showcasing|underscoring|reflecting|emphasi[sz]ing|symboli[sz]ing) ", "why": "A tail that explains why the sentence matters instead of saying more.", "fix": "End the sentence at the fact."},
+    {"id": "en-reminder", "lang": "en", "group": "staging", "match": ["a reminder that", "speaks to the", "tells a story", "little did", "here's the thing", "here's the kicker", "let that sink in"], "why": "Announces a point instead of making it.", "fix": "Make the point."},
+    {"id": "ja-report", "lang": "ja", "group": "inflated", "match": ["示唆して", "に留意が必要", "留意すべき", "重要な役割を果た", "大きな意味を持", "浮き彫りに", "言えるでしょう", "ことが可能です"], "why": "論文や報告書の言い回しで、人が話す言葉に聞こえません。", "fix": "見たことをそのまま短く書く。"},
+    {"id": "ja-announce", "lang": "ja", "group": "staging", "match": ["結論から言うと", "実は、これには理由が", "ここで重要なのは", "そんなあなたに", "ご紹介します"], "why": "言う前に予告をしています。", "fix": "予告を削って、中身から始める。"}
+  ],
+  "film": [
+    {"id": "film-commas", "lang": "ja", "group": "rhythm", "examples": ["今日は、朝から、雪が、"], "why": "読点が多い文は、人の文章と機械の文章を分ける数少ない測れる差です。", "fix": "読点を減らし、長い文は二つに分ける。"},
+    {"id": "film-endings", "lang": "any", "group": "rhythm", "examples": ["…ました ×4"], "why": "The same ending four sentences in a row sounds read off a list.", "fix": "Change one or two: end on a noun, ask, or join two sentences."},
+    {"id": "film-turned", "lang": "any", "group": "staging", "examples": ["AではなくB", "not X but Y"], "why": "The film turns a sentence round again and again.", "fix": "Keep the best one. In the others say only what it is."},
+    {"id": "film-threes", "lang": "en", "group": "rhythm", "examples": ["fast, simple, and fun"], "why": "Lists of three by habit.", "fix": "Name the one or two that matter."},
+    {"id": "film-even", "lang": "any", "group": "rhythm", "examples": ["18–20"], "why": "Every sentence has nearly the same length, so the voice never breathes.", "fix": "Make one very short and let one run."}
   ]
 }

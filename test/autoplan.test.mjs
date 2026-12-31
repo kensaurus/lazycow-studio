@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AUTO_NETS, bookingHours, EXPLAINER_NOT_FOR, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
+import { AUTO_NETS, bookingHours, EXPLAINER_NOT_FOR, fitsNetwork, planAhead, postSlots, readyMap, switchedOff, todayIn } from "../server/autoplan.mjs";
 import { EXPLORE_EVERY, EXPLORE_HOURS, explainerHour, openerOf, testHours, WEEKLY, weeklySlots, YT_GATE } from "../server/helper.mjs";
 import { setStartup, startupDir, startupScript, startupState } from "../scripts/autostart.mjs";
 
@@ -456,4 +456,21 @@ test("the console takes the hours from the server and works none out", () => {
   const plan = readFileSync(new URL("../server/helper.mjs", import.meta.url), "utf8");
   const body = plan.slice(plan.indexOf("export function planWeek("), plan.indexOf("export function inLane("));
   assert.doesNotMatch(body, /"gbp"|"12:00" : net/, "no network's days are written in the plan");
+});
+
+test("days between TikTok posts: one video every three days, the other networks keep their own pace", () => {
+  const reels = Array.from({ length: 14 }, (_, k) => ({ slug: `${"abcdefghijklmn"[k]}-1`, headline: `h${k}`, networks: ["tiktok", "x"] }));
+  const held = [{ id: 1, slug: "z-1", network: "tiktok", status: "queued", at: new Date(NOW + 86400e3).toISOString() }];
+  const go = (gaps) => planAhead({ reels, networks: ["tiktok", "x"], posts: held, now: NOW, aheadDays: 14, tiktokAheadDays: 9, perWeek: 7, gaps }), days = (r, n) => r.plan.filter((p) => p.network === n).map((p) => Date.parse(p.day) / 86400e3);
+  const slow = go({ tiktok: 3 }), all = [Math.floor((NOW + 86400e3) / 86400e3), ...days(slow, "tiktok")];
+  assert.ok(all.length >= 3); for (let i = 1; i < all.length; i++) assert.ok(all[i] - all[i - 1] >= 3, all.join());
+  assert.ok(slow.skipped.some((s) => s.network === "tiktok" && /every 3 days/.test(s.why)));
+  assert.equal(days(slow, "x").length, days(go({}), "x").length); assert.ok(days(go({}), "tiktok").length > all.length);
+});
+
+test("a network with a browser of its own waits for that one, not for your Chrome", () => {
+  const own = { tiktok: "http://127.0.0.1:9444" };
+  assert.equal(readyMap({ chrome: true, own, ownUp: [] }).tiktok, false);
+  assert.equal(readyMap({ chrome: false, own, ownUp: ["tiktok"] }).tiktok, true);
+  assert.equal(readyMap({ chrome: true, own, ownUp: [] }).linkedin, true);
 });

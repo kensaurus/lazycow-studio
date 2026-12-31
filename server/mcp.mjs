@@ -78,6 +78,7 @@ const LIST_ALL = /^(all|true|1)$/i.test(WANTED);
    hands a job over with the few it needs). A name nobody knows gives no tool, never all of them. Not names: an empty
    value, "core", a switch that is off, and a setting the Claude Desktop extension left unfilled ("${...}"). */
 const ONLY = LIST_ALL || !WANTED || /^(core|false|0|no|off|\$\{.*)$/i.test(WANTED) ? null : new Set(WANTED.toLowerCase().split(/[\s,;]+/).filter(Boolean));
+const JOB_MADE = new Set();  // the scripts this process kept: a job may mend its own film, never a person's
 let VERSION = "0.0.0";
 try { VERSION = JSON.parse(readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8")).version || VERSION; } catch { /* optional */ }
 const SERVER_INFO = { name: "lazycow-studio", title: "Lazycow Studio", version: VERSION };
@@ -256,6 +257,15 @@ async function fieldsThere(a) {
   const need = Array.isArray(r.fields) ? r.fields : Object.keys(r.fields).filter((k) => !r.fields[k].optional), open = need.filter((k) => !has(a.fields?.[k]));
   if (open.length) throw new Error(`fields: ${open.join(", ")} ${open.length > 1 ? "need" : "needs"} words.`);
   if (r.group === "language" && !tongues.some((t) => t.id === a.learn)) throw new Error(`learn: the language it teaches, one of ${tongues.map((t) => t.id).join(", ")}.`);
+}
+/** Keep a script, or {why} it was not kept. The studio refuses in the same step as it writes, so two agents cannot both take
+    a name, and an approved video is never written over. */
+async function saveScript(/** @type {any} */ script, /** @type {boolean} */ render, /** @type {boolean} */ replace) {
+  try { return await studio("POST", "/api/explainers/save", { script, render, agent: true, replace }); } catch (/** @type {any} */ err) {
+    const why = { taken: `There is a script called ${script.slug} already. Give another slug, or replace: true to write over it.`, locked: `${script.slug} is approved, booked or already out, so it is not written over. Give another slug.` }[/** @type {string} */ (err.code)];
+    if (!why) throw err;
+    return { why };
+  }
 }
 /** What a script's check found, as text and data (check_script, save_script). */
 function scriptSays(v) {
@@ -1266,6 +1276,23 @@ const TOOLS = [
     },
   },
   {
+    name: "picture_ideas",
+    title: "Scripts: picture ideas from this library",
+    description: "Films carried by one picture idea instead of a headline: a toy machine that keeps giving the same thing, a museum for small odd things, torn paper you fall through, a board that turns to the same view on another day, food played as a record, things cut out of their pictures and stuck on bold paper. Each idea is made from pictures this library has, comes as a whole script, and the ideas people have seen least lately come first. Look at the pictures (look_at_pictures) and write the words yourself: a part with draft: true only has the name of what is seen. Short, dry, and one thing nobody expects works best; claim nothing the pictures do not show. Then save_script with script and render: true. Such a film is only approved by a person.",
+    inputSchema: { type: "object", properties: {
+      lang: { type: "string", enum: ["en", "ja"], default: "en", description: "The language of the words in the film." },
+      set: { type: "string", pattern: "^[a-z]{1,20}$", description: "Only this idea: capsule, museum, through, board, record or collage." },
+      turn: { type: "integer", minimum: 0, maximum: 40, default: 0, description: "Another number, other pictures." },
+    }, additionalProperties: false },
+    annotations: { title: "Scripts: picture ideas", ...RO },
+    async run(a) {
+      const lang = a.lang || "en", v = await studio("GET", `/api/tricks?lang=${lang}&turn=${a.turn || 0}${a.set ? `&set=${a.set}` : ""}`, undefined, { timeoutMs: 120_000 });
+      if (!v.ideas.length) return reply("No idea fits the pictures here yet. It takes three or more: the same thing several times, odd small things, one view on several days, or round things from above.", { ideas: [], sets: v.sets });
+      return reply(v.ideas.map((g) => `- ${g.trick} (${v.sets[g.trick].name[lang]}): ${v.sets[g.trick].what[lang]} Pictures: ${g.parts.map((p) => `${p.id} ${p.words}`).join(", ")}.`).join("\n"),
+        { ideas: v.ideas.map(({ rough, ...g }) => g), sets: v.sets });
+    },
+  },
+  {
     name: "read_script",
     title: "Scripts: list them, or read one",
     description: "The explainer scripts of this project, or with slug one whole script as it is saved. To mend one: read it here, change only what was asked, look at it with check_script, then save_script with the whole script and replace: true (one that is approved, booked or out is never written over: give it a new slug). The words of a reel made from clips are not a script: reel_storyboard and set_words.",
@@ -1302,7 +1329,7 @@ const TOOLS = [
     title: "Scripts: write one and keep it as a draft",
     description: "Keep an explainer script as a draft. Either script (the whole thing), or recipe with fields: the studio builds the scenes from your words, finds a moving clip where the template wants one, picks a look and writes the captions. A language lesson also needs learn. render true also queues the video. Nothing is approved or posted: the draft waits for a person in Review, also where explainers are approved by themselves (ask false lifts that). Use only facts you can point to; a script that does not pass its check is not kept and the answer says why. A script that is there already under the same slug is not written over, unless you give replace true.",
     inputSchema: { type: "object", properties: {
-      script: { type: "object", description: "A whole script (docs/handbook.md, Explainers)." },
+      script: { type: "object", description: "A whole script (docs/handbook.md, Explainers). mix: leave it out and the film gets a typeface, places and motion of its own, unlike the films around it; {turn: 1} draws another, {face, cover, side, place, ...} fixes a part (cut-outs also have craft: paper, comic, pixel, print, fold), \"off\" is the plain look. Lines that read as machine-written come back with what to change: write them again with every fact kept." },
       recipe: { type: "string", pattern: SLUG, description: "A template's id: question, myth, guess, top, word, tones, … (video_ideas lists them with their fields)." },
       fields: { type: "object", maxProperties: 20, additionalProperties: { anyOf: [{ type: "string", maxLength: 120 }, WORD] }, description: "The template's fields: short lines in the viewer's language, or for a field of type word {t, read, ja, tones}." },
       learn: { type: "string", pattern: "^[a-z]{2,3}$", description: "The language a lesson teaches, such as th (Thai). Only for templates of the group language." },
@@ -1316,20 +1343,51 @@ const TOOLS = [
     annotations: { title: "Keep a script as a draft", ...LOCAL_WRITE },
     async run(a) {
       if (!a.script === !a.recipe) throw new Error("Give script, or recipe with fields.");
+      if (process.env.LAZYCOW_JOB === "pictures") {  // the console's own job: what its brief says holds in code too (server/assistant.mjs)
+        const slug = a.slug || a.script?.slug;
+        if (!a.script?.trick) throw new Error("This job makes films from picture_ideas only: give script, with trick.");
+        if (a.replace && !JOB_MADE.has(slug)) throw new Error(`${slug} was not made in this job, so it is not written over. Choose another slug.`);
+        a = { ...a, ask: true };
+      }
       if (a.recipe) await fieldsThere(a);
       const made = a.script || (await studio("POST", "/api/pulls/script", { recipe: a.recipe, fields: a.fields, look: a.look || "", lang: a.lang || "en", learn: a.learn || "" }, { timeoutMs: 120_000 })).script;
       const script = { ...made, ...(a.slug ? { slug: a.slug } : {}), ask: a.ask !== false };
       const seen = await studio("POST", "/api/explainers/check", { script });
       if (!seen.ok) { const [text, data] = scriptSays(seen); return reply(`Not kept. ${text}`, { ...data, saved: false, script }); }
-      // The studio refuses in the same step as it writes, so two agents cannot both take a name (and an approved video is never written over).
-      let kept;
-      try { kept = await studio("POST", "/api/explainers/save", { script, render: a.render === true, agent: true, replace: a.replace === true }); } catch (err) {
-        const why = { taken: `There is a script called ${script.slug} already. Give another slug, or replace: true to write over it.`, locked: `${script.slug} is approved, booked or already out, so it is not written over. Give another slug.` }[err.code];
-        if (!why) throw err;
-        return reply(`Not kept. ${why}`, { slug: script.slug, saved: false, script });
-      }
+      const kept = await saveScript(script, a.render === true, a.replace === true);
+      if (kept.why) return reply(`Not kept. ${kept.why}`, { slug: script.slug, saved: false, script });
+      JOB_MADE.add(kept.slug);
       const [text] = scriptSays(seen);
       return reply(`Kept as a draft: ${kept.slug}.${kept.job ? ` Its video: ${jobLine(kept.job)}.` : ""} ${text}`, { slug: kept.slug, saved: true, pull: seen.pull, warnings: seen.warnings, job: slimJob(kept.job), script });
+    },
+  },
+  {
+    name: "add_film",
+    title: "Scripts: bring in a finished film",
+    description: "Take in a film that is finished already (made in any editor, or by your own program): upright 9:16, 5 to 180 s, a file on this computer. The studio copies it, sets its loudness, and it waits in Review like every video: checks, calendar, results. Say in parts what words stand in the film and when, because the studio cannot read them inside the picture: the fact guard and the warning about repeats read parts. A film without words: one part that says what happens. used names the library pictures seen in it. Nothing is approved or posted.",
+    inputSchema: { type: "object", required: ["file", "title", "youtube", "caption", "parts"], properties: {
+      file: { type: "string", maxLength: 500, description: "The film's full path: MP4, MOV, M4V, WebM or MKV." },
+      slug: { type: "string", pattern: SLUG, maxLength: 60, description: "Its name here; from the file's name when left out." },
+      title: { type: "string", maxLength: 100, description: "The title on YouTube." },
+      youtube: { type: "string", maxLength: 4000, description: "The text under it on YouTube." },
+      caption: { type: "string", maxLength: 2000, description: "The text on Instagram, Facebook and TikTok." },
+      tags: { type: "array", maxItems: 20, items: { type: "string", maxLength: 40 }, description: "Hashtags, without #." },
+      parts: { type: "array", minItems: 1, maxItems: 40, items: { type: "object", required: ["at", "words"], additionalProperties: false, properties: {
+        at: { type: "number", minimum: 0, maximum: 180, description: "The second it starts." }, words: { type: "string", maxLength: 200, description: "The words on screen then; empty when there are none." }, used: { type: "integer", minimum: 1, description: "The library id of the picture seen here." } } }, description: "In order, the first at 0." },
+      replace: { type: "boolean", default: false, description: "Write over the film that has this slug already. One that is approved, booked or out is never written over." },
+    }, additionalProperties: false },
+    annotations: { title: "Bring in a finished film", ...LOCAL_WRITE },
+    async run(a) {
+      if (a.parts[0].at !== 0 || a.parts.some((p, i) => i && p.at <= a.parts[i - 1].at)) throw new ToolError("parts: in order, the first at 0.", "bad_input");
+      const took = await studio("POST", "/api/explainers/film", { path: a.file }, { timeoutMs: 120_000 });
+      if (a.parts.at(-1).at >= took.seconds) throw new ToolError(`The film is ${took.seconds} s long, and the last part starts at ${a.parts.at(-1).at} s.`, "bad_input");
+      const scenes = a.parts.map((p, i) => ({ kind: "shown", sec: Math.round(((a.parts[i + 1]?.at ?? took.seconds) - p.at) * 100) / 100, ja: p.words, ...(p.used ? { src: `lib:${p.used}` } : {}) }));
+      const script = { slug: a.slug || took.script.slug, title: a.title, film: { file: took.file }, scenes, yt: a.youtube, ig: a.caption, tags: a.tags || [], ask: true };
+      const seen = await studio("POST", "/api/explainers/check", { script });
+      if (!seen.ok) { const [text, data] = scriptSays(seen); return reply(`Not kept. ${text}`, { ...data, saved: false, script }); }
+      const kept = await saveScript(script, true, a.replace === true);
+      if (kept.why) return reply(`Not kept. ${kept.why}`, { slug: script.slug, saved: false, script });
+      return reply(`${kept.slug}: ${took.seconds} s, ${took.width} x ${took.height}. It waits in Review when it is ready (${jobLine(kept.job)}).${seen.warnings.length ? ` Look at: ${seen.warnings.join("; ")}` : ""}`, { slug: kept.slug, saved: true, seconds: took.seconds, warnings: seen.warnings, job: slimJob(kept.job) });
     },
   },
   {
@@ -2945,8 +3003,10 @@ const ASKED_AS = {
   render_engine: "remotion hyperframes template | エンジン テンプレート",
   video_ideas: "what video should I make a video about next faq frequently asked questions hook ideas viral topic script template quiz language lesson teach vocabulary | 何の動画 よくある質問 ネタ 企画 台本のアイデア",
   free_days: "free day days empty slot slots gap gaps calendar what to book propose booking proposal suggest schedule week open available | 空いている日 空いてる日 空き 予約できる 予約の提案 いつ予約 どの日 予約を提案",
+  picture_ideas: "creative viral visual idea concept trick unusual surprising funny different capsule toy museum torn paper record cut-out collage scissors film not boring | 面白い動画 変わった動画 絵のアイデア 意外な ネタ 映像のアイデア カプセルトイ 切り抜き コラージュ",
   read_script: "open show edit fix change mend rewrite existing script text explainer wording | 台本を読 台本を見 台本を直 台本を変 台本を修正 台本の一覧",
   check_script: "will people stay hook good opening retention call to action script review | 台本を確認 台本チェック 出だしは良い 見続けて",
+  add_film: "bring in import upload finished film own edited video mp4 from CapCut Premiere DaVinci another editor | 完成した動画を取り込 編集済みの動画 自分で作った動画 動画ファイルを追加",
   save_script: "write script question answer hook explainer draft from idea template quiz language lesson | 台本を書 台本を作 質問に答える動画",
   app_stories: "feature explainer walkthrough tutorial how to demo tour steps scenes storyboard app video pronunciation reading | 機能紹介 使い方 解説 手順 チュートリアル 読み方 発音",
   natural_voice: "voiceover narrator speak read aloud tts download human | 自然な声 ナレーション 読み上げ 音声をダウンロード",

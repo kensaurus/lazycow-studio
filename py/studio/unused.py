@@ -143,11 +143,12 @@ class Calendar:
     """What one network holds, and which days are still open: one post a day, the days between two posts, the weekdays a
     network posts on, and the posts a week, spread over the week as the planner spreads them."""
 
-    def __init__(self, net: str, spec: dict, posts: list[dict], start: date, per_week: int, per_day: int, theme_days: int, titles: dict[str, str]):
+    def __init__(self, net: str, spec: dict, posts: list[dict], start: date, per_week: int, per_day: int, theme_days: int, titles: dict[str, str], every: int = 0):
         from studio import posting
 
         self.net, self.start, self.cap, self.per_day = net, start, per_week, per_day
         self.theme_days = THEME_DAYS.get(net, theme_days)
+        self.gap = max(GAP.get(net, 0), every)
         self.on = [(posting.day_of(p["at"]), p["slug"]) for p in posts if p["network"] == net and p["at"] and (p["status"] in HOLDS or posting.maybe_out(p)) and posting.day_of(p["at"])]
         self.had = {s for _, s in self.on}
         self.count = Counter(d for d, _ in self.on)
@@ -162,8 +163,8 @@ class Calendar:
             return False
         if self.count[day] >= self.per_day:
             return False
-        near = 7 if self.once else GAP.get(self.net, 0)
-        if near and any(abs((d - day).days) < near for d in self.count):
+        near = 7 if self.once else self.gap
+        if near > 1 and any(abs((d - day).days) < near for d in self.count):
             return False
         monday = day - timedelta(days=day.weekday())
         if sum(self.count[monday + timedelta(days=i)] for i in range(7)) >= self.cap:
@@ -291,7 +292,7 @@ def why(days: int | None = None, ready: dict[str, bool] | None = None, slug: str
     per_week = int(plan.get("perWeek") or PER_WEEK)
     cals, shown, open_days, first = {}, {}, {}, {}
     for n in nets:
-        c = cals[n] = Calendar(n, spec[n], posts, start, per_week, int(plan["tiktokPerDay"]) if n == "tiktok" else 1, int(plan["themeDays"]), titles)
+        c = cals[n] = Calendar(n, spec[n], posts, start, per_week, int(plan["tiktokPerDay"]) if n == "tiktok" else 1, int(plan["themeDays"]), titles, int(plan["tiktokEvery"]) if n == "tiktok" else 0)
         reach = min(days, int(spec[n]["ahead"]) + 1, int(plan["tiktokAheadDays"]) + 1 if n == "tiktok" else days)
         shown[n] = Shown(book, c) if book else None
         late = now.astimezone(posting.audience_tz()).strftime("%H:%M") >= c.hour  # today's hour has passed: from tomorrow
