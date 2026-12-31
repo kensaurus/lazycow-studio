@@ -74,6 +74,7 @@
 | footmap | The footage map: every clip placed on a flat picture by what it shows. |
 | gapi | One call to a Google API with the project's own Google sign-in. |
 | gbp | The Google Business Profile's own daily numbers. |
+| storybox | Story boxes: open a file with stories to film, or write one from this project's stories. Checks every field of a stranger's file. |
 | genres | Genre presets any project can use: a common myth, before you come, which one?, just the sound (no music), one take. |
 | held | Replace or remove a file another program holds open for a moment, instead of failing a long job. |
 | lock | One program at a time: two processes of the studio that would do the same thing at once take turns. |

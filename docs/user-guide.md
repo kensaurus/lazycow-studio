@@ -101,7 +101,7 @@ After your first **Approve**, a card asks to see your reel. It opens a page on G
 
 Open **Today**, then **The pasture**. Every clip you film is a flower. Every video builds the barn. There are three small goals a week, and you choose how small. If you miss a week, or three, you lose nothing.
 
-What should you film? **Footage › What to film** has a list. Short is good: hold the phone still, count to ten, stop.
+What should you film? **Footage › What to film** has a list. Short is good: hold the phone still, count to ten, stop. No ideas today? **Make › Open a story box** has eight for a cafe in winter. [More about story boxes](story-boxes.md)
 
 ## Words you will meet
 

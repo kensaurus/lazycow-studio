@@ -274,12 +274,14 @@ document.addEventListener("click", (e) => {
    "More options". Footage problems are said up front, before anything renders. */
 const THEME_HUE = { office: 212, carstay: 32, autumn: 18, fire: 4, field: 108, warm: 192, loud: 282, lookup: 238, focus: 160, connect: 330, aerial: 198, reasons: 46, day: 52, seasons: 120, pov: 262, nightfire: 12, altitude: 190 };
 const footageOf = (k) => (overview.filmNext || []).find((g) => g.theme === k);
+/** A story's name on this page: a story from a box can have one in each language (py/studio/assemble.py names_of). */
+const thName = (v) => v?.names?.[lang === "ja" ? "ja" : "en"] || v?.title || "";
 function themePill(k, v) {
   const on = !!autoThemes?.has(k), f = footageOf(k), left = f ? f.left : null;
   const badge = left === 0 ? `<span class="tbadge used" title="${esc(tr("make.nofreshtip", { w: mkNeed(f) }))}">${tr("make.nofresh")}</span>`
     : left != null && left < 1 ? `<span class="tbadge warn" title="${esc(tr("make.lowtip", { w: mkNeed(f) }))}">${tr("make.low", { n: left })}</span>` : "";
-  const pill = `<button class="tpill ${on ? "on" : ""}" style="--h:${THEME_HUE[k] ?? 140}" data-auto-theme="${k}" aria-pressed="${on}" title="${esc(v.title)}">
-    <span class="tcheck">${ico(on ? "check" : THEME_ICON[k] || "film", "sm")}</span><span class="tname"><b class="clamp" lang="ja">${esc(v.title || k)}${Object.entries(themes || {}).some(([k2, v2]) => k2 !== k && v2.title === v.title) ? ` <small class="meta">(${esc(k)})</small>` : ""}</b></span>${lpaResHtml(k, v)}${badge}</button>`;
+  const pill = `<button class="tpill ${on ? "on" : ""}" style="--h:${THEME_HUE[k] ?? 140}" data-auto-theme="${k}" aria-pressed="${on}" title="${esc(thName(v))}">
+    <span class="tcheck">${ico(on ? "check" : THEME_ICON[k] || "film", "sm")}</span><span class="tname"><b class="clamp" lang="${v.names ? lang : "ja"}">${esc(thName(v) || k)}${Object.entries(themes || {}).some(([k2, v2]) => k2 !== k && v2.title === v.title) ? ` <small class="meta">(${esc(k)})</small>` : ""}</b></span>${lpaResHtml(k, v)}${badge}</button>`;
   return v.own ? `<span class="tpwrap">${pill}<button class="chip tedit" data-theme-edit="${esc(k)}" title="${esc(tr("th.edit"))}" aria-label="${esc(tr("th.edit"))}: ${esc(k)}">${ico("type", "sm")}</button></span>` : pill;
 }
 /* Six stories first (24 Dec 2026: 24 tick boxes were the first thing on Make); the ones already picked always show. */
@@ -308,7 +310,7 @@ function makerHtml() {
           <button class="chip" data-auto-pick="none">${ico("x", "sm")}${tr("make.clear")}</button>
           <button class="chip dice" data-auto-pick="dice" title="${esc(tr("make.dicetip"))}"><span class="die" aria-hidden="true">⚄</span>${tr("make.dice")}</button>` : ""}
           <button class="chip" data-theme-new="1">${ico("plus", "sm")}${tr("th.new")}</button>
-          ${keys.length ? mkStoriesChip() : ""}${mkIdeasChip()}</div>
+          ${keys.length ? mkStoriesChip() + bxChip() : ""}${mkIdeasChip()}</div>
         ${themes && !keys.length ? mkStoriesHtml(true)
           : `<div class="tpills lpa-2" role="group" aria-label="${tr("make.themes")}">${themes ? mkShown(lpaSortThemes(Object.entries(themes))).map(([k, v]) => themePill(k, v)).join("") : `<span class="skel skel-line" style="width:320px"></span>`}</div>${keys.length > MK_FEW + 2 ? `<button type="button" class="rg-more" data-mkallthemes="1" aria-expanded="${mkAllThemes}">${esc(tr(mkAllThemes ? "grp.showless" : "jn_m.allthemes", { n: keys.length }))}</button>` : ""}${MK.gallery && keys.length ? mkStoriesHtml(false) : ""}`}
         ${foot.h?.more ? `<p class="note">${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: foot.h.more.cap })}</p>` : ""}
@@ -406,7 +408,7 @@ document.addEventListener("click", async (e) => {
 let themeEditing = null;
 const themeSlug = (s) => String(s || "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[^a-z]+/, "").slice(0, 24);
 /** A theme as a person reads it: the first line of its title (the key, "theme-2", is only the studio's own name for it). */
-const themeTitle = (k) => String(themes?.[k]?.title || themes?.[k]?.edit?.hook?.ja || "").split("\n")[0].trim() || k;
+const themeTitle = (k) => String(thName(themes?.[k]) || themes?.[k]?.edit?.hook?.ja || "").split("\n")[0].trim() || k;
 function themeLineRow(ja = "", en = "") {
   return `<div class="tline"><input name="lineJa" maxlength="80" value="${esc(ja)}" aria-label="${esc(tr("th.line"))}" placeholder="${esc(tr("th.line"))}">
     <input name="lineEn" maxlength="120" value="${esc(en)}" aria-label="${esc(tr("th.second"))}" placeholder="${esc(tr("th.second"))}">

@@ -146,6 +146,8 @@ The social-network marks (YouTube, Instagram, TikTok, Facebook, Threads, X, LINE
 
 The Lazycow mark is `server/brand/lazycow-mark.svg`, drawn by hand as SVG shapes. The PNG, ICO and maskable sizes are drawn from it by `scripts/brand-icons.mjs`. (An earlier icon, replaced before this version, was made with Recraft V3; none of it is left in the files.)
 
+`server/brand/story-shots.png`, the 40 drawings of the winter story box, was drawn in code for Lazycow and is brand artwork like the rest of the folder ([TRADEMARKS.md](TRADEMARKS.md)). It shows no real place or person.
+
 ## Music and sound effects
 
 Tracks come from [Openverse](https://openverse.org) (Freesound, Wikimedia Commons, Jamendo and others) and are limited to **CC0** and **Public Domain Mark** works, or were made by the studio. Each file's creator, licence and source page are kept in the audio library, shown in the Audio tab, and written to a `credits.txt` that travels with every delivered reel. Credit is not legally required for CC0, but the studio gives it anyway.

@@ -2,7 +2,7 @@
 
 _Version 1.0, 2026-11. Modelled on the Mushi Mushi policy._
 
-The code in this repository is open source under the Apache License 2.0. The **brand is not**: no licence here grants rights to the names "Lazycow" and "Lazycow Studio", the sleepy-cow icon, the mascot artwork in `server/brand/`, or the look of the app icon. They are trademarks of kensaurus LLC. They are **not registered** yet; when a registration exists, its number will be listed here.
+The code in this repository is open source under the Apache License 2.0. The **brand is not**: no licence here grants rights to the names "Lazycow" and "Lazycow Studio", the sleepy-cow icon, the mascot artwork and the drawings of the winter story box in `server/brand/`, or the look of the app icon. They are trademarks of kensaurus LLC. They are **not registered** yet; when a registration exists, its number will be listed here.
 
 ## You may, without asking
 

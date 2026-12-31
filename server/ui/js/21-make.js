@@ -55,7 +55,7 @@ function mkStoriesHtml(first) {
     }).join("");
   return `<section class="mk-stories${first ? " first" : ""}" aria-label="${esc(tr("mk.st.h"))}">
     <div class="mk-st-head"><b>${first ? esc(tr("th.none")) + " " : ""}${esc(tr("mk.st.h"))}</b><span class="meta">${esc(tr(genres ? "sf.genreslead" : "mk.st.lead"))}</span>
-      <span class="grow"></span>${mkTabsHtml()}${first ? `<button type="button" class="chip" data-theme-new="1">${ico("type", "sm")}${esc(tr("mk.st.own"))}</button>`
+      <span class="grow"></span>${mkTabsHtml()}${first ? `${bxChip()}<button type="button" class="chip" data-theme-new="1">${ico("type", "sm")}${esc(tr("mk.st.own"))}</button>`
         : `<button type="button" class="chip" data-mkstories="0">${ico("x", "sm")}${esc(tr("mk.st.close"))}</button>`}</div>
     <div class="mk-st-grid">${cards}</div></section>`;
 }

@@ -23,6 +23,7 @@ import math
 import random
 import re
 import time
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -115,6 +116,7 @@ THEMES = _ranch_themes()
 # It stays one dict object, so every `from studio.assemble import THEMES` sees an edit after load_themes().
 RANCH_THEMES = dict(THEMES)
 THEME_FILE = DATA / "themes.json"
+BOX_FILE = DATA / "theme-boxes.json"  # which themes came out of a story box, with their two names and Japanese shot words (studio.storybox)
 THEME_KEY = re.compile(r"^[a-z][a-z0-9-]{0,23}$")
 HOUSE_KEYS = {"view", "fire", "field", "winter"}  # the house reels (studio.reels) own these names
 THEME_STYLES = ("column", "centre", "lower", "split")
@@ -154,19 +156,20 @@ def _fits(field: str, text: str, most: int, strict: bool) -> str:
     return text[:most]
 
 
-def _shots_en(shots: list[str], given, strict: bool) -> list[str]:
+def _shots_en(shots: list[str], given, strict: bool, ai: bool = True) -> list[str]:
     """Each shot's English search form (BL-137): the one sent with it (a starter story has its own), else made from the
-    words: English as typed, Japanese through the AI when saving with a key, else the glossary (studio.shotwords)."""
+    words: English as typed, Japanese through the AI when saving with a key, else the glossary (studio.shotwords). ai: False
+    never asks the AI (a story out of somebody else's box)."""
     from studio.shotwords import has_ja, search_form, to_english
 
     if isinstance(given, list) and len(given) == len(shots):
         sent = [str(x or "").strip()[:120] for x in given]
         if all(x and not has_ja(x) for x in sent):
             return sent
-    return to_english(shots) if strict else [search_form(s) for s in shots]
+    return to_english(shots, ai) if strict else [search_form(s) for s in shots]
 
 
-def clean_theme(key: str, t: dict, check_copy: bool = True) -> dict:
+def clean_theme(key: str, t: dict, check_copy: bool = True, ai: bool = True) -> dict:
     """A theme from the editor, checked: {hook: {ja, en}, lines: [{ja, en}], shots: [..], shotsEn: [..], tags: [..], style}.
     Raises ValueError naming the field. Every line passes this project's guard (studio.guard). Saving (check_copy)
     refuses words longer than the editor's boxes and makes the English search form of each shot (shotsEn)."""
@@ -192,7 +195,7 @@ def clean_theme(key: str, t: dict, check_copy: bool = True) -> dict:
     shots = typed or list(STARTER_SHOTS)
     if len(shots) < SHOTS_MIN:
         raise ValueError(f"shots: at least {SHOTS_MIN} things to film, one per line (a reel needs four clips or more)")
-    shots_en = _shots_en(shots, t.get("shotsEn") if typed else None, check_copy)
+    shots_en = _shots_en(shots, t.get("shotsEn") if typed else None, check_copy, ai)
     tags = [x if str(x).startswith("#") else "#" + str(x) for x in (t.get("tags") or []) if str(x).strip()][:6]
     if any(re.search(r"\s", x) for x in tags):
         raise ValueError("tags: hashtags without spaces, e.g. #lunch")
@@ -230,16 +233,58 @@ def story_shots_ja() -> dict[str, str]:
     return _STORY_JA
 
 
+_BOX_KEPT: dict = {"seen": None, "words": {}, "names": {}}
+
+
+def _box_kept(what: str) -> dict:
+    """What BOX_FILE keeps of the stories that came out of a box: "words" or "names". Read again when the file changed."""
+    try:
+        st = BOX_FILE.stat()
+        seen = (str(BOX_FILE), st.st_mtime_ns, st.st_size)
+        if _BOX_KEPT["seen"] != seen:
+            kept = json.loads(BOX_FILE.read_text(encoding="utf-8"))
+            _BOX_KEPT.update(seen=seen, words={e: j for v in kept.values() for e, j in (v.get("shotsJa") or {}).items() if isinstance(j, str)},
+                             names={k: v["names"] for k, v in kept.items() if isinstance(v.get("names"), dict)})
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return _BOX_KEPT[what]
+
+
+def box_shots_ja() -> dict[str, str]:
+    """The Japanese words of the shots that came out of a story box, by their English ones."""
+    return _box_kept("words")
+
+
+def names_of(key: str, title: str) -> dict:
+    """{"names": {en, ja}} for a story from a box that knows its name in both languages, else {}. A story somebody gave
+    another name has that one only."""
+    names = _box_kept("names").get(key) or {}
+    return {"names": {"en": names["en"], "ja": names["ja"]}} if names.get("en") and names.get("ja") and title in names.values() else {}
+
+
+@cache
+def drawn_shots() -> dict[str, list[int]]:
+    """The shots of the winter box that comes with the studio have a drawing each (server/brand/story-shots.png): {the shot in
+    English: [story, shot]}, its column and its row there. Known by its words, so a shot somebody rewrote has none."""
+    from studio.config import ROOT
+
+    try:
+        stories = json.loads((ROOT / "shared" / "story-boxes" / "winter-cafe.json").read_text(encoding="utf-8"))["stories"]
+        return {shot: [n, k] for n, s in enumerate(stories) for k, shot in enumerate(s["theme"]["shots"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
 def shot_ja(shot: str, typed: str | None = None) -> str | None:
-    """The Japanese words for a shot, when there are some: the words as typed, a starter shot's own (BL-137), or a
-    starter story's (BL-149)."""
+    """The Japanese words for a shot, when there are some: the words as typed, a starter shot's own (BL-137), a
+    starter story's (BL-149), or those of a story out of a box (studio.storybox)."""
     from studio.shotwords import has_ja
 
     if typed and has_ja(typed):
         return typed
     if shot in STARTER_SHOTS:
         return STARTER_SHOTS_JA[STARTER_SHOTS.index(shot)]
-    return story_shots_ja().get(shot)
+    return story_shots_ja().get(shot) or box_shots_ja().get(shot)
 
 
 def theme_from_json(key: str, t: dict) -> dict:
@@ -300,9 +345,9 @@ def load_themes() -> dict:
     return THEMES
 
 
-def save_theme(key: str, t: dict) -> dict:
+def save_theme(key: str, t: dict, ai: bool = True) -> dict:
     """Add or replace one of this project's themes. Returns the saved (cleaned) theme."""
-    clean = clean_theme(key, t)
+    clean = clean_theme(key, t, ai=ai)
     data = {"themes": read_own_themes()}
     data["themes"][key] = clean
     THEME_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -330,7 +375,7 @@ def theme_list() -> dict:
     own = read_own_themes()
     out = {}
     for k, v in THEMES.items():
-        row = {"title": v["title_ja"], "slots": len(v["slots"]), "look": v.get("look"), "recipe": v.get("recipe"), "own": bool(v.get("own"))}
+        row = {"title": v["title_ja"], **names_of(k, v["title_ja"]), "slots": len(v["slots"]), "look": v.get("look"), "recipe": v.get("recipe"), "own": bool(v.get("own"))}
         if v.get("own") and k in own:
             row["edit"] = own[k]
         out[k] = row
@@ -1147,18 +1192,23 @@ def film_next() -> list[dict]:
     """Themes whose opening shot has fewer than three fresh clips left. What to film next."""
     filters = {"ranch": True, "noFaces": True, "kind": "video"}
     with batch():  # read only: one build of the catalog rows for every theme's search
-        pools = {key: items(theme["slots"][0], filters, limit=40) for key, theme in THEMES.items()}
+        # Not one clip yet: every story is still to film, and nothing is searched (the search needs its model, which a new studio may not have).
+        some = bool(items("", filters, limit=1))
+        pools = {key: items(theme["slots"][0], filters, limit=40) if some else [] for key, theme in THEMES.items()}
     thin = []
     for key, theme in THEMES.items():
         pool = pools[key]
         pool = [p for p in pool if "people" not in p["top"] and p.get("junk", 0) < JUNK_MAX and not p.get("vetoed")]
         if theme.get("device"):
             pool = [p for p in pool if p.get("device") in theme["device"]]
-        fresh = [p for p in pool if not p["usedIn"] and p.get("match", 0) >= 0.22]
+        shows = [p for p in pool if p.get("match", 0) >= 0.22]
+        fresh = [p for p in shows if not p["usedIn"]]
         if len(fresh) < 3:
             # need: the shot in English (what the search reads); needJa: its Japanese words when it has some (BL-137).
             ja = (theme.get("slots_ja") or [None])[0] or shot_ja(theme["slots"][0])
-            thin.append({"theme": key, "title": theme["title_ja"], "need": theme["slots"][0], "needJa": ja, "left": len(fresh)})
+            # clip: a picture of a clip that is there already, a fresh one first, else one that is in a reel.
+            thin.append({"theme": key, "title": theme["title_ja"], **names_of(key, theme["title_ja"]), "need": theme["slots"][0], "needJa": ja,
+                         "left": len(fresh), "clip": next((p["thumbs"][0] for p in [*fresh, *shows] if p.get("thumbs")), None)})
     return thin
 
 

@@ -87,8 +87,9 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 #home #fhShoot { display: flex; align-items: center; gap: 6px; font: var(--h); margin: 8px 0 10px; }
 .jf-cards { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .jf-card { display: grid; grid-template-columns: 74px minmax(0, 1fr); border: 1px solid var(--hair); background: var(--panel); min-height: 112px; }
-.jf-pic { display: grid; place-items: center; overflow: hidden; background: var(--soft); color: var(--mute); } .jf-pic img { width: 100%; height: 100%; object-fit: cover; }
+.jf-pic { display: grid; place-items: center; overflow: hidden; background: var(--soft); color: var(--mute); } .jf-pic img { width: 100%; height: 100%; object-fit: cover; } .jf-pic.drawn { place-items: start stretch; align-content: start; } .jf-pic.drawn .bx-pic { outline: 2px dashed #111; outline-offset: -5px; } .jf-pic.drawn em { padding: 2px 4px 3px; background: #111; color: #fff; font: 600 12px/1.4 var(--ui, system-ui); text-align: center; }
 .jf-txt { display: grid; align-content: center; gap: 5px; padding: 9px 12px; min-width: 0; } .jf-txt b { font-size: 14px; line-height: 1.4; } .jf-txt > span { font-size: 13px; line-height: 1.4; color: var(--mute); }
+.jf-all summary { display: list-item !important; width: fit-content; padding: 3px 0; font-size: 13px; font-weight: 700; cursor: pointer; } .jf-all ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; } @media (pointer: coarse) { .jf-all summary { padding: 12px 0; } }
 .jf-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; } .jf-meta em, .jf-meta i { font-style: normal; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; } .jf-meta em.bad { color: var(--bad); font-weight: 600; }
 
 /* Make: a story's small tags stand inside its box, not on its border. */

@@ -95,14 +95,20 @@ function jnLearnSay() {
 
 /* What to film: how long the unseen scenes last, then one card a story with a picture of it, so the card shows what to
    point the camera at. It listed the stories' file names ("connect", "myth", "nightsound"). */
+const jnScenes = new Set();  // the cards whose scenes are open, kept while the page repaints
+document.addEventListener("toggle", (e) => { const k = e.target.dataset?.jfall; if (k) jnScenes[e.target.open ? "add" : "delete"](k); }, true);
 function jnFilmHtml(h) {
   const days = runwayOf(h)?.days, d = days == null ? null : Math.round(days), all = h.shoot, shown = foot.shootAll ? all : all.slice(0, 8);
   const pic = (t) => overview.reels.filter((r) => r.theme === t.theme && r.hook).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
   const cam = (t) => (/dji|drone|mavic/i.test(t.camera) ? "drone" : /iphone|phone|pixel|xiaomi|galaxy/i.test(t.camera) ? "phone" : "camera");
+  const scenes = (t) => (t.shots?.length > 1 ? `<details class="jf-all" data-jfall="${esc(t.theme)}" ${jnScenes.has(t.theme) ? "open" : ""}><summary>${esc(tr("jn_f.all", { n: t.shots.length }))}</summary><ol>${t.shots.map((s, i) => `<li>${esc((lang === "ja" && t.shotsJa?.[i]) || s)}</li>`).join("")}</ol></details>` : "");
+  // The person's own picture first: a video made from this story, then a clip that is there. A drawing of the shot only while there is none.
+  const shows = (t, p) => (p || t.clip ? `<img src="${p ? `${thumb(p.hook, 240)}&v=${p.updated || 0}` : thumb(t.clip, 240)}" alt="" loading="lazy">`
+    : t.drawn && !t.left ? `${bxPic(t.drawn)}<em>${esc(tr("jn_f.drawn"))}</em>` : ico(THEME_ICON[t.theme] || "film"));
   const card = (t) => { const p = pic(t), need = lang === "ja" && !t.needJa ? "" : mkNeed(t); return `<li class="jf-card">
-      <span class="jf-pic" aria-hidden="true">${p ? `<img src="${thumb(p.hook, 240)}&v=${p.updated || 0}" alt="" loading="lazy">` : ico(THEME_ICON[t.theme] || "film")}</span>
-      <span class="jf-txt"><b lang="ja">${esc(t.title || t.theme)}</b>${need ? `<span>${esc(need)}</span>` : ""}
-        <span class="jf-meta"><em class="${t.left ? "" : "bad"}">${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span></span></li>`; };
+      <span class="jf-pic${!p && !t.clip && t.drawn && !t.left ? " drawn" : ""}" aria-hidden="true">${shows(t, p)}</span>
+      <span class="jf-txt"><b lang="${t.names ? lang : "ja"}">${esc(thName(t) || t.theme)}</b>${need ? `<span>${esc(need)}</span>` : ""}
+        <span class="jf-meta"><em class="${t.left ? "" : "bad"}">${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span>${scenes(t)}</span></li>`; };
   return `<div class="jf-top"><div class="jf-days${d != null && d < 21 ? " low" : ""}"><b>${d ?? h.reelsLeft}</b><span>${esc(tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
       <span class="jf-gauge" role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div>
     <h4 id="fhShoot" tabindex="-1">${esc(tr("jn_f.h"))} <span class="count">${all.length}</span>${why("jn_f.why")}</h4>
@@ -143,7 +149,7 @@ Object.assign(I18N.en, {
   "jn_v.1": "Choose how many parts", "jn_v.2": "The studio picks the shots, chapters and music", "jn_v.3": "You watch it, then approve", "jn_v.a1": "Paste a link to your app", "jn_v.a2": "The studio writes the scenes and words",
   "jn_l.lookup": "Look things up", "jn_l.each": "each used {p}×", "jn_l.lines": "{n} lines", "jn_l.all": "Read all", "jn_l.anystage": "Any stage", "jn_p.squares": "Each square is one network. Press it to open that network's file and text.",
   "ws_x.mn.n": "{n} mentions in {d} days", "ws_x.mn.n1": "1 mention in {d} days",
-  "jn_m.allthemes": "Show all {n} stories", "jn_f.next": "Film this next: {t}", "jn_a.stories": "{n} booked · {s} Stories", "jn_a.igon": "Stories go out through your Facebook Page.",
+  "jn_m.allthemes": "Show all {n} stories", "jn_f.all": "All {n} scenes", "jn_f.drawn": "Drawing", "jn_f.next": "Film this next: {t}", "jn_a.stories": "{n} booked · {s} Stories", "jn_a.igon": "Stories go out through your Facebook Page.",
   "jn_a.ighow": "For Stories, connect your Facebook Page: the Instagram account linked to it gets them.", "jn_r.fix": "Fix it",
   "jn_m.making": "{n} being made now", "jn_m.booked": "{n} posts booked",
   "jn_p.h": "Your videos, step by step", "jn_p.back": "What did well in step 5 shapes the next videos in step 2.",
@@ -162,7 +168,7 @@ Object.assign(I18N.ja, {
   "jn_v.1": "何本に分けるか選ぶ", "jn_v.2": "場面・章・音楽はスタジオが選ぶ", "jn_v.3": "見てから承認する", "jn_v.a1": "アプリのリンクを貼る", "jn_v.a2": "場面と言葉はスタジオが作る",
   "jn_l.lookup": "調べる", "jn_l.each": "1文を{p}回使用", "jn_l.lines": "{n}文", "jn_l.all": "全文を読む", "jn_l.anystage": "すべての段階", "jn_p.squares": "1マスが1つのSNSです。押すと、そのSNS用のファイルと文を開きます。",
   "ws_x.mn.n": "{d}日間で{n}件の言及", "ws_x.mn.n1": "{d}日間で1件の言及",
-  "jn_m.allthemes": "{n}の物語をすべて表示", "jn_f.next": "次に撮るもの：{t}", "jn_a.stories": "予約{n}件・ストーリーズ{s}件", "jn_a.igon": "ストーリーズはFacebookページから投稿されます。",
+  "jn_m.allthemes": "{n}の物語をすべて表示", "jn_f.all": "場面{n}つをすべて見る", "jn_f.drawn": "イラスト", "jn_f.next": "次に撮るもの：{t}", "jn_a.stories": "予約{n}件・ストーリーズ{s}件", "jn_a.igon": "ストーリーズはFacebookページから投稿されます。",
   "jn_a.ighow": "ストーリーズを使うには、Facebookページをつなぎます。ページに連携したInstagramに投稿されます。", "jn_r.fix": "直す",
   "jn_m.making": "{n}本を制作中", "jn_m.booked": "予約 {n}件",
   "jn_p.h": "動画の流れ", "jn_p.back": "ステップ5で反応がよかったものが、次のステップ2に生かされます。",

@@ -526,7 +526,8 @@ function renderFootage() {
   const tab = footTabNow();
   // An empty list before the numbers are in may be a project with nothing or a search with no match: wait, do not say "0 clips".
   if (!overviewLoaded && !overviewFailed && !sys.down && footKnown() && !foot.items.length) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.footage")])}</div>${loadingHtml(tr("nav.footage"))}`; return; }
-  if (footNone() && tab !== "add" && !foot.job) {
+  // Stories of its own say what to film before there is a single clip (a story box, docs/story-boxes.md).
+  if (footNone() && tab !== "add" && !foot.job && !(tab === "health" && foot.h?.shoot?.some((s) => s.shots))) {
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.footage")])}</div>${footStrip()}${footEmptyHtml({ lib: "library" }[tab] || tab)}`; return;
   }
   $("#home").innerHTML = `

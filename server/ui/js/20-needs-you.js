@@ -61,7 +61,7 @@ const WN = {
     if (approved && none) add("todo", "approved", tr("rv.wn.kept", { n: approved }), { label: tr("rv.nonet.go"), href: "#/accounts" });
     else if (approved && autoView && !autoView.settings?.plan?.on) add("todo", "approved", tr("next.approved", { n: approved }), { label: tr("wn.plan"), attrs: "data-wnplan" });  // on: they are booked by themselves, nobody is needed
     const thin = (overview.filmNext || []).filter((g) => !g.left);
-    if (thin.length && !this.held()) add("todo", "film", tr(lang === "ja" && !thin[0].needJa ? "jn_f.next" : "next.film", { t: thin[0].title || thin[0].theme, w: mkNeed(thin[0]), n: thin.length }), { label: tr("wn.film"), href: "#/footage" });
+    if (thin.length && !this.held()) add("todo", "film", tr(lang === "ja" && !thin[0].needJa ? "jn_f.next" : "next.film", { t: thName(thin[0]) || thin[0].theme, w: mkNeed(thin[0]), n: thin.length }), { label: tr("wn.film"), href: "#/footage" });
     return out;
   },
   /** BL-146: no reel of this project approved (or booked, or out) yet. Until then a sign-in is not what needs a person:

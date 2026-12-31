@@ -5,7 +5,7 @@
   - Dashboard and flow: `/api/overview` (every reel with status, render progress, music, footage totals), POST `/api/autopilot` (one proposal per theme from the newest footage, each queued to render).
   - Render queue: one job at a time (`build` or a sound-only `remix`). Python prints `STAGE n/7` and `PROGRESS done/of` unbuffered. `/api/events` pushes each change, and the running job once a second so the clock keeps moving; `/api/job?slug=` is the same snapshot for one reel.
   - `/api/config`: the footage folder and the preview-clip folder, so the page has no machine path of its own.
-  - Editing: `/api/reels`, `/api/reel?slug=`, `/api/channels`, POST `/api/library`, `/api/asset?id=`, `/api/themes`, POST `/api/assemble`, POST `/api/project` (save; `render: true` queues a build unless a rule fails), `/api/project?slug=`, POST `/api/remix`.
+  - Editing: `/api/reels`, `/api/reel?slug=`, `/api/channels`, POST `/api/library`, `/api/asset?id=`, `/api/themes`, `/api/themes/box` (story boxes: GET the included ones, POST to look or add, POST `/save` to write one), POST `/api/assemble`, POST `/api/project` (save; `render: true` queues a build unless a rule fails), `/api/project?slug=`, POST `/api/remix`.
   - Sound: `/api/audio` (music and effects with licences), POST `/api/audio/fetch` (`{kind: music|sfx, query}`, CC0 / public domain from Openverse).
   - Library memory: POST `/api/veto` (`{id, on}`): a clip auto-made reels never pick again.
   - Covers: POST `/api/cover` (`{slug, t}`) cuts every network's cover from that moment; `/api/spec` serves `shared/spec.json` (the text-safe areas the Safe zone overlay draws).

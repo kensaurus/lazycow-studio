@@ -1,12 +1,12 @@
 /**
  * FILE: server/routes/words.mjs
  * PURPOSE: Words and themes: the approved words and new ones for a reel, signs of machine-written copy, the themes, ready-made
- *          stories and genre presets, and whose reels these are (the brand).
+ *          stories, story boxes and genre presets, and whose reels these are (the brand).
  * OVERVIEW: wordsRoutes(use) takes what the routes need from server/review.mjs and returns handle(req, res, url): true when it
  *           answered the request, false when the path is not one of these.
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sharedRead } from "../shared-reads.mjs";
 import { SLUG_RX } from "../trust.mjs";
@@ -73,6 +73,24 @@ export function wordsRoutes(use) {
     if (req.method === "GET" && url.pathname === "/api/themes/stories") {
       try { return send(res, 200, { stories: JSON.parse(readFileSync(join(ROOT, "shared", "starter-stories.json"), "utf8")).stories || [] }); }
       catch { return send(res, 200, { stories: [] }); }
+    }
+    /* Story boxes: a small file with stories to film, from anybody (py/studio/storybox.py, docs/story-boxes.md). GET gives
+       the boxes that come with the studio, as the files they are; POST says what is in a box, and with `picks` adds those
+       stories as this project's own themes; save writes a box from this project's themes. Nothing is made or posted. */
+    if (req.method === "GET" && url.pathname === "/api/themes/box") {
+      const dir = join(ROOT, "shared", "story-boxes"), boxes = [];
+      let files = /** @type {string[]} */ ([]);
+      try { files = readdirSync(dir).filter((f) => f.endsWith(".json")).sort(); } catch { /* none came with this copy */ }
+      for (const f of files) {
+        try { const text = readFileSync(join(dir, f), "utf8"), b = JSON.parse(text); boxes.push({ id: f.slice(0, -5), name: b.name, season: b.season, stories: b.stories.length, text }); } catch { /* one damaged file */ }
+      }
+      return send(res, 200, { boxes });
+    }
+    if (req.method === "POST" && (url.pathname === "/api/themes/box" || url.pathname === "/api/themes/box/save")) {
+      const b = await body(req), lang = b.lang === "ja" ? "ja" : "en";
+      const r = await ask(url.pathname === "/api/themes/box/save" ? { cmd: "box_save", keys: Array.isArray(b.keys) ? b.keys.map(String) : [], name: String(b.name || ""), place: String(b.place || ""), season: String(b.season || "") }
+        : b.picks === undefined ? { cmd: "box_look", text: b.text, lang } : { cmd: "box_add", text: b.text, picks: b.picks, lang });
+      return r.refused ? send(res, 400, { ...r.refused, error: r.refused.says }) : send(res, 200, r);
     }
     /* Genre presets any project can use (BL-195, shared/genre-presets.json): a common myth, before you come, which one?,
        just the sound (no music), one take. apply saves one as the project's own theme with what the genre sets on each
