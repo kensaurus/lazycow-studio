@@ -538,6 +538,88 @@ paths:
                         any: { type: boolean, description: "A story for any kind of place (Home's Any place card, the fallback when a story finds too few clips)." }
                         theme: { type: object, description: "title, hook and lines {en, ja}; shots (English) and shotsJa; tags; style." }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/themes/box:
+    get:
+      tags: [Reels and render queue]
+      operationId: listStoryBoxes
+      summary: The story boxes that come with the studio (shared/story-boxes), as the files they are.
+      responses:
+        "200":
+          description: The boxes. Send a box's `text` to `POST /api/themes/box` to look into it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  boxes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        name: { description: "Plain text, or {en, ja}." }
+                        season: { description: "Plain text, or {en, ja}." }
+                        stories: { type: integer }
+                        text: { type: string, description: "The file itself." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Reels and render queue]
+      operationId: openStoryBox
+      summary: Look into a story box, or add its stories as this project's own themes.
+      description: |
+        A story box is a small JSON file with stories to film, from anybody (docs/story-boxes.md). Without `picks` nothing
+        is saved: the answer says what is in the box, and for each story whether this project takes it (`why`: it does not,
+        `here`: it has it already, `as`: its name is taken, so it gets this one). With `picks` those stories are checked again
+        and saved as `POST /api/themes` would. Only the known fields are read. No AI is asked; nothing is rendered or posted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 262144, description: "The file's text." }
+                picks: { type: array, items: { type: integer, minimum: 0 }, description: "The stories to add, by their place in the box (0 is the first). Leave out to look only." }
+                lang: { type: string, enum: [en, ja], default: en, description: "The language of the words that go on screen first." }
+      responses:
+        "200":
+          description: "Looking: {name, place, season, note, from, to, stories: [{n, title, hook, lines, shots, about, date, drawn?, why?, here?, as?}]}; `drawn` is the place of each shot's drawing on /brand/story-shots.png, [column, row] or null. Adding: {added: [{n, key, title}], left: [{n, title, why?, here?}]}."
+          content: { application/json: { schema: { type: object } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/themes/box/save:
+    post:
+      tags: [Reels and render queue]
+      operationId: saveStoryBox
+      summary: Write a story box from this project's own themes.
+      description: Only words go in (headlines, lines, what to film, hashtags). The answer holds the file; nothing is sent anywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keys, name]
+              properties:
+                keys: { type: array, maxItems: 40, items: { type: string }, description: "Theme keys (GET /api/themes, those with `own`)." }
+                name: { type: string, maxLength: 60 }
+                place: { type: string, maxLength: 60, description: "The kind of place it is for." }
+                season: { type: string, maxLength: 60 }
+      responses:
+        "200":
+          description: "`text` is empty when no story could go in."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string, description: "A file name, ending in .storybox.json." }
+                  text: { type: string }
+                  stories: { type: integer }
+                  left: { type: array, items: { type: object, properties: { key: { type: string }, title: { type: string }, why: { type: object, properties: { code: { type: string }, says: { type: string } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/themes/presets:
     get:
       tags: [Reels and render queue]
@@ -2323,7 +2405,7 @@ paths:
                   mostReused: { type: array, items: { type: object, properties: { file: { type: string }, uses: { type: integer }, camera: { type: string } } } }
                   cameras: { type: array, items: { type: object, additionalProperties: true } }
                   unknownCameras: { type: integer }
-                  shoot: {}
+                  shoot: { description: "What to film next, per theme: theme, title, need and needJa (its first scene), left, camera, clip (a picture of a clip that is there), drawn (its drawing on /brand/story-shots.png, [column, row]) and names ({en, ja}, when it has two); an own theme also has shots and shotsJa, all its scenes." }
                   themes: { type: integer }
                   asOf: { type: string }
         "403": { $ref: "#/components/responses/Forbidden" }

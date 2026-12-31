@@ -205,7 +205,7 @@ def estimate(rows: list[dict], used=None) -> dict:
 
 
 def _health(now: datetime | None = None) -> dict:
-    from studio.assemble import THEMES, film_next
+    from studio.assemble import THEMES, drawn_shots, film_next, names_of
     from studio.library import items
 
     now = now or datetime.now(timezone.utc)
@@ -246,12 +246,13 @@ def _health(now: datetime | None = None) -> dict:
         camera = None
         if t:  # the camera that shot most of this opening's best ranch matches: the one to take out again
             want = theme.get("device") or []
-            pool = [r for r in items(theme["slots"][0], {"ranch": True, "kind": "video"}, limit=20) if not want or r["device"] in want]
+            pool = [r for r in items(theme["slots"][0], {"ranch": True, "kind": "video"}, limit=20) if not want or r["device"] in want] if rows else []
             top = Counter(cam(r) for r in pool).most_common(1)
             camera = top[0][0] if top else ("DJI drone" if "dji" in want else None)
-        themes.append({"theme": key, "title": theme["title_ja"], "need": theme["slots"][0], "needJa": t.get("needJa") if t else None,
-                       "left": t["left"] if t else None,
-                       "short": bool(t), "camera": camera})
+        themes.append({"theme": key, "title": theme["title_ja"], **names_of(key, theme["title_ja"]), "need": theme["slots"][0], "needJa": t.get("needJa") if t else None,
+                       "left": t["left"] if t else None, "clip": t.get("clip") if t else None, "drawn": drawn_shots().get(theme["slots"][0]),
+                       "short": bool(t), "camera": camera,
+                       **({"shots": theme["slots"], "shotsJa": theme.get("slots_ja")} if theme.get("own") else {})})
     shoot = sorted((t for t in themes if t["short"]), key=lambda t: (t["left"], t["theme"]))
     return {
         **est, "reuse": reuse, "seconds": seconds, "moments": _moments_status(),

@@ -10,6 +10,7 @@
 - `looks.json` also lists the 25 cut styles (`whip`, `glitch`, `letters` …) with a plain `what` line each; `mirror` is never drawn at random because it folds people in two.
 - `film-language.json`: what an app video can look and sound like (lettering, colours' patterns, cuts, openings, songs), each with its character. `py/studio/film.py` picks from it, `src/Film.tsx` draws it; `py/studio/score.py` plays the songs.
 - `answers.json`: what people ask about the studio, with the words that point to each question, the answer in English and Japanese, and its page. Read by `server/chat-help.mjs`, checked by `test/chat-help.test.mjs`.
+- `story-boxes/`: the story boxes that come with the studio, each a file as anybody could write it (`docs/story-boxes.md`). Read by `py/studio/storybox.py`, checked by `py/tests/test_storybox.py`.
 - `playbooks.json`: per-network rules (format, caption length, hashtags, links, best time, comments), from `docs/research/2026-11-09-channel-playbooks.md`. Shown on Accounts and in the post panel.
 - `profiles/`: the profile kit (`profiles.json`: name, bio and link per network) with its avatar and X header images, checked by `test/profiles.test.mjs`.
 - `workflows/`: the Workflow page's templates (one JSON each: `id`, `name`/`summary`/`who` in en and ja, `blocks` per AI capability: `{on: false}`, a registered `{provider, model}`, or `@default` / `@cheapest` / `@own`). Read and checked by `py/studio/workflow.py` (never text-to-video, registered models only) and `py/tests/test_workflow.py`.

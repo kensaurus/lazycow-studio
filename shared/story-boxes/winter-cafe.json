@@ -1,0 +1,173 @@
+{
+  "format": "lazycow-story-box",
+  "version": 1,
+  "_documentation": {
+    "FILE": "shared/story-boxes/winter-cafe.json",
+    "PURPOSE": "The story box that comes with the studio: eight stories a cafe can film in winter. Make › Open a story box offers it (GET /api/themes/box).",
+    "SHAPE": "docs/story-boxes.md, checked by py/studio/storybox.py. Each story has two lines and five shots: the first shot belongs to the headline, the second and third to the lines.",
+    "NOTES": "General words only: no prices, numbers, opening days or claims a cafe would have to check. Shots ask for hands, things and places, never faces. No native Japanese speaker has read the Japanese yet, and the box says so (note)."
+  },
+  "name": { "en": "Winter, for cafes", "ja": "冬のカフェ" },
+  "place": { "en": "Cafe", "ja": "カフェ" },
+  "season": { "en": "December to February", "ja": "12月から2月" },
+  "note": {
+    "en": "The words are general. Change any that are not true for your cafe.",
+    "ja": "日本語は、まだ日本語を母語とする人が確かめていません。使う前に読んで、お店に合わない言葉は直してください。"
+  },
+  "from": "12-01",
+  "to": "02-28",
+  "stories": [
+    {
+      "date": "12-03",
+      "about": {
+        "en": "Before you open, beside a window. Steam shows up with something dark behind it.",
+        "ja": "開店前に、窓のそばで。後ろが暗いと、湯気がよく見えます。"
+      },
+      "theme": {
+        "title": { "en": "Steam on a cold morning", "ja": "寒い朝の湯気" },
+        "hook": { "en": "Cold outside.\nSteam inside.", "ja": "外は寒い。\n中には、湯気。" },
+        "lines": [
+          { "en": "The first cup of the morning.", "ja": "朝、最初の一杯。" },
+          { "en": "Something warm to hold.", "ja": "手の中に、あたたかいもの。" }
+        ],
+        "shots": ["steam rising from a cup by a window", "hot coffee being poured into a cup", "two hands around a warm cup", "a fogged window from inside a cafe", "a cafe door in cold morning light"],
+        "shotsJa": ["窓ぎわのカップから立つ湯気", "カップに注がれる熱いコーヒー", "あたたかいカップを包む両手", "中から見た、くもった窓", "寒い朝の光の中のお店のドア"],
+        "tags": ["#cafe", "#winter"],
+        "style": "lower"
+      }
+    },
+    {
+      "date": "12-10",
+      "about": {
+        "en": "When the street goes blue, just after sunset. Start across the road, then walk closer.",
+        "ja": "日が沈んだすぐあと、通りが青くなるころに。道の向こうから始めて、少しずつ近づきます。"
+      },
+      "theme": {
+        "title": { "en": "Lights on early", "ja": "早くともる灯り" },
+        "hook": { "en": "Dark early.\nLights on.", "ja": "早く暗くなる。\n灯りをつける。" },
+        "lines": [
+          { "en": "The street goes quiet.", "ja": "通りが静かになる。" },
+          { "en": "The window stays warm.", "ja": "窓は、あたたかい色のまま。" }
+        ],
+        "shots": ["a glowing cafe window at dusk from across the street", "a quiet street at dusk", "warm light in a cafe window close up", "a lamp hanging over a cafe table", "a cafe sign lit up in the evening"],
+        "shotsJa": ["通りの向こうから見た、夕暮れに光るお店の窓", "夕暮れの静かな通り", "あたたかい光の窓のアップ", "テーブルの上に下がるランプ", "夜に光るお店の看板"],
+        "tags": ["#cafe", "#winterevening"],
+        "style": "column"
+      }
+    },
+    {
+      "date": "12-18",
+      "about": {
+        "en": "Early afternoon, when the sun is low and reaches the tables. Leave the chair empty.",
+        "ja": "日が低く、テーブルまで届く午後の早い時間に。いすには誰も座らないままで。"
+      },
+      "theme": {
+        "title": { "en": "The window seat", "ja": "窓ぎわの席" },
+        "hook": { "en": "Short days.\nLong coffee.", "ja": "短い日。\n長いコーヒー。" },
+        "lines": [
+          { "en": "The low sun finds the table.", "ja": "低い日ざしが、テーブルに届く。" },
+          { "en": "One more page.", "ja": "あと1ページだけ。" }
+        ],
+        "shots": ["an empty chair by a sunny cafe window", "low winter sunlight across a wooden table", "an open book beside a coffee cup", "long shadows on a cafe floor", "an empty cup and saucer on a table"],
+        "shotsJa": ["日の当たる窓ぎわの、空いたいす", "木のテーブルにさす冬の低い日ざし", "コーヒーカップの横の、開いた本", "床にのびる長い影", "テーブルの上の空のカップとソーサー"],
+        "tags": ["#cafe", "#slowday"],
+        "style": "split"
+      }
+    },
+    {
+      "date": "12-27",
+      "about": {
+        "en": "While you clean up for the end of the year anyway. Put the phone on a shelf and let it run.",
+        "ja": "年末の片づけのついでに。スマホを棚に置いて、撮ったままにしておきます。"
+      },
+      "theme": {
+        "title": { "en": "Tidy before the new year", "ja": "年末の片づけ" },
+        "hook": { "en": "The year ends.\nWe polish.", "ja": "一年の終わり。\nみがいています。" },
+        "lines": [
+          { "en": "Cup by cup.", "ja": "カップをひとつずつ。" },
+          { "en": "Shelf by shelf.", "ja": "棚をひとつずつ。" }
+        ],
+        "shots": ["hands polishing a cup with a cloth", "clean cups in a row on a shelf", "a hand wiping a wooden shelf", "water running over cups in a sink", "a clean empty cafe counter"],
+        "shotsJa": ["布でカップをみがく手元", "棚に並んだきれいなカップ", "木の棚をふく手元", "流しでカップにかかる水", "片づいたカウンター"],
+        "tags": ["#cafe", "#yearend"],
+        "style": "centre"
+      }
+    },
+    {
+      "date": "01-06",
+      "about": {
+        "en": "Your first morning back. Film in the order you do it: sign, beans, water, cup.",
+        "ja": "年が明けて、最初に店を開ける朝に。看板、豆、お湯、カップと、開ける順番に撮ります。"
+      },
+      "theme": {
+        "title": { "en": "First cup of the year", "ja": "今年最初の一杯" },
+        "hook": { "en": "A new year.\nA first cup.", "ja": "新しい年。\n最初の一杯。" },
+        "lines": [
+          { "en": "The sign goes out again.", "ja": "また、看板を出す。" },
+          { "en": "The beans go in.", "ja": "豆を入れる。" }
+        ],
+        "shots": ["morning light on an empty cafe table", "hands putting out a cafe sign board", "coffee beans falling into a grinder", "hot water poured over ground coffee", "a cup of coffee on a counter"],
+        "shotsJa": ["誰もいないテーブルにさす朝の光", "お店の看板を出す手元", "ミルに落ちるコーヒー豆", "コーヒーの粉に注ぐお湯", "カウンターの上の一杯のコーヒー"],
+        "tags": ["#cafe", "#newyear"],
+        "style": "column"
+      }
+    },
+    {
+      "date": "01-16",
+      "about": {
+        "en": "Any quiet moment at the machine. Go close, and keep the sound: it is half of this story.",
+        "ja": "手の空いたときに、マシンの前で。近くで撮って、音も残します。この動画の半分は音です。"
+      },
+      "theme": {
+        "title": { "en": "Warm milk, slowly", "ja": "ゆっくり、あたためるミルク" },
+        "hook": { "en": "Warm milk.\nNo hurry.", "ja": "あたたかいミルク。\n急がずに。" },
+        "lines": [
+          { "en": "Listen for a moment.", "ja": "少しだけ、耳をすませて。" },
+          { "en": "Then one slow pour.", "ja": "それから、ゆっくり注ぐ。" }
+        ],
+        "shots": ["milk foam in a metal jug close up", "steam from a coffee machine", "milk poured into a cup of coffee", "white foam on top of a cup", "a hand setting a cup down on a table"],
+        "shotsJa": ["ミルクピッチャーの中の泡のアップ", "コーヒーマシンから出る蒸気", "コーヒーに注がれるミルク", "カップの上の白い泡", "カップをテーブルに置く手元"],
+        "tags": ["#cafe", "#latte"],
+        "style": "lower"
+      }
+    },
+    {
+      "date": "01-27",
+      "about": {
+        "en": "Wait for rain or snow. Stay inside, and film out through the glass.",
+        "ja": "雨や雪の日を待って。お店の中から、ガラスごしに外を撮ります。"
+      },
+      "theme": {
+        "title": { "en": "Bad weather, good excuse", "ja": "天気の悪い日の、いい口実" },
+        "hook": { "en": "Bad weather.\nGood excuse.", "ja": "天気が悪い。\nいい口実です。" },
+        "lines": [
+          { "en": "Umbrellas by the door.", "ja": "ドアのそばに、かさ。" },
+          { "en": "A hot cup by the window.", "ja": "窓のそばに、熱い一杯。" }
+        ],
+        "shots": ["rain or snow falling outside a cafe window", "wet umbrellas in a stand by a door", "a hot drink on a table by a rainy window", "drops running down a window", "a wet street with reflected lights"],
+        "shotsJa": ["お店の窓の外に降る雨や雪", "入口のかさ立ての、ぬれたかさ", "雨の窓のそばの、テーブルの上の温かい飲み物", "窓を流れるしずく", "灯りが映る、ぬれた道"],
+        "tags": ["#cafe", "#rainyday"],
+        "style": "centre"
+      }
+    },
+    {
+      "date": "02-12",
+      "about": {
+        "en": "Buy one branch or one small plant. Film it in the morning, then again where the sun has moved to.",
+        "ja": "枝を1本か、小さな鉢をひとつ用意して。朝に撮り、日ざしが動いたらもう一度撮ります。"
+      },
+      "theme": {
+        "title": { "en": "Almost spring", "ja": "もうすぐ春" },
+        "hook": { "en": "Still winter.\nLook closer.", "ja": "まだ冬。\nでも、よく見ると。" },
+        "lines": [
+          { "en": "Something green on the table.", "ja": "テーブルに、小さな緑。" },
+          { "en": "A little more light.", "ja": "光が、少し長くなった。" }
+        ],
+        "shots": ["buds on a branch in a glass vase", "a small green plant on a cafe table", "sunlight moving over a cafe wall", "hands watering a small plant", "an open cafe door with sunlight coming in"],
+        "shotsJa": ["ガラスの花びんにさした、つぼみの枝", "テーブルの上の小さな緑の鉢", "お店の壁を動く日ざし", "小さな鉢に水をやる手元", "日ざしが入る、開いたお店のドア"],
+        "tags": ["#cafe", "#almostspring"],
+        "style": "split"
+      }
+    }
+  ]
+}

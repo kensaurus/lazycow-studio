@@ -2,6 +2,18 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.68.0 (2026-12-31)
+
+### Added
+- **Open a story box** (Make › New video): a small file with stories to film. You see what is in it, tick what you like, and the stories stand in
+  *What to film*. One box is included: *Winter, for cafes*, eight stories in English and Japanese, with a small drawing of each of the 40 things to film. No native
+  Japanese speaker has read the Japanese yet.
+- **Save my stories as a box**: write your own stories to a file and pass it on. Only words go in. [How boxes work](docs/story-boxes.md).
+- *What to film* lists all scenes of a story of your own, not only the first, and works before you have a single clip. A story shows a picture of
+  your first clip as soon as there is one. Until then, a story from the winter box shows a drawing, marked as one.
+- A story from a box that has a name in English and Japanese shows the one of the page you are on. A name you gave it stays.
+- For programs: `GET` and `POST /api/themes/box`, and `POST /api/themes/box/save`.
+
 ## 0.67.1 (2026-12-30)
 
 ### Added

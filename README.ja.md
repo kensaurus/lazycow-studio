@@ -129,7 +129,7 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 
 ![道のり：素材から結果までの5つの駅を描いたドット絵の地図。駅を押すと牛がそこへ歩き、やることが出る](docs/img/pages/way.gif)
 
-次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。細かいことを調べるときは[くわしい使い方](docs/reference.ja.md)があります。
+次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[撮影ガイド](docs/filming-guide.ja.md)と[ストーリーボックス](docs/story-boxes.ja.md)をどうぞ。細かいことを調べるときは[くわしい使い方](docs/reference.ja.md)があります。
 
 ## 使う前と、使ったあと
 

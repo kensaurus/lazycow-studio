@@ -112,7 +112,7 @@ Every page says there what it is for, and **Next** takes you on. **Today › The
 
 ![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
 
-Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then [what to film](docs/filming-guide.md), or [start from a template](docs/templates.md). To look something up: [the handbook](docs/handbook.md), page by page.
+Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then [what to film](docs/filming-guide.md), [open a story box](docs/story-boxes.md), or [start from a template](docs/templates.md). To look something up: [the handbook](docs/handbook.md), page by page.
 
 ## Before and after
 

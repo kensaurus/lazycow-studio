@@ -1073,6 +1073,21 @@ def handle(req: dict) -> object:
         out = genres.apply(str(req.get("id") or ""), str(req.get("key") or "") or None, "ja" if req.get("lang") == "ja" else "en")
         _themes_changed()
         return out
+    if cmd in ("box_look", "box_add", "box_save"):  # a story box: a file with stories to film (studio.storybox)
+        from studio import storybox
+
+        lang = "ja" if req.get("lang") == "ja" else "en"
+        try:
+            if cmd == "box_look":
+                return storybox.look(req.get("text"), lang)
+            if cmd == "box_save":
+                return storybox.pack(req)
+            out = storybox.add(req.get("text"), req.get("picks"), lang)
+        except storybox.BoxError as e:
+            return {"refused": e.said()}
+        if out["added"]:
+            _themes_changed()
+        return out
     if cmd == "theme_check":  # an agent's theme, checked before a person sees it (server/setup.mjs): saves nothing
         from studio.assemble import clean_theme
 
@@ -1088,9 +1103,10 @@ def handle(req: dict) -> object:
 
         if not delete_theme(str(req.get("key") or "")):
             raise ValueError(f"no theme {req.get('key')} of this project to delete (built-in themes cannot be deleted)")
-        from studio import genres
+        from studio import genres, storybox
 
         genres.forget(str(req.get("key") or ""))
+        storybox.forget(str(req.get("key") or ""))
         _themes_changed()
         return {"deleted": req.get("key")}
     if cmd == "perf_read":  # scores and predictions read the reel list: the warm one here, not a cold process
