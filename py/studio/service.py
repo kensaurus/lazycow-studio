@@ -1226,6 +1226,10 @@ def handle(req: dict) -> object:
         from studio import daily
 
         act = req.get("action")
+        if act in ("there", "check"):  # one film of many days: the days a camera has; what was asked, checked
+            from studio import manydays
+
+            return manydays.there(str(req.get("id"))) if act == "there" else manydays.checked(req.get("many"))
         return daily.due() if act == "due" else daily.save(req.get("camera") or {}) if act == "save" else daily.remove(str(req.get("id"))) if act == "remove" else daily.view()
     if cmd in ("happenings", "happening_make"):
         # A reel about one thing that happened, from the pictures of that day (studio.happening).

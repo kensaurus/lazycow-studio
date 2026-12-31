@@ -8,14 +8,15 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ownDir } from "../server/own.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** A setting as the studio reads it: the shell first, then .env (server/review.mjs pick). */
 function setting(key) {
   if (process.env[key]) return process.env[key];
   for (const f of [".env", ".env.local"]) {
-    if (!existsSync(join(ROOT, f))) continue;
-    const line = readFileSync(join(ROOT, f), "utf8").split(/\r?\n/).find((l) => l.trim().startsWith(`${key}=`));
+    if (!existsSync(join(ownDir(ROOT), f))) continue;
+    const line = readFileSync(join(ownDir(ROOT), f), "utf8").split(/\r?\n/).find((l) => l.trim().startsWith(`${key}=`));
     const value = line?.slice(line.indexOf("=") + 1).trim().replace(/^(["'])(.*)\1$/, "$2");
     if (value) return value;
   }

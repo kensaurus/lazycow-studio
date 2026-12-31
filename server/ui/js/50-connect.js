@@ -11,8 +11,9 @@ const cnHere = () => page === "keys" && keysSec === "connect";
 /** What an app has to be given: the command, its arguments and the settings the MCP server cannot find by itself. */
 function cnServer() {
   const c = CONNECT, win = /Windows/.test(navigator.userAgent);
-  // In a container the paths are the container's own, so the app starts the published package instead.
-  const [command, args] = !c.docker ? [c.node, [c.mcp]] : win ? ["cmd", ["/c", "npx", "-y", "lazycow", "mcp"]] : ["npx", ["-y", "lazycow", "mcp"]];
+  // In a container the paths are the container's own, and Windows starts nothing out of a Store program's folder for another
+  // app: there the app starts the published package instead.
+  const [command, args] = !c.docker && !c.store ? [c.node, [c.mcp]] : win ? ["cmd", ["/c", "npx", "-y", "lazycow", "mcp"]] : ["npx", ["-y", "lazycow", "mcp"]];
   const env = { ...(c.env || (c.port !== 4317 ? { STUDIO_PORT: String(c.port) } : {})), ...(c.token && (c.tokenByHand || c.docker) ? { STUDIO_API_TOKEN: tr("cn_v.token") } : {}) };
   return { name: c.port === 4317 ? "lazycow" : `lazycow-${c.port}`, command, args, env, hasEnv: Object.keys(env).length > 0 };
 }

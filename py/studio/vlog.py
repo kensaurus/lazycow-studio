@@ -26,7 +26,6 @@ import math
 import os
 import random
 import re
-import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -35,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from studio import schemas
-from studio.config import DATA, ROOT, ffmpeg_bin
+from studio.config import DATA, ROOT, ffmpeg_bin, own_dir
 from studio.media import only_footage
 
 SIZE = (1920, 1080)
@@ -2504,7 +2503,7 @@ def thumbnail(n: int) -> Path:
     at = sum(secs[:best]) - fade * best + (secs[best] / 2 if secs else 0.8)
     source = folder / "master.mp4"
     try:  # the shot's own clean file (graded, no words on it) when the build left it
-        clean = ROOT / "public" / props["shots"][best]["src"]
+        clean = own_dir(ROOT) / "public" / props["shots"][best]["src"]
         if len(props["shots"]) == len(secs) and clean.exists():
             source, at = clean, secs[best] / 2
     except (NameError, KeyError, IndexError):
@@ -2528,16 +2527,15 @@ def thumbnail(n: int) -> Path:
     kicker = f"Part {n} of {ser['of']} · {plan_['name']}" if ser else f"Part {n} · {plan_['name']}"
     dest = folder / "thumbnail.jpg"
     try:
-        frame = ROOT / "public" / "mezz" / "thumbs" / f"{hashlib.sha1(str(folder).encode()).hexdigest()[:10]}.jpg"
+        frame = own_dir(ROOT) / "public" / "mezz" / "thumbs" / f"{hashlib.sha1(str(folder).encode()).hexdigest()[:10]}.jpg"
         frame.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run([str(ffmpeg_bin()), "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{max(0.2, at):.2f}", "-i", str(source), "-frames:v", "1",
                         "-vf", "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720", "-q:v", "2", str(frame)], check=True, capture_output=True, timeout=120)
         props = folder / "thumb.json"
-        props.write_text(json.dumps({"src": frame.relative_to(ROOT / "public").as_posix(), "title": words, "kicker": kicker,
+        props.write_text(json.dumps({"src": frame.relative_to(own_dir(ROOT) / "public").as_posix(), "title": words, "kicker": kicker,
                                      "look": look_of(look) or "documentary"}, ensure_ascii=False), encoding="utf-8")
-        npx = shutil.which("npx") or "npx"
-        from studio.remotion import public_dir  # linked, not copied: public/mezz is 100+ GB (BL-062)
-        subprocess.run([npx, "remotion", "still", "src/index.ts", "Vlog-Thumb", str(dest), f"--props={props}", f"--public-dir={public_dir()}", "--image-format=jpeg", "--jpeg-quality=92", "--timeout=120000"],
+        from studio.remotion import cli, no_cache, public_dir  # linked, not copied: public/mezz is 100+ GB (BL-062)
+        subprocess.run([*cli(), "still", "src/index.ts", "Vlog-Thumb", str(dest), f"--props={props}", f"--public-dir={public_dir()}", "--image-format=jpeg", "--jpeg-quality=92", "--timeout=120000", *no_cache()],
                        cwd=ROOT, check=True, capture_output=True, timeout=600)
     except (subprocess.SubprocessError, OSError) as err:
         print(f"thumbnail: the designed one failed ({str(err)[:160]}); drawing the plain one", flush=True)
@@ -2759,7 +2757,7 @@ def build(n: int, music: bool = True, workers: int = 6) -> dict:
     slug = video["slug"]
     folder = OUT / slug
     folder.mkdir(parents=True, exist_ok=True)
-    mezz = ROOT / "public" / "mezz" / f"vlog-{hashlib.sha1(str(DATA).encode()).hexdigest()[:6]}-{slug}"
+    mezz = own_dir(ROOT) / "public" / "mezz" / f"vlog-{hashlib.sha1(str(DATA).encode()).hexdigest()[:6]}-{slug}"
     mezz.mkdir(parents=True, exist_ok=True)
     held = private_paths()
     if held:  # a plan made before the hold-back, or before a picture was found private: those shots come out here
@@ -2854,10 +2852,10 @@ def build(n: int, music: bool = True, workers: int = 6) -> dict:
                              "atSec": round(start, 2), "dayNo": c["dayNo"], "day": c["day"], "place": place, "caption": c.get("caption")})
         body = roles[k] == "body"
         br = done[k].get("bridge") if body else None
-        shots.append({"src": out.relative_to(ROOT / "public").as_posix(), "durationSec": s["sec"], "photo": s["kind"] != "video",
+        shots.append({"src": out.relative_to(own_dir(ROOT) / "public").as_posix(), "durationSec": s["sec"], "photo": s["kind"] != "video",
                       "volume": (done[k]["volume"] * (0.35 if L.get("beat") else 1.0)) if s["kind"] == "video" and body else 0.0,
                       "date": str(s.get("local") or s.get("captured") or "")[:10],
-                      **({"audio": out.with_suffix(".m4a").relative_to(ROOT / "public").as_posix(), "audioLead": br["lead"], "audioTail": br["tail"]} if br else {})})
+                      **({"audio": out.with_suffix(".m4a").relative_to(own_dir(ROOT) / "public").as_posix(), "audioLead": br["lead"], "audioTail": br["tail"]} if br else {})})
         t = start + s["sec"]
     total = round(t, 2)
     end_at = round(starts[end], 2) if ser and end < len(starts) else None

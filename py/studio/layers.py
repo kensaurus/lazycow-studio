@@ -21,6 +21,7 @@ import random
 from pathlib import Path
 
 from studio.config import shelf
+from studio.typekits import grade_natural
 
 KINDS = ("cutaway", "inset")
 GRID = 0.5
@@ -147,6 +148,7 @@ def render(reel: dict, mezz: Path, blur: bool = False) -> tuple[list[dict], list
     from studio.shot import BLUR_VERSION, render_shot
 
     tall, wide, meta = [], [], []
+    natural = grade_natural(reel.get("grade"))
     for k, x in enumerate(reel.get("layers") or []):
         src = resolve(x["src"])
         if off_site(src):
@@ -160,12 +162,12 @@ def render(reel: dict, mezz: Path, blur: bool = False) -> tuple[list[dict], list
         inset = x["kind"] == "inset"
         for size, bucket, tag in (((720, 900) if inset else (1080, 1920), tall, "t"), ((720, 900) if inset else (1920, 1080), wide, "w")):
             out = mezz / f"L{k:02d}_{tag}.mp4"
-            mark = f"{x['src']}|{start}|{x['sec']}|{x['kind']}|blur={BLUR_VERSION if blur else 0}"
+            mark = f"{x['src']}|{start}|{x['sec']}|{x['kind']}|blur={BLUR_VERSION if blur else 0}{'|natural' if natural else ''}"
             stamp = out.with_suffix(".key")
             # Older than studio.shot (its finish changed): made again, as reel shots are.
             stale = not out.exists() or out.stat().st_mtime < Path(render_shot.__code__.co_filename).stat().st_mtime
             if stale or not stamp.exists() or stamp.read_text(encoding="utf-8") != mark:
-                render_shot(src, start, x["sec"], out, size, blur=blur)
+                render_shot(src, start, x["sec"], out, size, blur=blur, natural=natural)
                 stamp.write_text(mark, encoding="utf-8")
             bucket.append({"src": f"mezz/{shelf(reel['slug'])}/{out.name}", "atSec": x["at"], "durationSec": x["sec"], "kind": x["kind"],
                            **({"rect": x.get("rect") or INSET_RECTS[0], "tilt": x.get("tilt", 0)} if inset else {})})

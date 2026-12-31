@@ -1206,6 +1206,7 @@ def test_a_network_that_reaches_almost_no_one_after_ten_posts_in_a_month_has_to_
     assert by["bluesky"]["unearned"] == {"posts": 12, "measured": 12, "perPost": 0.08, "days": 30, "metric": "reactions"}
     assert by["x"]["unearned"]["perPost"] == 0.5 and by["x"]["unearned"]["posts"] == 12, "views under 2 a post"
     assert "unearned" not in by["youtube"]
+    assert by["bluesky"]["again"] > by["bluesky"]["since"] and "again" not in by["youtube"], "a pause has the day it ends"
     assert "unearned" not in by["facebook"], "9 posts: too few to judge (and stalled has its own rule)"
 
 
@@ -1341,6 +1342,50 @@ def test_steering_waits_until_a_choice_is_probably_better_and_says_how_many_post
     assert s["noise"]["postsNeeded"] > 100 and "posts a side" in s["noise"]["sentence"]
     strong = learn.steer_draw("column", random.Random(3), data=synthetic(80, lift=3.0))
     assert strong["mode"] == "learned"
+
+
+def test_a_post_read_before_its_views_could_be_is_not_a_post_with_none(monkeypatch):
+    """31 Dec 2026: Pinterest's plays are read now. Older Pins have no view count: they are left out of the average."""
+    from studio import posting
+
+    posts = [{"id": 900 + i, "slug": f"p{i}", "network": "pinterest", "status": "posted", "at": (NOW - timedelta(days=2 + i)).isoformat(), "url": ""}
+             for i in range(12)]
+
+    def judge(known, each):
+        rows = [{"post_id": 900 + i, "network": "pinterest", "views": each if i < known else None, "likes": None, "comments": None, "shares": None,
+                 "saves": 0 if i < known else 1, "reach": None, "extra": {}} for i in range(12)]
+        monkeypatch.setattr(posting, "posts", lambda: posts)
+        monkeypatch.setattr(perf, "readings", lambda: rows)
+        monkeypatch.setattr(perf, "retired", lambda p, index=None: {})
+        return next(x for x in perf.reach(now=NOW, since={})["networks"] if x["network"] == "pinterest").get("unearned")
+
+    assert judge(6, 3) is None, "three plays each: 18 plays over 12 Pins would have read as 1.5"
+    assert judge(6, 1)["perPost"] == 1 and judge(6, 1)["measured"] == 6 and judge(6, 1)["metric"] == "views"
+    assert judge(4, 0) is None, "too few known to judge"
+
+
+def test_a_pause_ends_later_when_posts_are_booked_before_its_end(monkeypatch):
+    """31 Dec 2026: the page said 7 Jan, and the four films booked by hand moved the real day to 14 Jan."""
+    from studio import posting
+
+    day = lambda d: (NOW + timedelta(days=d)).isoformat()  # noqa: E731
+    out = [{"id": 900 + i, "slug": f"p{i}", "network": "pinterest", "status": "posted", "at": day(-25 + 2 * i), "url": ""} for i in range(12)]
+    booked = [{"id": 950 + i, "slug": f"b{i}", "network": "pinterest", "status": "scheduled", "at": day(1 + i), "url": ""} for i in range(3)]
+    other = [{"id": 980, "slug": "o", "network": "x", "status": "scheduled", "at": day(1), "url": ""},
+             {"id": 981, "slug": "c", "network": "pinterest", "status": "cancelled", "at": day(1), "url": ""}]
+    monkeypatch.setattr(perf, "readings", lambda: [{"post_id": p["id"], "views": 0 if p["id"] > 901 else 1, "likes": 0} for p in out])
+    monkeypatch.setattr(perf, "retired", lambda p, index=None: {})
+
+    def ends(posts, now=NOW):
+        monkeypatch.setattr(posting, "posts", lambda: posts)
+        return next(x for x in perf.reach(now=now, since={})["networks"] if x["network"] == "pinterest").get("again")
+
+    assert datetime.fromisoformat(ends(out + other)) == NOW + timedelta(days=9), "12 posts: the third oldest leaves the month"
+    late = datetime.fromisoformat(ends(out + booked + other))
+    assert late == NOW + timedelta(days=15), "three more go out first: the sixth oldest has to leave as well"
+    # and it is the day the rule itself lets go, once the booked ones are out
+    went = out + [{**b, "status": "posted"} for b in booked]
+    assert ends(went, late - timedelta(minutes=5)) and ends(went, late + timedelta(minutes=5)) is None
 
 
 def test_flat_one_reaction_a_post_is_no_audience_and_the_network_earns_no_place(monkeypatch):

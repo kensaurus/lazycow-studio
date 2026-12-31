@@ -66,9 +66,9 @@ def test_a_dry_run_lists_every_booking_from_the_day_with_how_and_changes_nothing
     assert all(r["network"] != "all" for r in out["rows"])
     assert {k: by_id[b[k]]["how"] for k in ("yt", "fb", "bsky", "story", "plan", "failed", "x", "tt", "pin", "li", "gbp", "line")} == {
         "yt": "youtube", "fb": "facebook", "bsky": "drop", "story": "drop", "plan": "drop", "failed": "drop",
-        "x": "helper", "tt": "helper", "pin": "by-hand", "li": "by-hand", "gbp": "by-hand", "line": "by-hand"}
-    assert out["counts"] == {"youtube": 1, "facebook": 1, "drop": 4, "helper": 2, "by-hand": 4} and out["total"] == 12
-    for k in ("pin", "li", "gbp", "line"):
+        "x": "by-hand", "tt": "helper", "pin": "by-hand", "li": "by-hand", "gbp": "by-hand", "line": "by-hand"}
+    assert out["counts"] == {"youtube": 1, "facebook": 1, "drop": 4, "helper": 1, "by-hand": 5} and out["total"] == 12
+    for k in ("x", "pin", "li", "gbp", "line"):
         assert by_id[b[k]]["url"].startswith("https://") and by_id[b[k]]["steps"]
     assert [r["at"] for r in out["rows"]] == sorted((r["at"] for r in out["rows"]), key=posting.aware)  # oldest first
     one = by_id[b["yt"]]
@@ -123,8 +123,8 @@ def test_a_real_run_takes_back_what_the_studio_can_and_leaves_the_rest(bookings,
     assert fb["status"] == "dropped" and f"stopped from {_day(1)}" in fb["note"]
     for k in ("x", "tt", "pin", "li", "gbp", "line"):
         assert _row(b[k])["status"] == "scheduled"  # helper and by-hand rows wait for their own confirmation
-    assert [r["id"] for r in out["left"]["helper"]] == [b["x"], b["tt"]]
-    assert {r["network"] for r in out["left"]["by-hand"]} == {"pinterest", "linkedin", "gbp", "line-oa"}
+    assert [r["id"] for r in out["left"]["helper"]] == [b["tt"]]
+    assert {r["network"] for r in out["left"]["by-hand"]} == {"x", "pinterest", "linkedin", "gbp", "line-oa"}
     assert _row(b["today_yt"])["status"] == "scheduled" and _row(b["posted"])["status"] == "posted"
 
 
@@ -151,8 +151,8 @@ def test_a_by_hand_or_helper_row_is_dropped_only_when_confirmed_and_keeps_its_hi
     row = _row(b["pin"])
     assert out["status"] == "dropped" and row["status"] == "dropped" and f"stopped from {_day(1)} (removed by hand)" in row["note"]
     assert posting.stopped(b["pin"], _day(1)).get("already") is True and _row(b["pin"])["note"] == row["note"]  # ticked twice
-    posting.stopped(b["x"], _day(1), "taken off X in your Chrome")
-    assert "taken off X in your Chrome" in _row(b["x"])["note"]
+    posting.stopped(b["x"], _day(1), "taken off on X")
+    assert "taken off on X" in _row(b["x"])["note"]
     with pytest.raises(ValueError, match="posted"):
         posting.stopped(b["posted"], _day(1))
     assert posting.stopped(b["plan"], _day(1))["status"] == "removed" and _row(b["plan"]) is None
@@ -275,14 +275,14 @@ def test_stop_never_forgets_a_post_that_may_be_out(doubts, monkeypatch):
 
     private = []
     monkeypatch.setattr(youtube, "unschedule", lambda vid: private.append(vid) or {"was": "2027"})
-    want = {"x": "helper", "yt": "by-hand", "yt_id": "youtube", "li": "by-hand", "stopped": "by-hand", "refused": "drop"}
+    want = {"x": "by-hand", "yt": "by-hand", "yt_id": "youtube", "li": "by-hand", "stopped": "by-hand", "refused": "drop"}
     dry = {r["id"]: r for r in posting.stop_from(_day(1))["rows"]}
     assert {k: dry[i]["how"] for k, i in doubts.items()} == want
     assert {k for k, i in doubts.items() if dry[i].get("maybe")} == set(want) - {"refused"}
     assert _row(doubts["stopped"])["status"] == "queued", "a dry run changes nothing"
     out = posting.stop_from(_day(1), dry_run=False)
     assert (out["done"], out["failed"]) == (2, 0) and private == ["abcDEF12345"]
-    assert [r["id"] for r in out["left"]["helper"]] == [doubts["x"]] and len(out["left"]["by-hand"]) == 3
+    assert not out["left"]["helper"] and len(out["left"]["by-hand"]) == 4
     assert _row(doubts["refused"]) is None and _row(doubts["yt_id"])["status"] == "dropped"
     for k in ("x", "yt", "li", "stopped"):
         assert posting.maybe_out(_row(doubts[k])), k + " waits for somebody to look"

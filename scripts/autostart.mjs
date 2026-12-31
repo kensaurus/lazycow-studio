@@ -11,6 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { STORE } from "../server/own.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 export const FILE_NAME = "Lazycow Studio.cmd";
@@ -31,6 +32,8 @@ export function startupScript(root = ROOT, node = process.execPath) {
 const launcherIn = (root) => join(root, "scripts", "launch.mjs").toLowerCase();
 
 export function startupState(dir = startupDir(), root = ROOT) {
+  // Installed from the Microsoft Store: Windows itself holds the switch (the package declares the start, off at first).
+  if (STORE) return { supported: false, store: true, on: false, why: "Windows holds this switch: Settings, Apps, Startup, Lazycow Studio." };
   if (!dir) return { supported: false, on: false, why: "Starting at sign-in is set up on Windows only for now; start it with npm run review." };
   const file = join(dir, FILE_NAME);
   if (!existsSync(file)) return { supported: true, on: false, file };
@@ -40,7 +43,7 @@ export function startupState(dir = startupDir(), root = ROOT) {
 }
 
 export function setStartup(on, dir = startupDir(), root = ROOT, node = process.execPath) {
-  if (!dir) throw new Error(startupState(dir, root).why);
+  if (!dir || STORE) throw new Error(startupState(dir, root).why);
   const file = join(dir, FILE_NAME), now = startupState(dir, root);
   if (now.other) throw new Error(`Another studio folder starts when you sign in (${file}). Switch it off in that studio first.`);
   if (on) { mkdirSync(dir, { recursive: true }); writeFileSync(file, startupScript(root, node)); }

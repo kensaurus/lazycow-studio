@@ -396,7 +396,22 @@ test("a network paused for reaching almost no one says so once, not also as 'sto
   const out = reachProblems({ networks: [{ network: "bluesky", hasViews: false, quiet: { posts: 5, since: "2026-11-20T10:00:00Z" },
     unearned: { posts: 22, measured: 20, perPost: 0.05, days: 30, metric: "reactions" } }] });
   assert.deepEqual(out.map((p) => p.id), ["earn:bluesky"]);
-  assert.match(out[0].title, /reached almost no one: booking it is paused/);
+  assert.match(out[0].title, /Almost nobody reacted on Bluesky: booking it is paused/, "no view count: nobody knows how many it reached");
+  assert.match(out[0].detail, /cannot read views there/);
+});
+
+test("an empty row of the week has its reason in a few words, in both languages, with the day a pause ends (31 Dec 2026)", async () => {
+  const { reachProblems, silentProblems } = await import("../server/problems.mjs");
+  const u = { posts: 16, measured: 16, perPost: 0, days: 30, metric: "reactions" };
+  const [p] = reachProblems({ networks: [{ network: "pinterest", hasViews: false, unearned: u, again: "2027-01-07T21:00+09:00" }] });
+  assert.equal(p.net, "pinterest");
+  assert.deepEqual(p.row, { en: "Paused: nobody reacted · tries again 7 Jan", ja: "休止中：反応なし・1月7日から再開" });
+  assert.match(p.detail, /tries again from 7 Jan/);
+  assert.match(reachProblems({ networks: [{ network: "x", hasViews: true, unearned: { ...u, metric: "views" } }] })[0].title, /Almost nobody watches on X: booking/);
+  assert.equal(reachProblems({ networks: [{ network: "pinterest", hasViews: false, unearned: u }] }, { paused: false })[0].row, undefined, "not paused: the row is not empty for this");
+  const at = (d) => ({ network: "x", status: "posted", at: `2026-12-${d}T21:30+09:00` });
+  const [x] = silentProblems([at("08"), at("09"), at("10")], { nets: { x: { hand: true } } }, Date.parse("2026-12-31T18:00+09:00"));
+  assert.deepEqual([x.net, x.row.en, x.row.ja], ["x", "You post here yourself · last post 10 Dec", "自分で投稿する設定・最後の投稿は12月10日"]);
 });
 
 test("a failed Chrome scheduling run is over once the same network booked fine after it (2 Dec: 20 such rows from 29-30 Nov)", () => {

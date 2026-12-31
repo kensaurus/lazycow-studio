@@ -10,6 +10,7 @@
  *        handler before them. test/openapi-routes.test.mjs reads server/routes/ too, so each path stays in docs/openapi.yaml.
  */
 import { readFileSync } from "node:fs";
+import { NO_PROGRAMS, STORE } from "../own.mjs";
 import { shareRuns } from "../py.mjs";
 import { footLooks, sharedRead } from "../shared-reads.mjs";
 
@@ -63,6 +64,7 @@ export function extraRoutes(use) {
     } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
   }
   if (url.pathname === "/api/render-engine/install" && req.method === "POST") {
+    if (STORE) return send(res, 409, { error: NO_PROGRAMS, code: "conflict" });
     return send(res, 200, jobView(startTask("engine-install", "install", ["engine", "install"])));
   }
   /* The natural read-aloud voice (py/studio/natural_voice.py): is it here; download it as a job (once for all projects;
@@ -74,6 +76,7 @@ export function extraRoutes(use) {
   if (url.pathname === "/api/voice/install" && req.method === "POST") {
     const b = await body(req);
     if (badEngine(b.engine)) return send(res, 400, { error: "engine: aivis or irodori (Japanese) or phonon (English); leave it out for the voice in 31 languages", code: "bad_input" });
+    if (b.engine && STORE) return send(res, 409, { error: NO_PROGRAMS, code: "conflict" });
     return send(res, 200, jobView(startTask("voice-install", "install", ["voice", "install", ...(b.engine ? ["--engine", b.engine] : [])])));
   }
   if (url.pathname === "/api/voice/remove" && req.method === "POST") {

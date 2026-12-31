@@ -18,6 +18,10 @@ The code in this repository (`server/`, `py/studio/`, `src/`, `shared/`, `test/`
 
 Remotion is a dependency you install with `npm ci`, not part of this code, so its licence applies to you as the person running it, not to this repository's licence.
 
+## The Microsoft Store package
+
+The zip and the npm package bring none of the programs below: you download them. The Microsoft Store package (`scripts/store`) does bring them, unchanged: Node.js, Python and its packages, FFmpeg (GPL-3.0, with its licence and where its source is), Remotion with its headless browser and its own FFmpeg (GPL-2.0-or-later), and three picture models (MIT). Its `licences/PARTS.txt` lists each one. HyperFrames, whose GSAP is not open source, and the AivisSpeech, Irodori and Phonon voices are not in it and are not offered there.
+
 ## The sample cafe's photos
 
 The ten photos in [`examples/sample-cafe/photos`](../examples/sample-cafe/photos/SOURCES.md) are CC0 1.0 (public domain) from Wikimedia Commons. That file names each photo, its page and its photographer.

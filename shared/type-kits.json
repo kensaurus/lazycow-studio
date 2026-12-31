@@ -68,6 +68,7 @@
     { "id": "forest", "en": "Deep greens", "ja": "深い緑", "weight": 1.2, "filter": "", "lut": "deep-green", "strength": 0.6 },
     { "id": "savanna", "en": "Dry gold", "ja": "乾いた金色", "weight": 0.8, "filter": "", "lut": "savanna", "strength": 0.5 },
     { "id": "vivid", "en": "Vivid", "ja": "ビビッド", "weight": 1, "filter": "", "lut": "punch", "strength": 0.55 },
-    { "id": "sepia", "en": "Warm black and white", "ja": "セピアモノクロ", "weight": 0.4, "filter": "", "lut": "mono-warm", "strength": 1 }
+    { "id": "sepia", "en": "Warm black and white", "ja": "セピアモノクロ", "weight": 0.4, "filter": "", "lut": "mono-warm", "strength": 1 },
+    { "id": "natural", "en": "As it was filmed", "ja": "撮ったまま", "weight": 0, "filter": "", "natural": true }
   ]
 }

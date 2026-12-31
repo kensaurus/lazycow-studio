@@ -11,7 +11,7 @@
  *        read as this computer's local time, the same rule as py/studio/posting.py.
  * USAGE: classify(booking, reel, ctx) · pickNext(list, state, now) · noteResult(state, booking, ok, now, error)
  */
-export const REPLACEABLE = ["facebook", "youtube", "x", "tiktok"];
+export const REPLACEABLE = ["facebook", "youtube", "tiktok"];  // X: the studio sends the newest render itself; what stands on x.com is changed there by hand
 export const YT_PER_DAY = 20;  // of YouTube's 100 uploads a day per Google app (developers.google.com/youtube/v3/getting-started)
 export const MAX_TRIES = 3;
 export const RETRY_AFTER_MIN = [10, 60];

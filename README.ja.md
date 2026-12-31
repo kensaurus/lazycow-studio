@@ -186,7 +186,7 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 | n8n、Make、Zapier、自分のプログラム（[つなぎ方](docs/integrations.md)） | 予約した時刻に、スタジオが動画を渡します |
 | そのほかのネットワーク（[プラグイン](docs/plugins.md)） | プラグインをオンにすると、スタジオが投稿します |
 | TikTok、LinkedIn、Pinterest、Google マップ、LINE | あなた（ファイルと文章は用意します）。あなたの Chrome に入力させることもできます。各サイトの規約がスクリプトを禁じているため、はじめはオフです。 |
-| X | あなた |
+| X | あなた。[Xの有料サービス](docs/integrations.md#x)につなぐと、スタジオが投稿します（1投稿 約0.015ドルをXに支払い） |
 
 各SNSへの投稿は1日1本、週5本までです。投稿の時間には、パソコンをつけておいてください。理由と規約: [How each network is posted](docs/network-rules.md)（英語）。
 

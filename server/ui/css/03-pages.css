@@ -457,7 +457,9 @@
   .ln-rows li:first-child { border-top: 0; }
   .ln-rows li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lanes.cells .ln-rows li { gap: 6px; padding: 0 6px; font-size: 12px; }
-  .ln-plot { grid-column: 2; grid-row: 2; min-width: 0; }
+  .ln-plot { grid-column: 2; grid-row: 2; min-width: 0; position: relative; }
+  .ln-why { position: absolute; left: 5px; top: calc(var(--r) * var(--rh) + 4px); height: calc(var(--rh) - 8px); max-width: calc(100% - 10px); box-sizing: border-box; display: flex; align-items: center; padding: 0 7px; border-radius: 3px; background: var(--panel); font-size: 13px; color: var(--text); text-decoration: underline dotted; text-underline-offset: 3px; overflow: hidden; white-space: nowrap; }
+  .ln-why:hover, .ln-why:focus-visible { background: var(--panel2); text-decoration-style: solid; }
   .ln-svg { display: block; width: 100%; height: calc(var(--rows) * var(--rh)); outline: none; touch-action: pan-y; user-select: none; }
   .ln-read { grid-column: 1 / -1; grid-row: 3; margin: 0; padding: 5px 10px; min-height: 28px; border-top: 1px solid var(--line); background: var(--panel2); font: 12.5px/1.45 var(--mono); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lanes.cells .ln-read { font-size: 12px; padding: 3px 8px; min-height: 22px; }

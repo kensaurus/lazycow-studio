@@ -14,4 +14,5 @@ Each file starts with what it does and how to run it.
 | `geo-crop.mjs`, `geo-world.mjs` | Rebuild the map outlines in `public/geo` and `shared/geo` (the output is committed) |
 | `brand-icons.mjs`, `docs-gifs.mjs` | Redraw the app icons and the docs' page GIFs |
 | `build-packages.mjs`, `build-mcpb.mjs`, `release-zip.mjs` | Build the npm package, the Claude Desktop extension and the release zip |
+| `store/` (`node scripts/store/build.mjs`) | The Microsoft Store package: its rules (`manifest.mjs`), whose app it is (`identity.json`), its start (`Launcher.cs`, `start.mjs`) and the build |
 | `public-export.mjs` | Makes the public repository's files, without the owner's own workspace |

@@ -18,6 +18,7 @@ OVERVIEW: <data>/daily.json holds the cameras of this project and the limits (LI
           second tries.
 DEPENDENCIES: ffmpeg, OpenCV, studio.keep, studio.ingest, studio.library, studio.wording, studio.reels (the rules)
 USAGE: python -m studio daily list | save JSON | remove ID | make ID [--day YYYY-MM-DD] [--again]
+       one film of many days: python -m studio daily days ID [--with JSON] (studio.manydays)
 NOTES: The camera's files are only read. Nothing is approved or posted here.
 """
 from __future__ import annotations
@@ -44,6 +45,7 @@ from studio.lock import only
 
 FILE, RUNS = "daily.json", "daily-runs.json"
 PREFIX = "day-"      # one topic to the week's plan (server/helper.mjs themeOf): "days between the same theme" spaces them
+MANY = "days-"       # a film of many days (studio.manydays): a topic of its own
 VARIANT = "one-take"
 FPS = 30
 SIZE = (1080, 1920)
@@ -73,7 +75,9 @@ LIMITS: dict[str, tuple[float, float, float]] = {
     "minutes": (40, 5, 600),         # a day that takes longer is given up and tried again later
 }
 WHOLE = {k for k, (d, _, _) in LIMITS.items() if isinstance(d, int)}
-CAMERA = {"on": False, "seconds": 24.0, "hour": 20, "crop": "auto", "blur": True, "match": "", "line": {"ja": "", "en": ""}}
+SIDES = ("left", "top", "right", "bottom")
+CUT_MOST = 40  # percent of the picture that may be cut off at one side
+CAMERA = {"on": False, "seconds": 24.0, "hour": 20, "crop": "auto", "trim": dict.fromkeys(SIDES, 0.0), "blur": True, "match": "", "line": {"ja": "", "en": ""}}
 CROPS = {"left": 0.0, "middle": 50.0, "right": 100.0}
 _D = r"(?<!\d)(20\d\d)[-_./]?(0[1-9]|1[0-2])[-_./]?(0[1-9]|[12]\d|3[01])(?!\d{1,3}(?!\d))"
 DATE_RX = re.compile(_D + r"(?:[-_./T ]*([01]\d|2[0-3])[-_.:h]?([0-5]\d)(?:[-_.:m]?([0-5]\d))?(?!\d))?")
@@ -167,6 +171,11 @@ def _checked(given: dict) -> dict:
         if c not in ("auto", *CROPS):
             c = _number(c, 0, 100, "crop: auto, left, middle, right, or a place across the picture")
         out["crop"] = c
+    if given.get("trim") is not None:
+        t = given["trim"]
+        if not isinstance(t, dict) or set(t) - set(SIDES):
+            raise ValueError(f"trim: {', '.join(SIDES)}, each in percent")
+        out["trim"] = {k: round(_number(t.get(k, 0), 0, CUT_MOST, f"trim {k}"), 1) for k in SIDES}
     if given.get("match") is not None:
         out["match"] = str(given["match"]).strip()
         if len(out["match"]) > 80 or re.search(r"[\\/\r\n\"]", out["match"]):
@@ -443,9 +452,9 @@ def material(camera: dict, day: str, lim: dict, found: dict | None = None) -> di
     own = bool(films) and seconds <= lim["ownFilmSec"] and len(films) <= lim["ownFilms"]
     span = (stills[-1]["at"] - stills[0]["at"]).total_seconds() if len(stills) > 1 else 0.0
     if films and (own or seconds >= span or not stills):
-        return {"kind": "films", "files": films, "long": seconds, "own": own}
-    if stills:
-        return {"kind": "stills", "files": [{**f, "long": 1.0} for f in stills if is_camera_file(f["path"])], "long": float(len(stills)), "own": False}
+        return {"kind": "films", "files": films, "long": seconds, "own": own, "trim": camera.get("trim")}
+    if stills := [{**f, "long": 1.0} for f in stills if is_camera_file(f["path"])]:
+        return {"kind": "stills", "files": stills, "long": float(len(stills)), "own": False, "trim": camera.get("trim")}
     if found["recording"]:
         raise Nothing("recording", "the camera is still writing the day's films")
     raise Nothing("empty", "the camera has nothing from this day")
@@ -478,21 +487,45 @@ def _still(path: Path) -> np.ndarray | None:
         return None
 
 
-def _small(im: np.ndarray) -> np.ndarray:
+def cut_edges(trim: dict | None) -> str:
+    """The camera's edges cut off, as the first step of ffmpeg's filters; nothing when none are."""
+    if not trim or not any(trim.values()):
+        return ""
+    a, b, c, d = (trim.get(k, 0) / 100 for k in SIDES)
+    return f"crop=iw*{1 - a - c:.4f}:ih*{1 - b - d:.4f}:iw*{a:.4f}:ih*{b:.4f},"
+
+
+def _inside(w: int, h: int, trim: dict | None) -> tuple[int, int, int, int]:
+    """What is left of a picture of w x h without its edges: (x, y, w, h). x and y are even, as video wants them."""
+    if not trim or not any(trim.values()):
+        return 0, 0, w, h
+    a, b, c, d = (int(np.ceil(n * trim.get(k, 0) / 100 - 1e-6)) for k, n in zip(SIDES, (w, h, w, h)))
+    a, b = (a + 1) // 2 * 2, (b + 1) // 2 * 2
+    return a, b, w - a - c, h - b - d
+
+
+def inner(im: np.ndarray, trim: dict | None) -> np.ndarray:
+    if not trim or not any(trim.values()):
+        return im
+    x, y, w, h = _inside(im.shape[1], im.shape[0], trim)
+    return im[y:y + h, x:x + w]
+
+
+def _small(im: np.ndarray, trim: dict | None = None) -> np.ndarray:
     import cv2
 
-    return cv2.resize(im, (W, H), interpolation=cv2.INTER_AREA)
+    return cv2.resize(inner(im, trim), (W, H), interpolation=cv2.INTER_AREA)
 
 
 def look(mat: dict, lim: dict, say) -> dict:
     """Small frames through the day: {at: place on the day's reel (seconds of film, or number of stills), pictures}."""
-    n = int(lim["samples"])
+    n, cut = int(lim["samples"]), cut_edges(mat.get("trim"))
     if mat["kind"] == "stills":
         picks = [int(i) for i in np.unique(np.linspace(0, len(mat["files"]) - 1, min(n, len(mat["files"]))).round())]
 
         def read(i: int):
             im = _still(mat["files"][i]["path"])
-            return [] if im is None else [(float(i), _small(im))]
+            return [] if im is None else [(float(i), _small(im, mat.get("trim")))]
         jobs = [(read, i) for i in picks]
     else:
         step, jobs, base = max(CLOSEST, mat["long"] / n), [], 0.0  # closer together, one frame would be read twice and look frozen
@@ -500,10 +533,10 @@ def look(mat: dict, lim: dict, say) -> dict:
             if step >= 2.0:  # far apart: one short jump each, never the whole film
                 first = int(np.ceil((base - 0.5 * step) / step))
                 spots = [(k + 0.5) * step - base for k in range(max(0, first), int((base + f["long"]) / step) + 1) if 0 <= (k + 0.5) * step - base < f["long"] - 0.1]
-                jobs += [(lambda a, f=f, base=base: [(base + a, x) for x in _raw(f["path"], a, None, f"scale={W}:{H}", (W, H), "bgr24", 120)], a) for a in spots]
+                jobs += [(lambda a, f=f, base=base: [(base + a, x) for x in _raw(f["path"], a, None, f"{cut}scale={W}:{H}", (W, H), "bgr24", 120)], a) for a in spots]
             else:
                 def sweep(_, f=f, base=base):
-                    got = _raw(f["path"], 0.0, f["long"], f"fps={1 / step:.4f},scale={W}:{H}", (W, H), "bgr24", 900)
+                    got = _raw(f["path"], 0.0, f["long"], f"fps={1 / step:.4f},{cut}scale={W}:{H}", (W, H), "bgr24", 900)
                     return [(base + min(f["long"], (k + 0.5) * step), x) for k, x in enumerate(got)]
                 jobs.append((sweep, 0))
             base += f["long"]
@@ -627,6 +660,12 @@ def _ladder(lo: float, hi: float) -> list[float]:
     return [*out, hi] if hi > out[-1] * 1.01 else out
 
 
+def ranked(v: np.ndarray) -> np.ndarray:
+    """Each number's place among the others, 0 to 1. Equal ones share a place: which comes first differs between processors."""
+    line = np.sort(v)
+    return (np.searchsorted(line, v, "left") + np.searchsorted(line, v, "right") - 1) / 2 / max(1, len(v) - 1)
+
+
 def choose(seen: dict, j: dict, mat: dict, camera: dict, lim: dict, pair) -> dict:
     """The stretch and its speed: {spans, speed, seconds, moves, light, cx, score, skipped}. Speed is film seconds, or
     stills, for each second of the finished film. For every speed the best stretch of that length: where most moves, the
@@ -647,7 +686,7 @@ def choose(seen: dict, j: dict, mat: dict, camera: dict, lim: dict, pair) -> dic
         raise Nothing("little", f"{total:.0f} {unit} can be shown and a film needs {need:.0f}" + (f" ({', '.join(f'{v} {k}' for k, v in j['bad'].items() if v)} of {len(good)} looked at)" if any(j["bad"].values()) else ""))
     fastest = max(slowest, min(FPS if stills else lim["fastest"], total / (seconds + SPARE)))
     idx = np.flatnonzero(good)
-    rank = np.argsort(np.argsort(j["change"][idx])) / max(1, len(idx) - 1)
+    rank = ranked(j["change"][idx])
     light, tone = j["light"][idx], j["tone"][idx]
     place = np.concatenate([[0.0], np.cumsum([b - a for a, b in spans])])
     real = np.array([next((place[k] + p - a for k, (a, b) in enumerate(spans) if a <= p <= b), 0.0) for p in at[idx]])  # over the good stretches
@@ -718,7 +757,7 @@ def pairs(mat: dict):
         two = []
         for t in (at, later):
             f, a = _placed(mat, t)
-            got = _raw(f["path"], min(a, max(0.0, f["long"] - 0.2)), None, f"scale={W}:{H}", (W, H), "bgr24", 120)
+            got = _raw(f["path"], min(a, max(0.0, f["long"] - 0.2)), None, f"{cut_edges(mat.get('trim'))}scale={W}:{H}", (W, H), "bgr24", 120)
             if not got:
                 return None
             two.append(got[0])
@@ -726,26 +765,29 @@ def pairs(mat: dict):
     return read
 
 
-def crop_box(w: int, h: int, cx: float) -> tuple[int, int, int, int]:
-    """The largest upright 9:16 part of a picture, at cx across it (or in the middle of its height): (w, h, x, y), even."""
+def crop_box(w: int, h: int, cx: float, trim: dict | None = None) -> tuple[int, int, int, int]:
+    """The largest upright 9:16 part of a picture without its cut edges, at cx across it (or in the middle of its height):
+    (w, h, x, y), even."""
+    left, top, w, h = _inside(w, h, trim)
     cw, ch = (int(h * 9 / 16), h) if w * 16 > h * 9 else (w, int(w * 16 / 9))
     cw, ch = cw // 2 * 2, ch // 2 * 2
-    return cw, ch, int((w - cw) * cx) // 2 * 2, (h - ch) // 4 * 2
+    return cw, ch, left + int((w - cw) * cx) // 2 * 2, top + (h - ch) // 4 * 2
 
 
 def _of_stills(mat: dict, plan: dict, count: int):
-    """count frames from the stills: neighbours melt into each other, and a camera's jumps in brightness are evened out."""
+    """count frames from the stills: neighbours melt into each other, and a camera's jumps in brightness are evened out.
+    plan["where"]: which still each frame shows (2.5: half way from the third to the fourth); every one of them must open."""
     import cv2
 
     spots = np.concatenate([np.arange(int(np.ceil(a)), int(np.floor(b)) + 1) for a, b in plan["spans"]]) if plan["spans"] else np.array([])
     spots = np.unique(np.clip(spots, 0, len(mat["files"]) - 1)).astype(int)
-    where = np.linspace(0, len(spots) - 1, count)
+    where = plan["where"] if "where" in plan else np.linspace(0, len(spots) - 1, count)
 
     def read(i: int):
         im = _still(mat["files"][spots[i]]["path"])
         if im is None:
             return None
-        w, h, x, y = crop_box(im.shape[1], im.shape[0], plan["cx"])
+        w, h, x, y = crop_box(im.shape[1], im.shape[0], plan["cx"], mat.get("trim"))
         return cv2.resize(im[y:y + h, x:x + w], SIZE, interpolation=cv2.INTER_AREA if h > SIZE[1] else cv2.INTER_CUBIC)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -758,12 +800,15 @@ def _of_stills(mat: dict, plan: dict, count: int):
             while wait and wait[0][0] <= b:
                 i, job = wait.popleft()
                 im = job.result()
+                if im is None and "where" in plan:
+                    raise RuntimeError(f"{mat['files'][spots[i]]['path'].name} could not be read again, as if the drive did not answer in time (timed out)")
                 im = last if im is None else im
                 if im is not None:
                     level = float(im.mean()) + 1e-3
                     levels.append(level)
                     gain = float(np.clip(np.median(levels) / level, 0.85, 1.15))
-                    im = cv2.convertScaleAbs(im, alpha=gain) if abs(gain - 1) > 0.01 else im
+                    # between days the light is no jump of the camera's: snow is brighter than grass, and that is the film
+                    im = cv2.convertScaleAbs(im, alpha=gain) if abs(gain - 1) > 0.01 and "where" not in plan else im
                 have[i] = last = im
                 while nxt < len(spots) and len(wait) < 12:
                     wait.append((nxt, pool.submit(read, nxt)))
@@ -798,7 +843,7 @@ def _of_films(mat: dict, plan: dict, count: int):
     def way(f: dict) -> str:
         key = str(f["path"])
         if key not in ways:
-            w, h, x, y = crop_box(*f["size"], plan["cx"])
+            w, h, x, y = crop_box(*f["size"], plan["cx"], mat.get("trim"))
             ways[key] = f"{hdr_prefix(f['path'])}crop={w}:{h}:{x}:{y},scale={SIZE[0]}:{SIZE[1]}:flags=lanczos,format=yuv420p"
         return ways[key]
 
@@ -853,7 +898,7 @@ def film(mat: dict, plan: dict, outs: list[tuple[Path, float]], end: float, say)
                                "-movflags", "+faststart", str(p)], stdin=subprocess.PIPE, stderr=subprocess.PIPE, **QUIET) for p in parts]
     done, last = 0, None
     try:
-        for im in (_of_stills if stills else _of_films)(mat, plan, count):
+        for im in plan["source"]() if plan.get("source") else (_of_stills if stills else _of_films)(mat, plan, count):
             im = last if im is None else im
             if im is None:
                 continue
@@ -940,27 +985,29 @@ def halves(seconds: float) -> list[float]:
     return [first, seconds - first]
 
 
-def reel(camera: dict, day: str, plan: dict, shots: list[tuple[Path, float]], rng: random.Random) -> dict:
-    """The draft of one day, saved. It keeps every rule a reel has (reels.check_reel)."""
+def reel(camera: dict, day: str, plan: dict, shots: list[tuple[Path, float]], rng: random.Random, many: dict | None = None) -> dict:
+    """The draft of one day, saved. It keeps every rule a reel has (reels.check_reel). many: of many days, up to this one
+    (studio.manydays): {line, date: (ja, en), first, days: [every day shown]}."""
     from studio.assemble import WALK_END, WALK_LOOKS, _src
     from studio.brand import end_card
     from studio.guard import assert_copy
     from studio.happening import _tags
     from studio.projects import load, save as save_project
     from studio.reels import check_reel
-    from studio.service import vary_look
+    from studio.service import TEXT_STYLES, vary_look
     from studio.sound import draw_track, library
+    from studio.typekits import table
     from studio.wording import shot_facts
 
-    base = f"{PREFIX}{camera['id'][:36].strip('-')}-{day[2:].replace('-', '')}"
+    base = f"{MANY if many else PREFIX}{camera['id'][:36].strip('-')}-{day[2:].replace('-', '')}"
     slug, n = base, 2
     while load(slug):
         slug, n = f"{base}-{n}", n + 1
     # push: the camera stands still. The usual slow zoom would begin anew at the join, and the picture would jump there.
     rows = [{"src": _src(str(p)), "sec": s, "start": 0.0, "push": 0.0, "role": f"chosen: {camera['label']}, {day}"} for p, s in shots]
     facts = shot_facts(rows)
-    line = words(camera, facts, rng, slug)
-    ja, en = date_words(day)
+    line = many["line"] if many else words(camera, facts, rng, slug)
+    ja, en = many["date"] if many else date_words(day)
     end_ja, end_en = end_card()
     japanese = _cjk(line["ja"] or end_ja)
     date = {"ja": ja, "en": en} if japanese else {"ja": en, "en": ""}
@@ -975,20 +1022,32 @@ def reel(camera: dict, day: str, plan: dict, shots: list[tuple[Path, float]], rn
     dark = bool(facts) and all((f or {}).get("tod") == "night" for f in facts)
     project = {"slug": slug, "title_ja": f"{flat}｜{date['ja']}" if line["ja"] else date["ja"], "season": "summer" if any((f or {}).get("season") == "summer" for f in facts) else "mixed",
                "shots": rows, "beats": beats, "bed": None, "tags": _tags(), "yt_title": f"{flat}｜{date['ja']}" if line["ja"] else f"{date['ja']}｜{end_ja}", "bpm": None,
-               "made_by": "a camera's day (vet in the editor)", "seed": rng.randrange(2 ** 31), "variety": 0.0, "made_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-               "theme": None, "recipe": None, "kicker": date if line["ja"] else None, "loop": True, "variant": VARIANT, "captureDay": day, "sound": "music",
+               "made_by": "a camera's days (vet in the editor)" if many else "a camera's day (vet in the editor)", "seed": rng.randrange(2 ** 31), "variety": 0.0, "made_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+               "theme": None, "recipe": None, "kicker": date if line["ja"] and not many else None, "loop": True, "variant": VARIANT, "captureDay": day, "sound": "music",
                "stabilize": "off", "blurFaces": camera["blur"], "words": {"fresh": True, "from": line["from"]}, "posts": {**said, "zh": "", "x": said["ja"][:130]},
-               "daily": {"camera": camera["id"], "label": camera["label"], "day": day, **{k: plan[k] for k in ("speed", "moves", "light", "cx", "kind", "own")}}}
+               "daily": {"camera": camera["id"], "label": camera["label"], "day": day, **{k: plan[k] for k in ("speed", "moves", "light", "cx", "kind", "own")}, **({"first": many["first"], "days": many["days"]} if many else {})}}
     vary_look(project, "", rng, night=dark, skip=("letters",))
     if project.get("look") not in WALK_LOOKS or project.get("look") == "ember":
         project["look"] = None  # one held shot stays calm (assemble.WALK_LOOKS), and firelight over a sky is not true
+    # The place is the picture: no mood over it, and no card that darkens the last day (31 Dec 2026: white snow came out grey).
+    if not dark:
+        project["grade"] = "natural"
+    if project["style"] == "lower":  # the words stand in the sky, not over the place
+        project["style"] = rng.choice([s for s in TEXT_STYLES if s != "lower"])
+    if project.get("ending") == "card":
+        project["ending"] = rng.choice([e["id"] for e in table()["endings"] if e["id"] != "card"])
+    for k in ("grade", "ending", "style"):
+        (project.get("odds") or {}).pop(k, None)  # not the draw's choice any more
     project["sfx"] = False
     project["colorMatch"] = False  # both shots are one film: matched each on its own, the colour would jump at the cut
     if any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in library()) and (track := draw_track(project, total)):
         project["music"] = {"id": track["id"], "start": None}
     fast = f"{plan['speed']:.0f} stills a second" if plan["kind"] == "stills" else f"{plan['speed']:.1f} times as fast"
+    why, why_ja = f"{camera['label']} on {day}, {fast}.", f"「{camera['label']}」の{date_words(day)[0]}の映像です。"
+    if many:
+        why, why_ja = f"{camera['label']}: a moment of each of {len(many['days'])} days, {en}.", f"「{camera['label']}」の{len(many['days'])}日分を、1本につなぎました（{ja}）。"
     project["made"] = {"by": "auto", "at": datetime.now().astimezone().isoformat(timespec="seconds"),
-                       "steer": {"mode": "theme", "why": f"{camera['label']} on {day}, {fast}.", "whyJa": f"「{camera['label']}」の{date_words(day)[0]}の映像です。"}}
+                       "steer": {"mode": "theme", "why": why, "whyJa": why_ja}}
     if wrong := check_reel(project):
         raise ValueError("; ".join(wrong))
     save_project(project)

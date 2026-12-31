@@ -77,10 +77,21 @@ function lnCellText(m, r, d) {
   if (xs.length) return `${head} · ${xs.map((x) => `${x.hm}${x.test ? ` (${tr("tc.test")})` : ""} ${lnStateName(x.state)} · ${tr(`vx.one.${x.type || "reel"}`)}: ${x.name}`).join(" ; ")}`;
   return gap ? `${head} · ${tr("ln.gapat", { t: gap })}` : `${head} · ${tr("ln.none")}`;
 }
+/* A row with nothing in it says why, and leads to where that changes (31 Dec 2026, the owner: "why X is not posting video? pinterest
+   why no video posted?", with both answers standing in another box). Only where no empty slots are drawn: Posting has those. */
+function lnWhys(m, items = PROB.raw) {
+  if (m.mode !== "chips" || m.gaps?.size) return "";
+  return m.rows.map((r, i) => {
+    const p = m.items.some((x) => x.row === r.key) ? null : items.find((x) => x.net === r.key && x.row);
+    return p ? `<a class="ln-why" style="--r:${i}" href="${escUrl(p.fix?.href || "#/posting")}">${esc(p.row[lang === "ja" ? "ja" : "en"])} ›</a>` : "";
+  }).join("");
+}
 function drawLanes() {
   for (const el of document.querySelectorAll(".lanes[data-lanes]")) {
     const m = LANES.m[el.dataset.lanes], svg = el.querySelector(".ln-svg");
     if (!m || !svg) continue;
+    const whys = lnWhys(m);
+    if ((el.dataset.whys || "") !== whys) { el.dataset.whys = whys; el.querySelectorAll(".ln-why").forEach((x) => x.remove()); svg.insertAdjacentHTML("afterend", whys); }
     const W = Math.max(140, Math.round(svg.parentElement.clientWidth)), chips = m.mode === "chips", rh = m.rh || (chips ? fwLaneH(m.rows.length) : 24), H = rh * m.rows.length;
     const cw = W / m.days.length, sig = `${W}|${m.sig || ""}|${JSON.stringify(LANES.cur[m.id] || null)}|${LANES.pick || ""}`;
     m.geo = { W, H, cw, rh };

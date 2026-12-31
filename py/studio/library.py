@@ -31,7 +31,7 @@ import cv2
 import numpy as np
 
 from studio.aesthetic import score as aesthetic_score
-from studio.config import DATA, RANCH, SOURCE, ffmpeg_bin
+from studio.config import DATA, RANCH, SOURCE, clip_weights, ffmpeg_bin
 from studio.formats import seek_input
 from studio.db import connect
 from studio.phrases import kept
@@ -156,7 +156,7 @@ def _load_model() -> None:
         import torch
 
         # The OpenAI weights were trained with QuickGELU; plain "ViT-B-32" silently degrades them.
-        model, _, preprocess = open_clip.create_model_and_transforms(CLIP_ARCH, pretrained="openai")
+        model, _, preprocess = open_clip.create_model_and_transforms(CLIP_ARCH, pretrained=clip_weights())
         model.eval()
         tok = open_clip.get_tokenizer(CLIP_ARCH)
         with torch.no_grad():

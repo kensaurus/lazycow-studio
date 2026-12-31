@@ -4,6 +4,8 @@
 
 | File | Checks |
 |:--|:--|
+| `bring-home.test.mjs` | An older install's first project: its reels, words, drafts and approved films move to the data folder once, and nothing else does |
+| `store.test.mjs` | The Microsoft Store package: version number, manifest, what goes inside, and a start that keeps nothing in the program's folder |
 | `story.test.mjs`, `guard.test.mjs` | Safe zones, text boxes and the fact guard |
 | `looks.test.mjs`, `palette.test.mjs` | Cut styles and colours |
 | `i18n.test.mjs` | Every English label has a Japanese one |

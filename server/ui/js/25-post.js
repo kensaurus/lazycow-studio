@@ -28,7 +28,7 @@ Object.assign(I18N.ja, {
    X has no switch: its rules name permanent suspension for scripting its website. */
 function amcrRow(n, row) {
   const sp = chanOf(n);
-  if (!sp || !("chrome" in sp)) return "";
+  if (!sp || !("chrome" in sp) || (sp.chromeNever && connections?.[n]?.connected)) return "";
   const name = NET_NAME[n] || n, rule = sp.rule ? `<blockquote class="amcr-rule">“${esc(sp.rule.says)}” <a href="${escUrl(sp.rule.url)}" target="_blank" rel="noopener">${esc(tr("p30_am.terms", { n: name }))} ↗</a></blockquote>` : "";
   const v = sp.chromeNever ? `<p class="meta">${esc(tr("p30_am.never", { n: name }))}</p>${rule}`
     : `<label class="amcr-sw"><input type="checkbox" data-amcchrome="${esc(n)}" ${sp.chrome ? "checked" : ""}> ${esc(tr("p30_am.on", { n: name }))}</label>
@@ -106,7 +106,7 @@ Object.assign(I18N.en, {
   "p30_am.on": "Your Chrome posts it on {n} (at your own risk)",
   "p30_am.onhint": "The studio fills in {n}'s own scheduler in your signed-in Chrome. {n}'s terms forbid scripts on its site: the account could be limited or closed.",
   "p30_am.offhint": "You post it: the file and the words wait in Posting, and the studio reminds you at the time.",
-  "p30_am.never": "You post it. {n}'s rules forbid scripting its website and name permanent suspension, so the studio never does it.",
+  "p30_am.never": "You post it. {n}'s rules forbid scripting its website and name permanent suspension. The studio can post through its paid service instead.",
   "p30_am.terms": "{n}'s rules",
   "p30_am.saidon": "Your Chrome posts on {n} from now on.",
   "p30_am.saidoff": "You post it on {n}: nothing is booked there by the studio.",
@@ -135,7 +135,7 @@ Object.assign(I18N.ja, {
   "p30_am.on": "{n}はChromeで自動投稿する（自己責任）",
   "p30_am.onhint": "サインイン済みのChromeで、{n}の予約画面にスタジオが入力します。{n}の規約はサイト上のスクリプト操作を禁じており、アカウントが制限・停止されることがあります。",
   "p30_am.offhint": "ご自身で投稿します。ファイルと文章は「投稿」に用意され、時間になるとお知らせします。",
-  "p30_am.never": "ご自身で投稿します。{n}のルールはサイトのスクリプト操作を禁じ、永久凍結もあり得るとしているため、スタジオは行いません。",
+  "p30_am.never": "ご自身で投稿します。{n}のルールはサイトのスクリプト操作を禁じ、永久凍結もあり得るとしています。有料サービスにつなげば、スタジオから投稿できます。",
   "p30_am.terms": "{n}のルール",
   "p30_am.saidon": "これから{n}はChromeで投稿します。",
   "p30_am.saidoff": "{n}はご自身で投稿します。スタジオは予約しません。",

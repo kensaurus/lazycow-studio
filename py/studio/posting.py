@@ -473,10 +473,11 @@ def refused_early(row: dict, why: str) -> bool:
 # ---------- stopping every booking from a day on (29 Nov 2026, the owner: "stop the scheduled tasks from tomorrow
 # onwards — a good test to make sure all stop functions work in the console via UI/UX") ----------
 STOP_OWN = ("planned", "queued", "failed")   # the studio's own rows: removed, as drop() does
-STOP_HELPER = ("x", "tiktok")                # taken back in your Chrome (server/helper.mjs UNSCHEDULERS)
+STOP_HELPER = ("tiktok",)                     # taken back in your Chrome (server/helper.mjs UNSCHEDULERS)
 # Networks whose bookings nothing in the studio can take back yet (BL-021): where a person removes them, and how.
 # A row is marked "dropped" only once the person says it is done there (stopped()).
 STOP_BY_HAND = {
+    "x": ("https://x.com/compose/post/unsent/scheduled", "X › Post › Drafts › Scheduled › Edit › tick the post › Delete"),
     "pinterest": ("https://www.pinterest.com/", "Profile › Created › Scheduled Pins › the pin's ⋯ › Delete"),
     "linkedin": ("https://www.linkedin.com/company/{linkedin}/admin/page-posts/published/", "Page admin › Posts › View scheduled posts › the post's ⋯ › Delete"),
     "gbp": ("https://business.google.com/posts/l/{gbp}", "Google Business Profile › Updates › Scheduled › the update's ⋮ › Delete"),
@@ -518,7 +519,7 @@ def stop_start(since: str, now: datetime | None = None) -> datetime:
 
 def stop_how(row: dict) -> str:
     """How one booking is taken back: drop (the studio's own: removed), youtube (made private with no publish time, kept),
-    facebook (publish.unbook), helper (your Chrome, X and TikTok) or by-hand (BL-021: nothing can take it back yet).
+    facebook (publish.unbook), helper (your Chrome, TikTok) or by-hand (BL-021: nothing can take it back yet).
     A post that may be on the network after all (in_doubt) is never only dropped here: it is taken back there, or a
     person looks."""
     net = row["network"]

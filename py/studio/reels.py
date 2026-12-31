@@ -25,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, ranch_data, shelf
+from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, own_dir, ranch_data, shelf
 from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.opening import SNAP as OPEN_SNAP
@@ -33,9 +33,10 @@ from studio.remotion import _loud
 from studio.staging import mark_kind, number_lines, portrait_shots, shot_marks, staging
 from studio.shot import BLUR_VERSION, glide_clip, is_360, render_shot
 from studio.sphere import move_for
+from studio.typekits import grade_filter, grade_lut, grade_natural
 from studio.verify import verify_master
 
-DRAFTS = Path(os.environ.get("STUDIO_DRAFTS", str(RANCH_DRIVE / "drafts" / RANCH_BRAND.get("draftsDay", "") if RANCH_DRIVE else DATA / "drafts")))
+DRAFTS = Path(os.environ.get("STUDIO_DRAFTS") or str(RANCH_DRIVE / "drafts" / RANCH_BRAND.get("draftsDay", "") if RANCH_DRIVE else DATA / "drafts"))
 # Apps where the poster usually adds trending audio: they also get the picture with clip sound only.
 NO_MUSIC_COPY = ("instagram", "tiktok")
 # The ranch's house posts (shared/ranch/copy.json "reels", part of the ranch overlay): per house reel its post, prices,
@@ -209,9 +210,9 @@ def post_of(reel: dict) -> dict:
     base = dict(POSTS.get(reel["slug"], {}))
     base.update(SHORT.get(reel["slug"], {}))
     base.update(reel.get("posts") or {})
-    if reel.get("happening"):  # one thing that happened (studio.happening): the home page, no price list
-        base = {"path": "", "price_ja": "", "linkedin": base.get("ja", ""), **base}
-    return base
+    # A maker that writes only the day and a line (studio.happening, studio.daily): the home page, no price list. Until
+    # 31 Dec 2026 a camera's film was rendered to the end and then stopped here, on the link it did not name.
+    return {"path": "", "price_ja": "", "linkedin": base.get("ja", ""), **base}
 
 
 def plan_json() -> Path:
@@ -401,7 +402,7 @@ def picked(slug: str, shot: dict) -> float | None:
     if shot.get("start") is not None or shot.get("ai_clip") or Path(str(shot["src"])).suffix.lower() in PHOTO_EXT:
         return None
     try:
-        at = json.loads((ROOT / "public" / "mezz" / shelf(slug) / "picks.json").read_text(encoding="utf-8"))[_pick_key(shot)]["start"]
+        at = json.loads((own_dir(ROOT) / "public" / "mezz" / shelf(slug) / "picks.json").read_text(encoding="utf-8"))[_pick_key(shot)]["start"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return float(at)
@@ -420,7 +421,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
         raise RuntimeError(f"{reel['slug']}: " + "; ".join(problems))
     tall, wide, meta, plans = [], [], [], []
     shown_memo: dict = {}  # one ledger for every shot's avoid (_shown_elsewhere)
-    mezz = ROOT / "public" / "mezz" / shelf(reel["slug"])
+    mezz = own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"])
     cache_path = mezz / "picks.json"
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     from studio.formats import verdict
@@ -485,8 +486,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             raise RuntimeError(f"{reel['slug']}: the AI clip for shot {i + 1} is missing ({enh.get('file')}); run the AI tool again or remove ai_clip from the project")
         plans.append({"i": i, "shot": shot, "src": src, "key": key, "pick": pick, "move": move, "enh": enh, "photo": is_photo})
     looks = shot_looks(reel, plans)
-    from studio.typekits import grade_filter, grade_lut
-
+    natural = grade_natural(reel.get("grade"))
     grade = grade_filter(reel.get("grade"))  # the reel's grade, laid with its colour match before the house look
     lut_name, lut_strength = grade_lut(reel.get("grade")) or (None, 1.0)  # or a colour preset (studio.lut), laid after it
     for plan, (color, trf, color_meta, stab_meta) in zip(plans, looks):
@@ -514,24 +514,26 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                 mark += f"|color={color}"
             if lut_name:
                 mark += f"|lut={lut_name}:{lut_strength}"
+            if natural:
+                mark += "|natural"
             if trf:
                 mark += f"|stab={trf.name}"
             if stale or not stamp.exists() or stamp.read_text(encoding="utf-8") != mark:
                 if enh:
                     render_shot(Path(enh["file"]), float(enh.get("start", 0.0)), shot["sec"], out, size, pan=shot.get("pan"),
                                 speed=float(enh.get("speed", 1.0)), blur=bool(reel.get("blurFaces")), move=None, color=color,
-                                lut=lut_name, lut_strength=lut_strength)
+                                lut=lut_name, lut_strength=lut_strength, natural=natural)
                 elif glide:
                     moving = glide_clip(src, size, shot["sec"], glide, out.with_name(f"{out.stem}_glide.mkv"))
                     try:
                         render_shot(moving, 0.0, shot["sec"], out, size, blur=bool(reel.get("blurFaces")), color=color,
-                                    lut=lut_name, lut_strength=lut_strength)
+                                    lut=lut_name, lut_strength=lut_strength, natural=natural)
                     finally:
                         moving.unlink(missing_ok=True)
                 else:
                     render_shot(src, pick["start"], shot["sec"], out, size, pan=shot.get("pan"), speed=shot.get("speed", 1.0), blur=bool(reel.get("blurFaces")), move=move,
                                 color=color, stab=trf, lut=lut_name, lut_strength=lut_strength, reverse=bool(shot.get("reverse")) and not move,
-                                ramp=shot.get("ramp") if not move else None, keep_audio=not shot.get("quiet"))
+                                ramp=shot.get("ramp") if not move else None, keep_audio=not shot.get("quiet"), natural=natural)
                 stamp.write_text(mark, encoding="utf-8")
             # A 360 shot already moves its own camera; Remotion's push-in would fight it. A living photo moves too.
             push = 0.0 if move or (is_photo and shot.get("glide") and not enh) else (0.09 if is_photo and not enh else 0.04)
@@ -687,7 +689,7 @@ def _bed(reel: dict, seconds: float) -> dict | None:
     if not bed:
         return None
     src = resolve(bed["src"])
-    dest = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "bed.m4a"
+    dest = own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"]) / "bed.m4a"
     subprocess.run(
         [str(ffmpeg_bin()), "-y", "-ss", f"{bed['start']:.2f}", "-t", f"{seconds + 0.5:.2f}", *only_footage(src), "-i", str(src), "-vn",
          "-af", "afade=t=in:d=0.4,highpass=f=60,loudnorm=I=-24:TP=-3", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "160k", str(dest)],
@@ -700,15 +702,10 @@ def x_length(text: str) -> int:
     """X's weighted length (twitter-text v3, the count X checks against 280): every URL is 23; a character in
     U+0000-U+10FF, U+2000-U+200D, U+2010-U+201F or U+2032-U+2037 is 1; anything else (Japanese, Chinese, emoji) is 2.
     BL-072: a len() check let a 200-character Japanese post through as 200 when X counts it as about 400."""
-    n = 0
-    for part in re.split(r"(https?://\S+)", text):
-        if re.match(r"https?://", part):
-            n += 23
-            continue
-        for ch in part:
-            o = ord(ch)
-            n += 1 if o <= 0x10FF or 0x2000 <= o <= 0x200D or 0x2010 <= o <= 0x201F or 0x2032 <= o <= 0x2037 else 2
-    return n
+    from studio.connectors.x import URL
+
+    rest, links = URL.subn("", text)
+    return 23 * links + sum(1 if o <= 0x10FF or 0x2000 <= o <= 0x200D or 0x2010 <= o <= 0x201F or 0x2032 <= o <= 0x2037 else 2 for o in map(ord, rest))
 
 
 def _fit(text: str, limit: int, measure=len) -> str:
@@ -850,7 +847,8 @@ def within(text: str, channel: str) -> str:
 def _post_text(reel: dict, channel: str) -> str:
     if not RANCH or not _RANCH:  # the ranch's texts need its overlay's words; without them, the project's own
         return _own_post_text(reel, channel)
-    return re.sub(r"\n{3,}", "\n\n", _house_post_text(reel, channel)) if reel.get("happening") else _house_post_text(reel, channel)
+    text = _house_post_text(reel, channel)
+    return text if post_of(reel)["price_ja"] else re.sub(r"\n{3,}", "\n\n", text)  # no gap where the prices would stand
 
 
 def _house_post_text(reel: dict, channel: str) -> str:
@@ -1008,7 +1006,7 @@ def place_words(reel: dict) -> list[dict]:
     """Beats with a `side` for each line, measured on the graded 9:16 shot it sits on."""
     from studio.shot import measure
 
-    mezz = ROOT / "public" / "mezz" / shelf(reel["slug"])
+    mezz = own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"])
     starts, t = [], 0.0
     for s in reel["shots"]:
         starts.append(t)
@@ -1051,7 +1049,7 @@ def behind_layer(reel: dict, look: str | None) -> str | None:
     src = Path(b["file"])
     if not src.exists():
         return None
-    shot = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "00_t.mp4"
+    shot = own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"]) / "00_t.mp4"
     if b.get("stamp"):
         try:
             now = f"{shot.stat().st_size}-{int(shot.stat().st_mtime)}"
@@ -1059,7 +1057,7 @@ def behind_layer(reel: dict, look: str | None) -> str | None:
             now = "none"
         if now != b["stamp"]:
             return None  # the opening shot was rendered again differently: the cut-out would sit off the subject
-    dest = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "00_fg.webm"
+    dest = own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"]) / "00_fg.webm"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not dest.exists() or dest.stat().st_size != src.stat().st_size:
         shutil.copyfile(src, dest)
@@ -1117,7 +1115,7 @@ def story_props(reel: dict, tall: list[dict], wide: list[dict], ltall: list[dict
     if fg and tall:
         tall[0]["fg"] = fg  # the headline goes behind the opening shot's subject (src/Story.tsx Behind; tall sizes only)
     return {"shots9x16": tall, "shots16x9": wide, "layers9x16": ltall, "layers16x9": lwide, "beats": beats, "handle": _brand_handle(), "bed": bed, "style": reel.get("style", "column"), **stage_,
-            **{k: reel[k] for k in ("typeKit", "palette", "motion", "ending") if reel.get(k)},
+            **{k: reel[k] for k in ("typeKit", "palette", "motion", "ending") if reel.get(k)}, **({"natural": True} if grade_natural(reel.get("grade")) else {}),
             **({"textMode": reel["textMode"]} if reel.get("textMode") in ("single", "stack", "topline") else {}),  # studio.premise
             **({"series": series} if series else {})}
 
@@ -1145,7 +1143,7 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     from studio.layers import render as render_layers
 
     # The second picture track (V2): cutaways and insets over the running shots (studio.layers).
-    ltall, lwide, lmeta = render_layers(reel, ROOT / "public" / "mezz" / shelf(reel["slug"]), bool(reel.get("blurFaces")))
+    ltall, lwide, lmeta = render_layers(reel, own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"]), bool(reel.get("blurFaces")))
     total = sum(s["sec"] for s in reel["shots"])
     bed = _bed(reel, total)
     props = story_props(reel, tall, wide, ltall, lwide, bed)
@@ -1451,7 +1449,7 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
         info = _probe(src)
         mid = m["start"] + m["sec"] / 2
         thumb = frames / f"{m['i']:02d}_thumb.jpg"
-        _cover(ROOT / "public" / "mezz" / shelf(reel["slug"]) / f"{m['i']:02d}_t.mp4", m["sec"] / 2, thumb, (180, 320))
+        _cover(own_dir(ROOT) / "public" / "mezz" / shelf(reel["slug"]) / f"{m['i']:02d}_t.mp4", m["sec"] / 2, thumb, (180, 320))
         proof = frames / f"{m['i']:02d}_grade.jpg"
         try:
             before_after(src, mid, proof, (540, 960))

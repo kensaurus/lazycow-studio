@@ -14,17 +14,20 @@ import { appendFileSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ownDir } from "../server/own.mjs";
 
 const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
 /** One value from the studio's .env (no quotes), or "". */
 function fromEnvFile(key) {
   try {
-    const line = readFileSync(join(ROOT, ".env"), "utf8").split(/\r?\n/).find((l) => l.startsWith(`${key}=`));
+    const line = readFileSync(join(ownDir(ROOT), ".env"), "utf8").split(/\r?\n/).find((l) => l.startsWith(`${key}=`));
     return line ? line.slice(key.length + 1).trim().replace(/^["']|["']$/g, "") : "";
   } catch { return ""; }
 }
 export const PORT = Number(process.env.STUDIO_PORT || fromEnvFile("STUDIO_PORT") || 4317);
+/** The API token, when the person set one: without it /api/health says only that somebody is there. */
+export const TOKEN = process.env.STUDIO_API_TOKEN || fromEnvFile("STUDIO_API_TOKEN");
 export const HOME = process.env.STUDIO_HOME || fromEnvFile("STUDIO_HOME") || join(homedir(), ".lazycow");
 
 export async function up(port = PORT) {

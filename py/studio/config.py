@@ -18,6 +18,22 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+# The Microsoft Store version (scripts/store): its program folder can never be written to, and it downloads no programs.
+STORE = os.environ.get("STUDIO_STORE") == "1"
+NO_PROGRAMS = "The Microsoft Store version brings its own programs and downloads no others."
+
+
+def clip_weights() -> str:
+    """The OpenAI CLIP weights open_clip loads: its own name for them ("openai", downloaded once into the person's cache),
+    or the file STUDIO_CLIP_WEIGHTS names, for a studio that brings them along."""
+    return os.environ.get("STUDIO_CLIP_WEIGHTS") or "openai"
+
+
+def own_dir(root: Path | None = None) -> Path:
+    """Where the studio writes what it otherwise keeps beside its code (.env, public/mezz, public/stills, public/explainer,
+    .remotion-public): beside the code, or in STUDIO_OWN_DIR when that is set. server/own.mjs has the same rule. What
+    comes with the program (shared/, public/fonts) is still read from ROOT."""
+    return Path(os.environ.get("STUDIO_OWN_DIR") or root or ROOT)
 
 
 def _parse_env(path: Path) -> dict[str, str]:
@@ -33,11 +49,17 @@ def _parse_env(path: Path) -> dict[str, str]:
     return out
 
 
+FOLDERS = ("STUDIO_DATA", "STUDIO_SOURCE", "STUDIO_PROJECTS", "STUDIO_DRAFTS", "STUDIO_READY", "STUDIO_TOOLS")
+
+
 def _from_file() -> None:
-    """A clone sets paths in .env; the shell does not have to export them."""
-    for path in (ROOT / ".env", ROOT / ".env.local"):
+    """A clone sets paths in .env; the shell does not have to export them. A folder exported empty is not set, as in
+    server/review.mjs `pick`; any other setting exported empty is switched off for this run."""
+    for path in (own_dir() / ".env", own_dir() / ".env.local"):
         for key, value in _parse_env(path).items():
             if key.startswith("STUDIO_") or key == "OPENROUTER_API_KEY":
+                if key in FOLDERS and not os.environ.get(key):
+                    os.environ[key] = value
                 os.environ.setdefault(key, value)
 
 
@@ -62,8 +84,9 @@ SPEC = json.loads((ROOT / "shared" / "spec.json").read_text(encoding="utf-8"))
 SPEC.setdefault("ranch", RANCH_BRAND.get("place") or {"lat": 0.0, "lon": 0.0, "radiusKm": 0, "awayEvents": []})
 SPEC.setdefault("bannedSubstrings", list(RANCH_BRAND.get("bannedSubstrings") or []))
 # Defaults keep everything beside the code in ./data (gitignored); a machine sets its own paths in .env.
-DATA = Path(os.environ.get("STUDIO_DATA", str(ROOT / "data")))
-SOURCE = Path(os.environ.get("STUDIO_SOURCE", str(DATA / "footage")))
+# A folder left empty there (.env.example ships some so) is the usual one: Path("") would be the folder the program runs in.
+DATA = Path(os.environ.get("STUDIO_DATA") or str(ROOT / "data"))
+SOURCE = Path(os.environ.get("STUDIO_SOURCE") or str(DATA / "footage"))
 
 
 def shelf_prefix(data: Path, main: Path) -> str:
@@ -75,7 +98,7 @@ def shelf_prefix(data: Path, main: Path) -> str:
     return "" if a == b else f"p{hashlib.sha1(a.encode('utf-8')).hexdigest()[:6]}-"
 
 
-SHELF = shelf_prefix(DATA, Path(next((v for f in (".env", ".env.local") if (v := _parse_env(ROOT / f).get("STUDIO_DATA"))), str(ROOT / "data"))))
+SHELF = shelf_prefix(DATA, Path(next((v for f in (".env", ".env.local") if (v := _parse_env(own_dir() / f).get("STUDIO_DATA"))), str(ROOT / "data"))))
 
 
 def shelf(slug: str) -> str:
@@ -112,7 +135,7 @@ def is_ranch(projects: Path, root: Path = ROOT, overlay: bool | None = None) -> 
 OVERLAY = ranch_overlay()
 # A reel project file per reel. The ranch keeps them in ./projects (in its git); a clone without the overlay keeps them
 # in its data folder, beside everything else it makes. A second studio project keeps its own folder.
-PROJECTS = Path(os.environ.get("STUDIO_PROJECTS", str(ROOT / "projects" if OVERLAY else DATA / "projects")))
+PROJECTS = Path(os.environ.get("STUDIO_PROJECTS") or str(ROOT / "projects" if OVERLAY else DATA / "projects"))
 # The ranch workspace (the owner's own): its main project uses the ranch's place, themes, words and links.
 # Any other project, and every project of a clone without the overlay, is its own brand (studio.brand).
 RANCH = is_ranch(PROJECTS, ROOT, OVERLAY)
@@ -124,7 +147,7 @@ PLAN = ROOT / "shared" / "reels.json" if RANCH else DATA / "reels.json"
 STUDIO_NAME: str = (RANCH and RANCH_BRAND.get("studioName")) or "Lazycow Studio"
 # The ranch's Drive folder for drafts and approved files (shared/ranch/brand.json driveFolder); None anywhere else.
 RANCH_DRIVE = SOURCE / RANCH_BRAND["driveFolder"] if RANCH and RANCH_BRAND.get("driveFolder") else None
-READY = Path(os.environ.get("STUDIO_READY", str(RANCH_DRIVE / "ready" if RANCH_DRIVE else DATA / "ready")))
+READY = Path(os.environ.get("STUDIO_READY") or str(RANCH_DRIVE / "ready" if RANCH_DRIVE else DATA / "ready"))
 
 
 def project_file(name: str) -> Path:
@@ -139,7 +162,7 @@ TAKEOUT_DRIVE = Path(os.environ.get("STUDIO_TAKEOUT") or str(DATA / "takeout")) 
 WEBSITE_ENV = Path(os.environ.get("STUDIO_WEBSITE_ENV") or str(ROOT / ".env.website"))
 
 
-TOOLS = Path(os.environ.get("STUDIO_TOOLS", str(DATA / "bin")))
+TOOLS = Path(os.environ.get("STUDIO_TOOLS") or str(DATA / "bin"))
 
 
 def _registry() -> list[dict]:
@@ -351,7 +374,7 @@ def ffprobe_bin() -> Path:
 def load_env() -> None:
     """Studio .env wins. The website .env fills a missing OpenRouter key."""
     website = _parse_env(WEBSITE_ENV)
-    studio = _parse_env(ROOT / ".env")
+    studio = _parse_env(own_dir() / ".env")
     for key, value in {**website, **studio}.items():
         if key in ("OPENROUTER_API_KEY", "STUDIO_DAILY_USD_BUDGET", "STUDIO_GAP_CONFIRM"):
             os.environ.setdefault(key, value)
@@ -364,7 +387,7 @@ def openrouter_key() -> str:
     load_env()
     key = os.environ.get("OPENROUTER_API_KEY", "")
     if not key and os.environ.get("STUDIO_PAID_TAGGING", "").strip().lower() in ("1", "on", "true", "yes"):
-        key = _parse_env(ROOT / ".env").get("OPENROUTER_API_KEY_PARKED", "")
+        key = _parse_env(own_dir() / ".env").get("OPENROUTER_API_KEY_PARKED", "")
     return key
 
 
@@ -397,7 +420,7 @@ def own_llm(vision: bool = False) -> dict | None:
 def _llm_file() -> dict:
     """The STUDIO_LLM_* lines of .env as they are now; a name that is absent falls back to the environment."""
     out = {}
-    for path in (ROOT / ".env", ROOT / ".env.local"):
+    for path in (own_dir() / ".env", own_dir() / ".env.local"):
         out.update({k: v for k, v in _parse_env(path).items() if k.startswith("STUDIO_LLM_")})
     return out
 
@@ -405,5 +428,5 @@ def _llm_file() -> dict:
 def ensure_dirs() -> None:
     for name in ("bin", "proxies", "mezz", "renders", "keyframes", "catalog", "review", "masks", "upscaled"):
         (DATA / name).mkdir(parents=True, exist_ok=True)
-    (ROOT / "public" / "mezz").mkdir(parents=True, exist_ok=True)
-    (ROOT / "public" / "stills").mkdir(parents=True, exist_ok=True)
+    (own_dir() / "public" / "mezz").mkdir(parents=True, exist_ok=True)
+    (own_dir() / "public" / "stills").mkdir(parents=True, exist_ok=True)

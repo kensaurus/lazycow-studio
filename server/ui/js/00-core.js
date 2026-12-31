@@ -20,7 +20,7 @@ const plainFail = (line) => (TECH_RX.test(String(line || "")) || !line ? tr("job
 /* A reel by its headline (what people see); the internal name stays in the hover title. */
 /* The render's steps come from the server in English; in Japanese they are said in Japanese (fresh-user review: "waiting
    its turn" and "rendering words and picture at 9:16" on a Japanese screen). */
-const JOB_JA = [[/^finished$/, "完了"], [/^nothing to do$/, "することはありませんでした"], [/^waiting its turn$/, "順番待ち"], [/^(\d+) new reels? queued$/, "新しいリール$1本を順番待ちに追加"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
+const JOB_JA = [[/^finished$/, "完了"], [/^waiting for the free music$/, "無料の音楽を待っています"], [/^fetching free music$/, "無料の音楽をダウンロード中"], [/^no music came: tried again at the next start$/, "音楽を取得できませんでした。次の起動でもう一度試します"], [/^nothing to do$/, "することはありませんでした"], [/^waiting its turn$/, "順番待ち"], [/^(\d+) new reels? queued$/, "新しいリール$1本を順番待ちに追加"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
   [/^grading the best moment of each clip$/, "各素材のいちばん良い瞬間を選んでいます"], [/^rendering words and picture at (\S+)$/, "$1で文字と映像を書き出しています"],
   [/^mixing music and sound effects$/, "音楽と効果音を合わせています"], [/^cutting a copy for every network$/, "SNSごとの版を作っています"],
   [/^mixing sound$/, "音を合わせています"], [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
@@ -30,7 +30,7 @@ const JOB_JA = [[/^finished$/, "完了"], [/^nothing to do$/, "することは�
   [/^a closer look on your own vision model$/, "ご自分のAIで、もう少しくわしく見ています"], [/^uploading \S+$/, "動画を送っています"],
   [/^looking at the opening the reel has$/, "今の出だしを見ています"], [/^opening ([ABC]): looking for another headline$/, "出だし$1：別の見出しを探しています"],
   [/^opening ([ABC]): looking for another first shot$/, "出だし$1：別の最初の映像を探しています"], [/^opening ([ABC]): rendering it$/, "出だし$1を書き出しています"], [/^three openings to compare$/, "出だしを3つ比べられます"],
-  [/^finding the day's films$/, "その日の映像を探しています"], [/^looking through (\d+) (?:stills|films)$/, "$1件の映像を見ています"], [/^making the time-lapse \((.+)x\)$/, "タイムラプスを作っています（$1倍）"], [/^words and music$/, "ことばと音楽を付けています"],
+  [/^finding the day's films$/, "その日の映像を探しています"], [/^finding the days$/, "日を調べています"], [/^looking through (?:(\d+) days|the days?)$/, (_, n) => (n ? `${n}日分の映像を見ています` : "映像を見ています")], [/^making one film of (\d+) days$/, "$1日分を1本につないでいます"], [/^making the time-lapse$/, "タイムラプスを作っています"], [/^looking through (\d+) (?:stills|films)$/, "$1件の映像を見ています"], [/^making the time-lapse \((.+)x\)$/, "タイムラプスを作っています（$1倍）"], [/^words and music$/, "ことばと音楽を付けています"],
   [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
 /* Two steps that spoke to developers ("rendering Story-9x16"), said in both languages. */
 const JOB_FORM = { "9x16": ["tall", "縦"], "16x9": ["wide", "横"], "4x5": ["4:5", "4:5"], "1x1": ["square", "正方形"] };

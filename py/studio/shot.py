@@ -1016,7 +1016,7 @@ def _make_shot(
         pair = None if photo else sphere.pair_of(original)  # one lens per file: stitched from both
         rough = False if pair else (src.name.startswith("stitch_") if photo else sphere.layout(src) == "dfisheye")
         _render_360(src, start, seconds, out, size, m, speed, keep_audio and not photo, blur, move or ("pan", 1), photo, rough=rough,
-                    lut_parts=lut_parts, pair=pair, safe=safe)
+                    lut_parts=lut_parts, pair=pair, safe=safe, natural=natural)
         return m
     a, b = pan if pan else (m.cx, m.cx)
     cw, ch, x0, y0 = crop_for(m, out_w, out_h, a)
@@ -1083,7 +1083,7 @@ def _make_shot(
 
 
 def _render_360(src, start, seconds, out, size, m, speed, keep_audio, blur, move, photo, rough=False, lut_parts=(), pair=None,
-                safe=False) -> Path:
+                safe=False, natural=False) -> Path:
     """A 360 source reframed to a flat (or tiny-planet) shot with an eased virtual-camera move.
     move = (name, direction) or (name, direction, head, tail): head / tail a sphere transition
     (whip, rollx, tilt, planetx) the shot starts / ends with, or None. A fifth part, 0..1, says where across the
@@ -1123,7 +1123,7 @@ def _render_360(src, start, seconds, out, size, m, speed, keep_audio, blur, move
     else:
         yaw0 = (m.cx - 0.5) * 360
     chain += sphere.chain(name, seconds, size, script, direction=direction, yaw0=yaw0, head=head_tr, tail=tail_tr)
-    chain += [look_chain(m, safe=safe), *(() if safe else lut_parts), "noise=alls=4:allf=t+u", "fps=30", "format=yuv420p"]
+    chain += [look_chain(m, natural, safe), *(() if safe else lut_parts), *(() if natural else ("noise=alls=4:allf=t+u",)), "fps=30", "format=yuv420p"]
     body = ",".join(chain)
     head = [str(ffmpeg_bin()), "-y", *_input(src, start, seconds * speed, photo)]
     if pair is not None:

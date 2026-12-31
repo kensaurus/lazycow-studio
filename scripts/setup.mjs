@@ -8,6 +8,7 @@
  *        npm run setup -- --check          only look and report (changes nothing)
  *        npm run setup -- --data D:\studio-data --footage "D:\My Footage"   choose the folders on a first run
  *        npm run setup -- --no-music       skip the music download (Openverse; one to five minutes)
+ *        npm run setup -- --music-later    the studio fetches the music itself when it opens (the installers do this)
  * NOTES: ffmpeg is never downloaded for you (a binary from the web is your choice): the script says where to get a
  *        current build and where to put it. Nothing here touches footage; the studio only ever reads it.
  */
@@ -16,6 +17,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { musicLater } from "../server/first-start.mjs";
 import { ffmpegFix, MIN_FFMPEG, resolveTool } from "../server/health.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -142,13 +144,16 @@ say(existsSync(aes), "picture-quality model", aes, `download ${AESTHETIC_URL} in
 /* 7. free music (CC0 / public domain from Openverse), so the first reels are not silent */
 const musicDir = join(DATA, "audio", "music");  // py/studio/sound.py LIB / "music"
 const tracks = () => { try { return readdirSync(musicDir).filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a)$/i.test(f)).length; } catch { return 0; } };
-if (!tracks() && !CHECK && !flag("--no-music") && existsSync(PY)) {
+const later = flag("--music-later") && !tracks() && !CHECK && !flag("--no-music");
+if (later) musicLater(DATA).leave();
+else if (!tracks() && !CHECK && !flag("--no-music") && existsSync(PY)) {
   console.log("  fetching free music: about 12 tracks, one to five minutes (their sites can be slow)…");
   // Libraries' own warnings (a font cache, a colour space) read like a failure here: shown only if no music came.
   const seeded = run(PY, ["-m", "studio", "audio", "--seed"], { stdio: ["inherit", "inherit", "pipe"], encoding: "utf8", env: { ...process.env, PYTHONPATH: join(ROOT, "py"), STUDIO_DATA: DATA } });
   if (!tracks() && seeded.stderr) console.log(String(seeded.stderr).trim().split("\n").slice(-4).join("\n"));
 }
-say(tracks() > 0, "music library", `${tracks()} tracks in ${musicDir}`,
+if (later) say(true, "music library", "the studio fetches it while you answer the first questions");
+else say(tracks() > 0, "music library", `${tracks()} tracks in ${musicDir}`,
   flag("--no-music") ? "skipped (--no-music): run npm run setup later, or add music in a reel's Sound tab" : "run: npm run setup (needs the internet)");
 
 console.log(problems ? `\n${problems} thing${problems === 1 ? "" : "s"} still to do (above). Run npm run setup again after fixing them.`

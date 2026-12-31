@@ -172,6 +172,30 @@ def test_the_crop_is_upright_inside_the_picture_and_where_it_was_put():
     assert daily.crop_box(1920, 1080, 0.0)[2] < daily.crop_box(1920, 1080, 1.0)[2]
 
 
+def test_an_edge_that_is_cut_off_is_in_no_part_of_the_film():
+    """31 Dec 2026: a camera's own cut left a strip of smeared lines at the side, and its clock stood beside it."""
+    trim = {"left": 5, "top": 10, "right": 0, "bottom": 0}
+    for w, h in ((1920, 1080), (1080, 1920), (1000, 1000)):
+        for cx in (0.0, 0.5, 1.0):
+            cw, ch, x, y = daily.crop_box(w, h, cx, trim)
+            assert x >= w * 0.05 and y >= h * 0.10 and x + cw <= w and y + ch <= h and abs(cw / ch - 9 / 16) < 0.01, (w, h, cx)
+            assert daily.crop_box(w, h, cx, None) == daily.crop_box(w, h, cx) == daily.crop_box(w, h, cx, dict.fromkeys(trim, 0))
+    im = np.full((200, 100, 3), 90, np.uint8)
+    im[:, :5] = im[:20] = 255
+    assert daily.inner(im, trim).max() == 90 and daily.inner(im, None) is im
+    assert daily.cut_edges(None) == "" and daily.cut_edges(trim).startswith("crop=")
+
+
+def test_the_edges_are_saved_with_the_camera_and_checked(data, folder):
+    row = daily.save({"from": str(folder)})["camera"]
+    assert row["trim"] == {"left": 0, "top": 0, "right": 0, "bottom": 0}
+    assert daily.save({"id": row["id"], "trim": {"left": 4}})["camera"]["trim"] == {"left": 4, "top": 0, "right": 0, "bottom": 0}
+    for bad in ({"left": 41}, {"left": -1}, {"left": "4"}, {"side": 4}, 4, {"top": True}):
+        with pytest.raises(ValueError):
+            daily.save({"id": row["id"], "trim": bad})
+    assert daily.cameras()[0]["trim"]["left"] == 4
+
+
 def test_one_frame_saved_twice_is_no_frozen_camera():
     assert daily._in_a_row(np.array([0, 1, 1, 0, 1, 1, 1, 0], bool), 3).tolist() == [False] * 4 + [True] * 3 + [False]
 

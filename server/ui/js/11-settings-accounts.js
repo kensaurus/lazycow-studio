@@ -189,6 +189,7 @@ async function loadEngine() {
 function engineRow(row) {
   if (engineView === null) { engineView = false; loadEngine(); }
   const v = engineView || {}, hf = v.hyperframes || {};
+  if (hf.offered === false) return "";  // the Microsoft Store version: Remotion only
   if (!v.engine) return row("film", tr("uix.engine"), esc(v.error || "…"));
   const opts = ["remotion", "hyperframes", "both"].map((k) => `<option value="${k}" ${k === v.engine ? "selected" : ""} ${k !== "remotion" && !hf.installed ? "disabled" : ""}>${esc(tr(`uix.eng_${k}`))}</option>`).join("");
   const design = hf.starter ? tr("uix.eng_starterd") : hf.template;
@@ -231,7 +232,7 @@ function everydayCard(x) {
       ${row("clock", tr("uix.tz"), esc(tzNow || tr("uix.tznone")), `<select data-uitz="1" aria-label="${esc(tr("uix.tz"))}">${tzOpts}</select><button type="button" data-uitzsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("uix.tzsave"))}</button>`)}
       ${row("layers", tr("uix.footage"), esc(tr("uix.footn", { n: Number(lib.total || lib.ranch || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") })), `<a class="btn" href="#/footage/sources" data-kind="open">${esc(tr("uix.footadd"))}</a>`)}
       ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr(netsInUse().length ? "uix.posthour" : "uix.postnone", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto" data-kind="open">${esc(tr("uix.change"))}</a>`)}
-      ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
+      ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.store ? tr("ab.startupstore") : st?.why || "…")}</span>`)}
       ${GM.v ? row("sun", tr("nav.pasture"), esc(tr("gm.set")), `<label class="switch"><input type="checkbox" data-gmon="1" ${GM.v.on ? "checked" : ""}><span>${esc(tr(GM.v.on ? "uix.on" : "uix.off"))}</span></label>`) : ""}
       ${engineRow(row)}
       ${backupRow(row)}
@@ -577,10 +578,12 @@ function keepOpen(draw) {
 }
 /* Whether a network can be posted to now, and what a person has to do if not: Accounts and Settings › Overview both ask
    here (25 Dec 2026: "9 of 11 networks ready" on one page, "10 ready" on the next). */
+const signWord = (n) => (n === "bluesky" ? "acc.bsky.signin" : n === "x" ? "xa.go" : "acc.fb.connect");
 function netState(n) {
   const s = chanOf(n), c = connections[n], signedIn = (x) => helperView?.signins?.[x] ?? null;
   if (s.off) return { group: "off" };
   if (n === "youtube") return yt.connected ? { group: "ready", how: "studio", who: yt.channel?.title } : { group: "todo", how: "studio", act: "yt" };
+  if (handUntil(n)) return { group: "ready", how: "hand" };  // X: the studio could send it, once it is connected (78-x-account.js)
   if (c) {
     if (c.connected && !c.error) {
       const left = c.until ? new Date(c.until).getTime() - Date.now() : Infinity;
@@ -596,8 +599,8 @@ function netState(n) {
   return s.upload ? { group: "ready", how: "hand" } : { group: "todo", how: "hand", act: "" };
 }
 function renderAccounts() {
-  // A redraw (Chrome polling, a rehearsal's progress) keeps the caret in the map panel's account field.
-  const a = document.activeElement, kf = a?.id && a.closest?.("#amDetail") ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+  // A redraw (Chrome polling, a rehearsal's progress) keeps the caret in the map panel's account field and in a set-up form.
+  const a = document.activeElement, kf = a?.id && a.closest?.("#amDetail, [data-accsetup]") ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
   keepOpen(drawAccounts);
   const el = kf && document.getElementById(kf.id);
   if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); try { if (kf.s != null) el.setSelectionRange(kf.s, kf.e); } catch { /* not a text field */ } }
@@ -753,12 +756,12 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
   // 3. The one sign-in step, the way its card does it.
   const ends = c?.until ? `<span class="meta">${esc(tr("am.ends", { d: day(c.until) }))}</span>` : "";
   let sign;
-  if (x.how === "hand") sign = `<span class="meta">${esc(tr("amc.nosign"))}</span>`;
+  if (x.how === "hand") sign = `<span class="meta">${esc(tr("amc.nosign"))}</span>${c?.signin ? `<button type="button" data-accjump="${esc(n)}" data-kind="open">${ico("send", "sm")}${esc(tr("xa.offer"))}</button>` : ""}`;
   else if (x.how === "studio" && n === "youtube") sign = yt.connected ? st("ok", tr("amc.as", { a: x.who || "YouTube" })) : `<a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${esc(tr("yt.connect"))}</a>`;
   else if (x.how === "studio" && c) {
     const good = c.connected && !c.error && !x.expiring, one = c.signin && (n === "bluesky" || c.signin.ready);
     sign = (good ? st("ok", c.account ? tr("amc.as", { a: c.account }) : tr("amc.connected")) : st(o.status[0], o.status[1])) + ends
-      + (one ? `<form class="signform amc-inl" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c.account || "").replace(/^@/, ""))}"><button type="submit" class="${good ? "" : "primary"}" data-kind="bring">${ico("link", "sm")}${esc(tr(good ? "amc.again" : n === "bluesky" ? "acc.bsky.signin" : "acc.fb.connect"))}</button></form>`
+      + (one ? `<form class="signform amc-inl" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c.account || "").replace(/^@/, ""))}"><button type="submit" class="${good ? "" : "primary"}" data-kind="bring">${ico("link", "sm")}${esc(tr(good ? "amc.again" : signWord(n)))}</button></form>`
         : good ? "" : `<button type="button" class="primary" data-accjump="${esc(n)}" data-kind="open">${ico("alert", "sm")}${esc(tr("acc.r.setup"))}</button>`);
   } else if (x.how === "studio") sign = st(o.status[0], o.status[1]);
   else if (viaChrome && !chromeOn) sign = st("warn", tr("am.unlinked")) + `<button type="button" class="primary" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${esc(tr("acc.chrome.go"))}</button>`;
@@ -948,7 +951,10 @@ function drawAccounts() {
     /* Only a network this studio knows, and escaped anyway: the address is the one thing any web page can set, and the toast
        is HTML (security review 13 Nov: a crafted #/accounts?connected=<img onerror=…> ran script as the studio). */
     if (ok && (connections[ok] || NET_NAME[ok])) { delete signErr[ok]; toast(`${ico("check", "sm")} ${esc(tr("acc.done", { n: connections[ok]?.name || NET_NAME[ok] }))}`, 6000); }
-    if (bad && /^[a-z0-9-]{1,40}(:setup)?$/.test(bad)) signErr[bad] = q.get("why") || tr("acc.errtitle");
+    if (bad && /^[a-z0-9-]{1,40}(:setup)?$/.test(bad)) {
+      signErr[bad] = q.get("why") || tr("acc.errtitle");
+      setTimeout(() => document.getElementById("acc-" + bad.split(":")[0])?.scrollIntoView({ block: "center" }), 600);  // its card says what went wrong
+    }
     profilesKit = undefined; loadAccounts();  // fetch the new connection state, then draw again
   }
   const ws = wsView?.list?.find((x) => x.id === wsView.running);
@@ -1022,7 +1028,7 @@ function drawAccounts() {
     return `<article class="acard ready" id="acc-${esc(n)}" style="--nc:${CH_STYLE[n]?.bg || CH_STYLE[chOf(n)]?.bg || "var(--accent)"}">${headOf(n, x)}
       <p class="meta acline" title="${esc(line)}">${line}</p>
       ${unseenNet(n) ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("t43_acc.unseenwhy", { n: unseenNet(n).measured }))} <a href="#/results/where">${esc(tr("rs.stall.why"))}</a></p>` : ""}
-      ${igr ? igTrialHtml(c, s) : ""}
+      ${igr ? igTrialHtml(c, s) : ""}${s.chromeNever ? xCard(n, c, errBox(signErr[n + ":setup"] || signErr[n])) : ""}
       ${storyBad ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.igs.off", { why: esc(igs.error || "") })}</p>${c?.signin?.ready ? `<form class="accform signform" data-signin="facebook"><button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.igs.again")}</button></form>` : ""}` : ""}
       ${s.blocker ? `<p class="meta bad">${ico("alert", "sm")} ${esc(s.blocker)}</p>` : ""}
       ${n === "facebook" && c?.appMode?.mode === "development" ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.fb.dev", { a: esc(c.appMode.name) })} <a href="${escUrl(c.appMode.publish)}" target="_blank" rel="noopener">${tr("acc.fb.publish")}</a></p>` : ""}
@@ -1043,9 +1049,10 @@ function drawAccounts() {
       acts = c.fields?.length ? toggle(tr("acc.r.addpw"), true) + (c.signin ? signLink(tr("acc.r.again"), false) : "") : c.signin ? signLink(tr("acc.r.again"), true) : "";
       panel = manual(n, c);
     } else if (x.act === "connect" && c) {
-      line = c.error ? `<span class="bad">${c.via === "signin" ? tr("acc.bsky.ranout") : esc(c.error)}</span>` : esc(tr("acc.r.connect"));
-      if (c.signin && (n === "bluesky" || c.signin.ready)) { acts = signLink(n === "bluesky" ? tr("acc.bsky.signin") : tr("acc.fb.connect"), true) + (c.fields?.length ? toggle(tr("acc.r.other"), false) : ""); panel = manual(n, c) + errBox(signErr[n]); }
-      else if (c.signin) { acts = toggle(tr("acc.r.setup"), true); panel = oneClick(n, c); }
+      line = c.error ? `<span class="bad">${c.via === "signin" ? tr("acc.bsky.ranout") : n === "x" ? esc(tr("xa.ended")) : esc(c.error)}</span>` : esc(tr("acc.r.connect"));
+      if (c.signin && (n === "bluesky" || c.signin.ready)) { acts = signLink(tr(signWord(n)), true) + (n === "x" ? toggle(tr("xa.change"), false) + `<button type="button" class="acoff" data-accoff="x" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>` : c.fields?.length ? toggle(tr("acc.r.other"), false) : "");
+        panel = n === "x" ? xSetup(n, c, errBox(signErr[n + ":setup"] || signErr[n])) : manual(n, c) + errBox(signErr[n]); }
+      else if (c.signin) { acts = toggle(tr("acc.r.setup"), true); panel = n === "x" ? xSetup(n, c, errBox(signErr[n + ":setup"] || signErr[n])) : oneClick(n, c); }
       else { acts = toggle(tr("acc.connect"), true); panel = manual(n, c); }
     } else if (x.act === "helper" && viaChrome && !chromeOn) line = tr("acc.chrome.card");
     else if (x.act === "helper" && viaChrome) {
@@ -1099,7 +1106,7 @@ function drawAccounts() {
         : helperTodo.length && helperView?.browser?.mode === "extension" ? `<div class="helpnote">${ico("link", "sm")}<div><b>${tr(helperView.browser.connected ? "acc.chrome.on" : "acc.chrome.title")}</b><p class="meta">${esc(helperView.browser.pending?.message || (helperView.browser.connected ? helperView.browser.note : "") || helperView.browser.error || tr("acc.chrome.why"))}</p>${waitChrome.length ? `<ul class="waitnets">${waitChrome.map((n) => `<li>${netLogo(n, 18)}${esc(NET_NAME[n] || n)}</li>`).join("")}</ul>` : ""}${helperView.browser.autoConnect ? "" : `<p class="meta"><a href="#/keys/chrome">${tr("cl.nudge")}</a></p>`}</div>${helperView.browser.connected ? "" : `<button class="primary" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${tr(helperView.browser.pending ? "acc.chrome.again" : "acc.chrome.go")}</button>`}</div>`
         : helperTodo.length ? `<div class="helpnote">${ico("info", "sm")}<div><b>${tr("acc.help.title")}</b>${why("acc.help.group")}</div>${helperTodo.length > 1 ? `<button class="primary" data-helpsign="*" data-kind="bring">${ico("link", "sm")}${tr("acc.help.all", { k: helperTodo.length })}</button>` : ""}</div>` : ""}
       ${todoCards.length ? `<ul class="acrows">${todoCards.map(rowOf).join("")}</ul>` : ""}</section>` : ""}
-    ${ready.length ? `<details class="accsec accfold acc-readyfold" ${todo.length ? "" : "open"}><summary><h2>${ico("check", "sm")}${tr("acc.g.ready")}<span class="count">${ready.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${ready.map((n) => netLogo(chOf(n), "sm")).join("")}</span>${whySum("acc.g.readynote")}</summary><div class="agrid acready">${ready.map(card).join("")}</div></details>`: ""}
+    ${ready.length ? `<details class="accsec accfold acc-readyfold" ${todo.length && !ready.some((n) => signErr[n] || signErr[n + ":setup"]) ? "" : "open"}><summary><h2>${ico("check", "sm")}${tr("acc.g.ready")}<span class="count">${ready.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${ready.map((n) => netLogo(chOf(n), "sm")).join("")}</span>${whySum("acc.g.readynote")}</summary><div class="agrid acready">${ready.map(card).join("")}</div></details>`: ""}
     ${off.length ? `<details class="accsec accfold acc-more" ${none ? "open" : ""}><summary><h2>${ico("eye", "sm")}${tr(none ? "acc.noneh" : "acc.g.off")}<span class="count">${off.length}</span>${none ? "" : whySum("acc.g.offnote")}</h2><span class="acc-readylogos" aria-hidden="true">${off.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><ul class="offlist">${off.map(offRow).join("")}</ul></details>` : ""}
     ${playbooks.length ? `<details class="accsec accfold" id="strategy"><summary><h2>${ico("info", "sm")}${tr("pb.all")}</h2>${whySum("pb.allnote")}</summary>
       <div class="agrid pbgrid">${nets.filter((n) => st[n].group !== "off" && pbOf(n)).map((n) => `<article class="acard pbcard">${`<div class="row">${netLogo(n === "youtube" ? "youtube" : n, 24)}<div class="acname"><b>${esc(NET_NAME[n] || n)}</b><div class="meta">${esc(pbOf(n).role || "")}</div></div></div>`}${playbookHtml(n).replace('<details class="pb">', '<details class="pb pball" open>')}</article>`).join("")}</div></details>` : ""}
@@ -1161,7 +1168,8 @@ document.addEventListener("click", (e) => {
 const signDraft = {}, signErr = {};
 document.addEventListener("input", (e) => {
   const s = e.target.closest?.("[data-signin], [data-accsetup]");
-  if (s && (e.target.name === "handle" || e.target.name === "app_id")) { signDraft[s.dataset.signin || s.dataset.accsetup] = e.target.value; return; }
+  if (s && ["handle", "app_id", "client_id"].includes(e.target.name)) { signDraft[s.dataset.signin || s.dataset.accsetup] = e.target.value; return; }
+  if (s?.dataset.accsetup && e.target.name === "links") { signDraft[s.dataset.accsetup + ":links"] = e.target.value; return; }  // X: whether the link stays in a post
   const f = e.target.closest?.("[data-accform]"); if (!f || !e.target.name) return;
   (accDraft[f.dataset.accform] ||= {})[e.target.name] = e.target.value;
 });
@@ -1185,9 +1193,11 @@ document.addEventListener("submit", async (e) => {
   const net = f.dataset.accsetup, d = new FormData(f), btn = f.querySelector("button[type=submit]");
   btn.disabled = true; btn.textContent = tr("acc.checking");
   try {
-    connections = await post("/api/connect/setup", { network: net, fields: { app_id: String(d.get("app_id") || "").trim(), app_secret: String(d.get("app_secret") || "").trim() } });
-    delete signErr[net + ":setup"]; delete signDraft[net];
-    toast(`${ico("check", "sm")} ${tr("acc.fb.saved")}`, 6000);
+    const fields = Object.fromEntries([...d.entries()].map(([k, v]) => [k, String(v).trim()]));
+    connections = await post("/api/connect/setup", { network: net, fields });
+    delete signErr[net + ":setup"]; delete signErr[net]; delete signDraft[net]; delete signDraft[net + ":links"];
+    if (net === "x" && !connections.x?.connected) { location.href = (await post("/api/connect/start", { network: net })).url; return; }  // one press: saved, then on to X's own page
+    toast(`${ico("check", "sm")} ${tr(net === "x" ? "acc.saved" : "acc.fb.saved")}`, 6000);
   } catch (err) { signErr[net + ":setup"] = err.message.replace(/^\w*Error: /, ""); }
   renderHome(true);
 });

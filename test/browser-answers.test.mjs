@@ -79,9 +79,9 @@ test("a page whose reads fail asks a few times, not without end", async (t) => {
     await page.keyboard.type("half a key"); await page.waitForTimeout(3000);
     assert.equal(await page.evaluate(() => document.activeElement?.id === "typed" && document.activeElement.value), "half a key", `${hash}: still being typed`);
     if (hash === "workflow") continue;  // it does not show /api/autopost
-    // No clock here: the reads that rest are let go in the same moment Refresh is pressed, however slow the computer is.
-    await page.locator("#moreBtn").click(); await page.waitForFunction(() => apiRests.size); delete asked["/api/autopost"];
-    const left = await page.evaluate(async () => { const held = [...apiRests]; document.querySelector('#moreMenu [data-moreact="sync"]').click(); await new Promise((go) => setTimeout(go, 0)); return held.length ? held.filter((go) => apiRests.has(go)).length : "none was resting"; });
+    // No clock here: the reads that rest are let go in the same moment Refresh is pressed, however slow the computer is. A rest may end between two calls from here, so the page itself waits for one and presses.
+    await page.locator("#moreBtn").click(); delete asked["/api/autopost"];
+    const left = await page.evaluate(async () => { for (let i = 0; i < 1200 && !apiRests.size; i++) await new Promise((go) => setTimeout(go, 25)); const held = [...apiRests]; document.querySelector('#moreMenu [data-moreact="sync"]').click(); await new Promise((go) => setTimeout(go, 0)); return held.length ? held.filter((go) => apiRests.has(go)).length : "none was resting"; });
     assert.equal(left, 0, `${hash}: Refresh lets the resting reads go at once`);
     for (let i = 0; i < 200 && !asked["/api/autopost"]; i++) await page.waitForTimeout(50);
     assert.ok(asked["/api/autopost"], `${hash}: Refresh asks again`);

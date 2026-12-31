@@ -45,6 +45,11 @@ test("every palette has its colours and every grade only grades", () => {
   }
 });
 
+test("the colours as they were filmed are chosen, never drawn, and change nothing", () => {
+  const g = t.grades.find((x) => x.natural);
+  assert.deepEqual([g.id, g.weight, g.filter, g.lut], ["natural", 0, "", undefined]);
+});
+
 test("each kit, palette, motion, ending and grade has an English and a Japanese name", () => {
   for (const list of ["kits", "palettes", "motions", "endings", "grades"]) for (const x of t[list]) assert.ok(x.en && x.ja, `${list}.${x.id}`);
 });

@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { asksFirst, postSlots } from "../autoplan.mjs";
+import { NO_PROGRAMS, ownDir, STORE } from "../own.mjs";
 import { PERF_NETWORKS, SCHEDULERS, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, headlineOf, helperStatus, openSignin, planWeek, postFor, prepare as helperPrepare, setExtensionToken, theirTime } from "../helper.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 import { writePrivate } from "./settings.mjs";
@@ -51,7 +52,7 @@ export function chromeRoutes(use) {
       const b = await body(req);
       const raw = b.remove === true ? "" : String(b.token || "").trim().replace(/^PLAYWRIGHT_MCP_EXTENSION_TOKEN\s*=\s*/, "").replace(/^["']|["']$/g, "");
       if (b.remove !== true && !/^[A-Za-z0-9_\-.=+/]{16,512}$/.test(raw)) return send(res, 400, { error: "That does not look like the key: copy the whole PLAYWRIGHT_MCP_EXTENSION_TOKEN=… line from the Welcome window." });
-      const file = join(ROOT, ".env");
+      const file = join(ownDir(ROOT), ".env");
       const lines = existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n/).filter((l) => !/^PLAYWRIGHT_MCP_EXTENSION_TOKEN=/.test(l)) : [];
       while (lines.length && lines[lines.length - 1] === "") lines.pop();
       if (raw) lines.push(`PLAYWRIGHT_MCP_EXTENSION_TOKEN=${raw}`);
@@ -74,6 +75,7 @@ export function chromeRoutes(use) {
       return send(res, 200, { rows });
     }
     if (req.method === "POST" && url.pathname === "/api/helper/install") {
+      if (STORE) return send(res, 409, { error: NO_PROGRAMS });
       // One click: the helper's one library, installed into this studio folder (no browser download; it uses Chrome).
       // The exact version package.json pins (it must match chrome-bridge.mjs), never "latest 1.x".
       const pw = /^\d+\.\d+\.\d+$/.test(PKG.dependencies?.["playwright-core"] || "") ? PKG.dependencies["playwright-core"] : "1.64.1";

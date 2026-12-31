@@ -8,6 +8,7 @@
  *           place when a plugin is turned on or off, so whoever imported them sees it.
  * DEPENDENCIES: shared/channels.json
  * USAGE: import { BOOKED, LIMITS, CHROME, SIGNIN, netName } from "./networks.mjs";
+ *        X (31 Dec 2026) is sent by the studio through its paid API, or by hand: never by your Chrome (autoplan.mjs NO_CHROME).
  * NOTES: `turn` is the order the plan fills the networks in, `row` the order the page shows them. py/studio/networks.py is
  *        the same for Python. test/networks.test.mjs keeps the lists that were written out by hand before 28 Dec 2026
  *        equal to what comes out of here.

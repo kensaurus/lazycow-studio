@@ -82,7 +82,6 @@ Times are given with their zone (`2026-11-16T19:00+09:00` = 19:00 JST).
 
 | Network | Opens | Sets the time in | Checks before pressing | Presses | Counts as done when | Proof link |
 | --- | --- | --- | --- | --- | --- | --- |
-| X | `x.com/compose/post` | this computer's clock (19:00 JST = 18:00 on a Singapore PC) | the text is in the box; the dialog says `Will send on Fri, Nov 13, 2026 at 6:00 PM`; the upload says `<file>: Ready`; the button says **Schedule** | Schedule | the post box closes | `x.com/compose/post/unsent/scheduled` |
 | TikTok | `tiktok.com/tiktokstudio/upload` | this computer's clock | the upload is done and the cover has loaded (TikTok resets the description when it does); the description and every #tag are there; the 投稿のタイミング section shows the date (`2026年11月13日`) and time (`18:00`); the button says 投稿予約する | 投稿予約する | TikTok moves on to `/tiktokstudio/content` | `tiktok.com/tiktokstudio/content` |
 | Google Maps | `business.google.com/posts/l/<listing id>` (opens Google Search's "Add post" box) | the listing's own zone, the time as written (12:00 JST stays 12:00) | the text, the **Book** button link, the schedule switch, the date (`13/11/2026`) and time (`12:00`) | Post | the box closes; the list shows `Scheduled 13 Nov` | `business.google.com/posts/l/<listing id>` |
 | LINE | `manager.line.biz/account/<id>/broadcast/create` (text bubble, then a video bubble) | this computer's clock (LINE shows the zone, e.g. UTC+8: 19:00 JST = 18:00) | the text in the first bubble, the video in the second, 予約配信 on with the date (`2026/11/09`) and time (`18:00`); the confirm box must name that same date and time | 配信予約, then 配信 in the confirm box | the page leaves the editor | the 配信予約中 list (`manager.line.biz/account/<id>/broadcast`) |
@@ -111,7 +110,7 @@ checked: the studio knows no place on them that reliably names the account.
 - **No duplicates.** The same reel on the same network at the same moment is refused if the posting log
   already has it planned, queued, scheduled or posted (a dropped or failed post frees the slot). Times are
   compared as moments, so `19:00+09:00` and `18:00+08:00` are the same slot.
-- **Inside the site's window.** At least 15 minutes ahead, and at most: X 365 days, TikTok 10, Google Maps 180, LINE 180, LinkedIn 90 (`CHROME_NETS` in `server/editor.html`).
+- **Inside the site's window.** At least 15 minutes ahead, and at most: TikTok 10 days, Google Maps 180, LINE 180, LinkedIn 90 (`CHROME_NETS` in `server/editor.html`).
 - **One helper job at a time.** Jobs queue; the Log and the job badge show each step.
 - **It checks before it presses.** If what the site shows differs from what was asked, it stops without
   pressing, says what it saw, and leaves the page open for you.
@@ -124,9 +123,9 @@ in your Chrome. It runs as one helper job, read-only. Each reading is stored lik
 
 | Network | Where it reads | How it finds the post |
 | --- | --- | --- |
-| X | the post's page, or your profile's timeline | its link, else its time (within 20 min) and opening words. The counts come from the post's buttons and its views link (views, likes, replies, reposts, bookmarks), in English or Japanese. A post with no counts at all is reported as a failed read |
+| X (until its [API](integrations.md#x) is connected) | the post's page, or your profile's timeline | its link, else its time (within 20 min) and opening words. The counts come from the post's buttons and its views link (views, likes, replies, reposts, bookmarks), in English or Japanese. A post with no counts at all is reported as a failed read |
 | TikTok | the TikTok Studio content list, then the video's analytics page when its id is known | the list's own data, by video id, time or caption |
-| Pinterest | the pin's page | the pin id in the log's link; the page's data, else its stats panel (impressions, saves) |
+| Pinterest | the pin's page | the pin id in the log's link; the page's own data: plays, saves by other people, comments. A picture Pin has no plays |
 | Google Maps | the listing's posts page | the page's data, by time or text |
 | LinkedIn | the page's admin post list (the log's link) | the page's data, by time or text |
 
@@ -171,7 +170,7 @@ the review status itself first.
   saw. Scheduling by hand in the open tab still works.
 - **It cannot see your other tools.** A post scheduled by hand on the site is not in the posting log unless
   you add it, so the duplicate check cannot know about it.
-- **Proof is the site's own list.** X and Google Maps are checked against their scheduled lists; TikTok's
+- **Proof is the site's own list.** Google Maps is checked against its scheduled list; TikTok's
   proof is that it moved on to its content page.
 - **Google Maps posts can take 24-48 h** to show on Maps after they go out.
 

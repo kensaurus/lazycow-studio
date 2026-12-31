@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from studio.config import ffmpeg_bin, ffprobe_bin
+from studio.config import clip_weights, ffmpeg_bin, ffprobe_bin
 from studio.media import only_footage
 from studio.phrases import kept
 
@@ -64,7 +64,7 @@ def _load(want: tuple[str, str] | None = None):
         if name in _LOADED:
             return _LOADED[name]
         try:
-            model, _, pre = open_clip.create_model_and_transforms(arch, pretrained=weights)
+            model, _, pre = open_clip.create_model_and_transforms(arch, pretrained=clip_weights() if weights == "openai" else weights)
             model.eval()
             torch.set_grad_enabled(False)
             _LOADED[name] = (model, pre, open_clip.get_tokenizer(arch), name)

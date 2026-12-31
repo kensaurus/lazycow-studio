@@ -19,7 +19,7 @@ import { sharedRead } from "../shared-reads.mjs";
 import qrcode from "qrcode-generator";
 
 const CAMERA_RX = /^[a-z0-9][a-z0-9-]{0,60}$/;
-const DAILY_KEYS = ["id", "from", "label", "on", "seconds", "hour", "crop", "blur", "match", "line", "limits"];
+const DAILY_KEYS = ["id", "from", "label", "on", "seconds", "hour", "crop", "trim", "blur", "match", "line", "limits"];
 
 /** @param {Record<string, any>} use */
 export function footageRoutes(use) {
@@ -177,6 +177,12 @@ export function footageRoutes(use) {
     if (req.method === "GET" && url.pathname === "/api/daily") {
       return send(res, 200, { ...(await ask({ cmd: "daily", action: "view" })), retries: daily.retries(), making: jobs.get("daily")?.status === "running" ? jobView(jobs.get("daily")) : null });
     }
+    if (req.method === "GET" && url.pathname === "/api/daily/days") {  // the days a camera has, for one film of many of them
+      const id = url.searchParams.get("id") || "";
+      if (!CAMERA_RX.test(id)) return send(res, 400, { error: "id: from GET /api/daily", code: "bad_input" });
+      try { return send(res, 200, await ask({ cmd: "daily", action: "there", id })); }
+      catch (/** @type {any} */ e) { return send(res, 404, { error: e.message, code: "not_found" }); }
+    }
     if (req.method === "POST" && url.pathname === "/api/daily") {
       const b = await body(req);
       const from = b.from === undefined ? undefined : typeof b.from === "string" ? b.from.trim() : "";
@@ -187,13 +193,20 @@ export function footageRoutes(use) {
       catch (/** @type {any} */ e) { return send(res, 400, { error: e.message, code: "bad_input" }); }
     }
     if (req.method === "POST" && (url.pathname === "/api/daily/remove" || url.pathname === "/api/daily/make")) {
-      const { id, day, again } = await body(req);
+      const { id, day, again, many } = await body(req);
       if (typeof id !== "string" || !CAMERA_RX.test(id)) return send(res, 400, { error: "id: from GET /api/daily", code: "bad_input" });
       if (url.pathname === "/api/daily/remove") return send(res, 200, await ask({ cmd: "daily", action: "remove", id }));
       if (day !== undefined && !/^\d{4}-\d\d-\d\d$/.test(day)) return send(res, 400, { error: "day: YYYY-MM-DD", code: "bad_input" });
+      let days = null;
+      if (many !== undefined) {
+        if (!many || typeof many !== "object" || Array.isArray(many)) return send(res, 400, { error: "many: {from, to, seconds, line, dates, open}, or {} for every day", code: "bad_input" });
+        try { days = await ask({ cmd: "daily", action: "check", many }); }
+        catch (/** @type {any} */ e) { return send(res, 400, { error: e.message, code: "bad_input" }); }
+      }
       const { cameras } = await ask({ cmd: "daily", action: "view" });
       if (!cameras.some((/** @type {any} */ c) => c.id === id && !c.new)) return send(res, 404, { error: "no camera with that id", code: "not_found" });
-      return send(res, 200, jobView(daily.make({ camera: id, day, again: again === true })));
+      try { return send(res, 200, jobView(daily.make({ camera: id, day, again: again === true, ...(days ? { many: days } : {}) }))); }
+      catch (/** @type {any} */ e) { if (e.status !== 409) throw e; return send(res, 409, { error: e.message, code: "busy" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/sources/watch") {
       return send(res, 200, jobView(startWatch("asked")));

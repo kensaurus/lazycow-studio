@@ -114,3 +114,26 @@ test("make one now: a camera that is set up, and a real day", async () => {
   for (const id of ["sky", "nobody"]) assert.equal((await call("POST", "/api/daily/make", { id })).status, 404, id);
   assert.equal((await call("POST", "/api/daily/remove", { id: "--all" })).status, 400);
 });
+
+test("one film of many days: checked first, made under the same job, and rendered for Review", async (t) => {
+  const asked = { from: "2026-12-10", to: "2026-12-30" };
+  const ok = await call("POST", "/api/daily/make", { id: "garden", many: asked });
+  assert.deepEqual(ok.did[0], { cmd: "daily", action: "check", many: asked });
+  assert.equal(ok.did.at(-1).camera, "garden");
+  assert.ok(ok.did.at(-1).many, "what the check gave back is what is made");
+  for (const many of ["all", [], null]) assert.equal((await call("POST", "/api/daily/make", { id: "garden", many })).status, 400, String(many));
+  assert.deepEqual((await call("GET", "/api/daily/days?id=garden")).did, [{ cmd: "daily", action: "there", id: "garden" }]);
+  assert.equal((await call("GET", "/api/daily/days?id=../x")).status, 400);
+  const s = studio(t, (job) => Object.assign(job, { status: "done", result: { state: "made", many: true, slug: "days-garden-261230", day: "2026-12-30", days: 19, left: {} } }));
+  s.daily.make({ camera: "garden", many: asked });
+  for (const end = Date.now() + 10_000; !s.did.includes("said") && Date.now() < end;) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(s.did, [`daily days garden --with ${JSON.stringify(asked)}`, "render days-garden-261230 build true", "said"]);
+});
+
+test("a second film while one is being made is refused, not swallowed; the same one again is that one", async (t) => {
+  let now = null;
+  const s = studio(t, () => {}, { startTask: () => (now ||= { status: "running", lines: [], child: new EventEmitter() }) });
+  const first = s.daily.make({ camera: "garden", many: { from: "2026-12-10" } });
+  assert.equal(s.daily.make({ camera: "garden", many: { from: "2026-12-10" } }), first);
+  for (const other of [{ camera: "garden", many: { from: "2026-12-11" } }, { camera: "garden" }]) assert.throws(() => s.daily.make(other), { status: 409 });
+});

@@ -124,6 +124,7 @@
   /* Plan posts: a network is a framed word with its mark; picked = ink cell. */
   .planner .toggle { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   .planner .toggle.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .planner .toggle.on .meta { color: inherit; }
   /* Editor timeline: muted, from the palette (words on paper, the headline on a vermilion wash, music on moss). */
   .blk.text { background: var(--panel2); border: 1px solid var(--line); color: var(--ink); }
   .blk.text.hook { background: color-mix(in srgb, var(--verm) 14%, var(--bg)); border-color: color-mix(in srgb, var(--verm) 45%, transparent); }

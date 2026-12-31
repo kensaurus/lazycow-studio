@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  ownBrowsers, tiktokHeard, tiktokRowAt, tiktokRows, onSite, wrongTikTok, linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
-  lineAccount, lineRadios, missingLines, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, xLabel, xPicker, xUploaded, zonedIso,
+  ownBrowsers, tiktokHeard, tiktokRowAt, tiktokRows, onSite, wrongTikTok, linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek as weekOf, postFor, postObjects, xCountText,
+  lineAccount, lineRadios, missingLines, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -113,10 +113,9 @@ test("labelled numbers in a stats panel's text, label before or after the number
 });
 
 /* ---------- time conversion ---------- */
-test("19:00 JST is 18:00 on a Singapore PC, and X shows it the way it does", () => {
+test("19:00 JST is 18:00 on a Singapore PC, and TikTok shows it the way it does", () => {
   const p = localParts("2026-11-13T19:00+09:00", "Asia/Singapore");
   assert.deepEqual([p.year, p.month, p.day, p.hour, p.minute, p.weekday, p.hour12, p.ampm], [2026, 11, 13, 18, 0, "Fri", 6, "pm"]);
-  assert.equal(xLabel(p), "Will send on Fri, Nov 13, 2026 at 6:00 PM");
   assert.deepEqual(tiktokLabels(p), { date: "2026年11月13日", time: "18:00" });
   const tokyo = localParts("2026-11-13T19:00+09:00", "Asia/Tokyo");
   assert.equal(tokyo.hour, 19);
@@ -124,33 +123,12 @@ test("19:00 JST is 18:00 on a Singapore PC, and X shows it the way it does", () 
 
 test("conversion crosses midnight and month ends, and keeps 12 AM / 12 PM right", () => {
   const late = localParts("2026-11-14T00:30+09:00", "Asia/Singapore");
-  assert.equal(xLabel(late), "Will send on Fri, Nov 13, 2026 at 11:30 PM");
+  assert.deepEqual([late.weekday, late.day, late.hour12, late.minute, late.ampm], ["Fri", 13, 11, 30, "pm"]);
   const monthEnd = localParts("2026-12-01T00:00+09:00", "Asia/Singapore");
   assert.deepEqual([monthEnd.month, monthEnd.day, monthEnd.hour], [11, 30, 23]);
-  assert.equal(xLabel(localParts("2026-11-13T01:05+09:00", "Asia/Singapore")), "Will send on Fri, Nov 13, 2026 at 12:05 AM");
-  assert.equal(xLabel(localParts("2026-11-13T13:00+09:00", "Asia/Singapore")), "Will send on Fri, Nov 13, 2026 at 12:00 PM");
+  const midnight = localParts("2026-11-13T01:05+09:00", "Asia/Singapore"), noon = localParts("2026-11-13T13:00+09:00", "Asia/Singapore");
+  assert.deepEqual([midnight.hour12, midnight.minute, midnight.ampm, noon.hour12, noon.minute, noon.ampm], [12, 5, "am", 12, 0, "pm"]);
   assert.equal(localParts("2026-11-13T10:00Z", "Asia/Tokyo").hour, 19);
-});
-
-test("X's new picker (27 Nov 2026): the calendar's day label, the time list's label, and when an upload is done", () => {
-  // 21:30 JST on a PC at +08:00 is 8:30 PM on Sunday 29 Nov, as X's calendar and list name them.
-  assert.deepEqual(xPicker(localParts("2026-11-29T21:30+09:00", "Asia/Singapore")), { day: "Sunday, November 29, 2026", time: "8:30 PM", clock: "20:30" });
-  assert.deepEqual(xPicker(localParts("2026-12-01T00:05+09:00", "Asia/Singapore")), { day: "Monday, November 30, 2026", time: "11:05 PM", clock: "23:05" });
-  assert.equal(xPicker(localParts("2026-12-05T12:00+08:00", "Asia/Singapore")).time, "12:00 PM");
-  // Seen in X's composer: "<file>: Uploading", then "<file>: Processing media", then no state once it is ready.
-  const name = "ex-arrival-x.mp4";
-  assert.equal(xUploaded(["What's happening?", `${name}: Uploading`, `Remove ${name}`], name), false);
-  assert.equal(xUploaded([`${name}: Processing media`, `Remove ${name}`], name), false);
-  assert.equal(xUploaded([`Retry ${name}`, `Edit ${name}`, `Remove ${name}`, "Schedule post"], name), true);
-  assert.equal(xUploaded(["Schedule post"], name), false, "nothing attached is not done");
-  assert.equal(xUploaded([`${name}: Ready`], name), true, "the old composer's label");
-  // A box that names no file.
-  assert.equal(xUploaded(["Media", "Edit media", "Remove media", "Add media"], name), true);
-  assert.equal(xUploaded(["Media: Uploading", "Remove media"], name), false);
-  assert.equal(xUploaded(["Remove media", "Uploading 42%"], name), false);
-  // The helper passes the file's path; X shows only its name (27 Nov: a Windows path waited 10 minutes for nothing).
-  assert.equal(xUploaded([`Preview of ${name}`, `Remove ${name}`], `D:\\studio\\renders\\story-ex-a\\x\\${name}`), true);
-  assert.equal(xUploaded([`Remove ${name}`], `/home/me/renders/${name}`), true);
 });
 
 test("a time without a zone is refused, never guessed", () => {
@@ -226,13 +204,14 @@ test("splitTags separates trailing hashtag lines for TikTok", () => {
 
 /* ---------- refusals ---------- */
 const NOW = Date.parse("2026-11-09T12:00+09:00");
-const ok = { status: "approved", slug: "aerial-1108", network: "x", at: "2026-11-16T19:00+09:00", now: NOW };
+const ok = { status: "approved", slug: "aerial-1108", network: "linkedin", at: "2026-11-16T19:00+09:00", now: NOW };
 
 test("only approved reels, on the three networks, at a zoned time inside the site's window", () => {
   assert.equal(scheduleRefusal({ ...ok }), null);
   assert.match(scheduleRefusal({ ...ok, status: "rendered" }), /not approved/);
   assert.match(scheduleRefusal({ ...ok, status: null }), /no review record/);
-  assert.match(scheduleRefusal({ ...ok, network: "bluesky" }), /X, TikTok, Google Maps, LINE, LinkedIn, Pinterest only/);
+  assert.match(scheduleRefusal({ ...ok, network: "bluesky" }), /TikTok, Google Maps, LINE, LinkedIn, Pinterest only/);
+  assert.match(scheduleRefusal({ ...ok, network: "x" }), /x is not one of them/, "never X in your Chrome");
   assert.match(scheduleRefusal({ ...ok, at: "2026-11-16T19:00" }), /zone/);
   assert.match(scheduleRefusal({ ...ok, at: "2026-11-09T12:05+09:00" }), /past or less than 15 minutes/);
   assert.match(scheduleRefusal({ ...ok, network: "tiktok", at: "2026-11-25T19:00+09:00" }), /10 days ahead/);
@@ -240,8 +219,8 @@ test("only approved reels, on the three networks, at a zoned time inside the sit
 });
 
 test("never the same reel on the same network at the same time, however the time is written", () => {
-  const posts = [{ id: 7, slug: "aerial-1108", network: "x", status: "scheduled", at: "2026-11-16T18:00+08:00" }];
-  assert.match(scheduleRefusal({ ...ok, posts }), /already scheduled on x at that time \(post 7\)/);
+  const posts = [{ id: 7, slug: "aerial-1108", network: "linkedin", status: "scheduled", at: "2026-11-16T18:00+08:00" }];
+  assert.match(scheduleRefusal({ ...ok, posts }), /already scheduled on linkedin at that time \(post 7\)/);
   assert.match(scheduleRefusal({ ...ok, posts: [{ ...posts[0], status: "planned" }] }), /already planned/);
   // A dropped or failed post does not hold the slot; another network or another time is fine.
   assert.equal(scheduleRefusal({ ...ok, posts: [{ ...posts[0], status: "failed" }] }), null);
@@ -251,6 +230,8 @@ test("never the same reel on the same network at the same time, however the time
 });
 
 /* ---------- plan a week ---------- */
+// X stands for a network the studio sends itself (31 Dec 2026: through its paid API, server/autoplan.mjs): the caller names it with its limit.
+const planWeek = (o) => weekOf({ networks: ["x", ...SCHED], limits: { ...AHEAD, x: 365 }, ...o });
 const reels = [
   { slug: "a", headline: "景色", networks: ["x", "tiktok", "gbp"] },
   { slug: "b", headline: "焚き火", networks: ["x", "tiktok", "gbp"] },
@@ -441,11 +422,18 @@ test("a post id carried by several objects reads the richest one, not the first 
 });
 
 /* Pinterest (24 Nov 2026): the business profile schedules; the text comes from the reel's pinterest post.txt. */
-import { pinterestBoard, pinterestParts, pinterestLabels, PINTEREST_BOARDS, SCHEDULERS as SCHED, MAX_DAYS_AHEAD as AHEAD } from "../server/helper.mjs";
+import { pinNumbers, pinterestBoard, pinterestParts, pinterestLabels, PINTEREST_BOARDS, SCHEDULERS as SCHED, MAX_DAYS_AHEAD as AHEAD } from "../server/helper.mjs";
 
 test("pinterest: books through the helper, at most 9 days ahead", () => {
   assert.ok(SCHED.includes("pinterest"));
   assert.equal(AHEAD.pinterest, 9);
+});
+
+test("pinterest: plays and other people's saves come from the owner's statistics, and a picture has no plays", () => {
+  const own = { impression: 14, video_views: 1, save: 0 };
+  assert.deepEqual(pinNumbers({ own, video: true, saves: 1, comments: 0, shares: 0 }), { views: 1, saves: 0, comments: 0, shares: 0 }, "the public count holds the account's own save");
+  assert.deepEqual(pinNumbers({ own, video: false, saves: 1, comments: 2 }), { saves: 0, comments: 2 }, "a picture: no view count, never 0");
+  assert.deepEqual(pinNumbers({ own: null, video: true, saves: 1 }), { saves: 1 }, "no statistics (signed out): what the page shows");
 });
 
 test("pinterest: TITLE / DESCRIPTION / LINK split out of post.txt", () => {
@@ -455,6 +443,8 @@ test("pinterest: TITLE / DESCRIPTION / LINK split out of post.txt", () => {
   assert.equal(p.description, "一行目\n二行目");
   assert.equal(p.link, "https://cafe-kumo.example/events?utm_source=pinterest&utm_medium=social");
   assert.equal([...pinterestParts(`TITLE: ${"あ".repeat(150)}`).title].length, 100);
+  assert.equal(pinterestParts("TITLE: 冬の山はここまで冷える #Shorts\n\nDESCRIPTION:\nx").title, "冬の山はここまで冷える", "YouTube's tag stays on YouTube");
+  for (const title of ["冬の山はここまで冷える", "冬の山はここまで冷える #Shorts"]) assert.equal(pinByTitle([{ id: "7", title }], "TITLE: 冬の山はここまで冷える #Shorts"), "7", "a Pin is found again, made before or after");
 });
 
 // The owner's own boards are checked in test/ranch-helper.test.mjs, with the ranch overlay.

@@ -171,9 +171,9 @@ def speed(urls: list[str] | None = None, key: str | None = None, call=None) -> d
     from studio.research import _call, approved_facts
 
     if key is None:  # .env first (what the page saves), read fresh each call; the shell's value only as the fallback
-        from studio.research import ROOT, _parse_env
+        from studio.research import ROOT, _parse_env, own_dir
 
-        key = next((v for v in (_parse_env(f).get("PAGESPEED_API_KEY", "").strip() for f in (ROOT / ".env", ROOT / ".env.local")) if v),
+        key = next((v for v in (_parse_env(f).get("PAGESPEED_API_KEY", "").strip() for f in (own_dir(ROOT) / ".env", own_dir(ROOT) / ".env.local")) if v),
                    os.environ.get("PAGESPEED_API_KEY", "").strip())
     if not key:
         raise ValueError(NO_KEY)

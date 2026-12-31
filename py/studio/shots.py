@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from studio.config import DATA, ffmpeg_bin
+from studio.config import DATA, clip_weights, ffmpeg_bin
 from studio.db import connect
 
 WINDOW = 4.0
@@ -101,7 +101,7 @@ def _embed(image_path: Path) -> Path | None:
     except ImportError:
         return None
     if _CLIP is None:
-        model, _, preprocess = open_clip.create_model_and_transforms("ViT-B-32", pretrained="openai")
+        model, _, preprocess = open_clip.create_model_and_transforms("ViT-B-32", pretrained=clip_weights())
         model.eval()
         _CLIP = (model, preprocess, torch)
     model, preprocess, torch = _CLIP

@@ -27,7 +27,7 @@ export function connectionsRoutes(use) {
       try { return send(res, 200, await pyRun("studio.netcheck", "check", { chrome: extensionConnected(), signins, ...(nets.length ? { nets } : {}) }, 90_000, "The connection check")); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
-    /* One-click connect (Bluesky, Facebook): Python asks the network for its own sign-in page and returns the
+    /* One-click connect (Bluesky, Facebook, X): Python asks the network for its own sign-in page and returns the
        address; the browser goes there and the network sends it back to /oauth/<network>. Pending sign-ins live
        10 minutes in Python's secrets folder, so a helper restart in between does not lose them. */
     if (req.method === "POST" && url.pathname === "/api/connect/start") {
@@ -36,13 +36,14 @@ export function connectionsRoutes(use) {
       const handle = typeof b.handle === "string" ? b.handle.trim().slice(0, 253) : "";
       return send(res, 200, await ask({ cmd: "connections", action: "start", network: b.network, fields: { handle }, port: PORT }));
     }
-    /* The one-time setup a button needs first (Facebook: the owner's Meta app ID and secret). */
+    /* The one-time setup a button needs first (Facebook: the owner's Meta app ID and secret; X: their app's Client ID). */
     if (req.method === "POST" && url.pathname === "/api/connect/setup") {
       const b = await body(req);
-      if (b.network !== "facebook") return send(res, 400, { error: "network" });
+      const need = { facebook: ["app_id", "app_secret"], x: ["client_id"] }[b.network], more = b.network === "x" ? ["client_secret", "links"] : [];
+      if (!need) return send(res, 400, { error: "network" });
       const fields = {};
-      for (const k of ["app_id", "app_secret"]) {
-        const v = b.fields?.[k];
+      for (const k of [...need, ...more]) {
+        const v = b.fields?.[k] ?? (more.includes(k) ? "" : undefined);
         if (typeof v !== "string" || v.length > 200) return send(res, 400, { error: "fields" });
         fields[k] = v;
       }

@@ -1,7 +1,7 @@
 {
   "name": "lazycow-studio",
   "private": true,
-  "version": "0.69.0",
+  "version": "0.70.0",
   "description": "Turn your own footage into short vertical videos (Reels, Shorts, TikTok) on your own computer: auto-picked clips, beat cuts, approved words, CC0 music, review and scheduling.",
   "author": "Kenji Sakuramoto (https://kensaur.us)",
   "contributors": [
@@ -43,7 +43,7 @@
   },
   "overrides": {
     "zod": "$zod",
-    "ws": "8.23.2",
+    "ws": "8.23.4",
     "semver@7.5.3": "7.8.6"
   },
   "devDependencies": {
@@ -81,7 +81,8 @@
           "src/release-kit.ts!",
           "src/howto.tsx!",
           "src/trick/preview.tsx!",
-          "scripts/*.mjs!"
+          "scripts/*.mjs!",
+          "scripts/store/*.mjs!"
         ],
         "project": [
           "server/**/*.mjs!",

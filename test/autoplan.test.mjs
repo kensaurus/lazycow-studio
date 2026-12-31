@@ -340,7 +340,7 @@ test("a network that has not earned its place is left out of the plan with one l
   assert.ok(r.plan.length && r.plan.every((p) => p.network === "youtube"));
   const s = r.skipped.find((x) => x.unearned);
   assert.equal(s.network, "bluesky");
-  assert.match(s.why, /21 posts in 30 days reached about 0\.05 reactions each/);
+  assert.match(s.why, /21 posts in 30 days got about 0\.05 reactions each/);
 });
 
 // 30 Nov 2026 (an outside review, Buffer's data): three to five posts a week per network, one a day at most.

@@ -159,8 +159,9 @@ const SILENT_DAYS = 14, BLIND_POSTS = 5;
  * A network that posts went to and where nothing has gone out for two weeks, with nothing booked: why, and what to press.
  * 30 Dec 2026: TikTok was taken out of the plan on 27 Nov and nobody asked again for five weeks (the owner did); X, which a
  * person posts by hand, had been silent for 20 days. A stop on purpose is dismissed, and asked about again after 30 days.
- * nets: {id: {off, hand}} (Accounts), plan: {on, networks}, told: networks another line speaks about already.
+ * nets: {id: {off, hand, api}} (Accounts; api: the studio could send it once it is connected), plan: {on, networks}, told: networks another line speaks about already.
  */
+const dayShort = (at, l) => new Date(at).toLocaleDateString(l, { day: "numeric", month: "short", timeZone: zone });
 export function silentProblems(posts = [], { nets = {}, plan = {}, told = [] } = {}, now = Date.now()) {
   const seen = {};
   for (const p of posts) {
@@ -172,11 +173,16 @@ export function silentProblems(posts = [], { nets = {}, plan = {}, told = [] } =
   return Object.entries(seen).filter(([n, s]) => s.out >= 3 && !s.next && now - s.last >= SILENT_DAYS * DAY && !told.includes(n)).map(([n, s]) => {
     const name = netName(n), c = nets[n] || {}, day = new Date(s.last).toISOString();
     const [en, ja, label, labelJa, href] = c.off ? [`${name} is switched off in Accounts.`, `${name}はアカウントの設定でオフになっています。`, "Open Accounts", "アカウントを開く", "#/accounts"]
+      : c.hand && c.api ? [`You post ${name} yourself. The studio can do it through ${name}'s paid service, once you connect it.`, `${name}は自分で投稿する設定です。${name}の有料サービスにつなぐと、スタジオから投稿できます。`, "Open Accounts", "アカウントを開く", "#/accounts"]
       : c.hand ? [`You post ${name} yourself: the video and its words wait in Post.`, `${name}は自分で投稿する設定です。動画と文章は「投稿」にあります。`, "Open Post", "投稿を開く", "#/posting"]
         : plan.on === false ? ["The daily plan is off, so nothing is booked by itself.", "毎日の自動予約がオフなので、予約は入りません。", "Open Post", "投稿を開く", "#/posting"]
           : !(plan.networks || []).includes(n) ? [`The daily plan leaves ${name} out.`, `毎日の自動予約に${name}が入っていません。`, "Open Post", "投稿を開く", "#/posting"]
             : [`The daily plan found no video for ${name}.`, `毎日の自動予約で、${name}に出せる動画がありませんでした。`, "Open Review", "確認を開く", "#/review"];
-    return { id: `silent:${n}`, level: "amber", group: "posting", title: `Nothing goes out on ${name}`,
+    // net, row: the same in a few words, for the network's empty row in the week (16-lanes.js).
+    const last = [`last post ${dayShort(s.last, "en-GB")}`, `最後の投稿は${dayShort(s.last, "ja-JP")}`];
+    const row = c.off ? ["Switched off in Accounts", "アカウントの設定でオフ"] : c.hand ? ["You post here yourself", "自分で投稿する設定"] : plan.on === false ? ["The daily plan is off", "毎日の自動予約がオフ"]
+      : !(plan.networks || []).includes(n) ? ["Not in the daily plan", "毎日の自動予約に入っていません"] : ["No approved video fits", "出せる承認済みの動画がありません"];
+    return { id: `silent:${n}`, net: n, row: { en: `${row[0]} · ${last[0]}`, ja: `${row[1]}・${last[1]}` }, level: "amber", group: "posting", title: `Nothing goes out on ${name}`,
       detail: `The last post was on ${when(day)}, and none is booked. ${en} Start again, or press Dismiss if you stopped on purpose: the studio asks again in 30 days.`,
       fix: { label, href }, dismissable: true, again: 30,
       ja: { title: `${name}に投稿していません`, detail: `最後の投稿は${whenJa(day)}で、予約もありません。${ja}再開するか、わざと止めている場合は「閉じる」を押してください。30日後にもう一度お知らせします。`, fix: labelJa } };
@@ -214,14 +220,18 @@ export function reachProblems(reach, { paused = true } = {}) {
     }
     if (!v?.stalled && v?.unearned?.posts) {
       // Earn your place (perf.reach "unearned", 30 Nov 2026): ten posts in a month that reached almost no one. Paused.
-      const n = v.network, name = netName(n), u = v.unearned, views = u.metric === "views";
+      // Without a view count nobody knows how many it reached: only that nobody reacted.
+      const n = v.network, name = netName(n), u = v.unearned, views = u.metric === "views", again = v.again ? [dayShort(Date.parse(v.again), "en-GB"), dayShort(Date.parse(v.again), "ja-JP")] : null;
+      const what = views ? `Almost nobody watches on ${name}` : `Almost nobody reacted on ${name}`, whatJa = views ? `${name}ではほとんど見られていません` : `${name}では反応がほとんどありません`;
+      const unseen = views ? ["", ""] : [`The studio cannot read views there: ${name}'s own page shows them. `, `${name}の再生数はスタジオから読めません。${name}の画面で確かめられます。`];
       out.push({
-        id: `earn:${n}`, level: "amber", group: "numbers",
-        title: paused ? `${name} reached almost no one: booking it is paused` : `${name} reached almost no one`,
-        detail: `${u.posts} ${name} posts in ${u.days} days reached about ${u.perPost} ${views ? "views" : "likes, reposts or replies"} each. ${paused ? `Plan posts books no new ${name} posts for now and tries again when fewer than 10 are in the last ${u.days} days (posts already booked stay). ` : ""}Your time goes further on the networks that show your reels; post here by hand when you have something made for it.`,
+        id: `earn:${n}`, net: n, level: "amber", group: "numbers",
+        ...(paused ? { row: { en: `Paused: ${views ? "almost no views" : "nobody reacted"}${again ? ` · tries again ${again[0]}` : ""}`, ja: `休止中：${views ? "ほとんど再生なし" : "反応なし"}${again ? `・${again[1]}から再開` : ""}` } } : {}),
+        title: paused ? `${what}: booking it is paused` : what,
+        detail: `${u.posts} ${name} posts in ${u.days} days got about ${u.perPost} ${views ? "views" : "likes, saves or replies"} each. ${unseen[0]}${paused ? `Plan posts books no new ${name} posts for now and tries again ${again ? `from ${again[0]}` : `when fewer than 10 are in the last ${u.days} days`} (posts already booked stay). ` : ""}Your time goes further on the networks that show your reels; post here by hand when you have something made for it.`,
         fix: { label: "See the numbers", href: "#/results" }, dismissable: true,
-        ja: { title: paused ? `${name}はほとんど届いていません：予約を止めています` : `${name}はほとんど届いていません`,
-          detail: `${name}の投稿${u.posts}件（${u.days}日間）は、1件あたり約${u.perPost}${views ? "再生" : "件のいいね・リポスト・返信"}でした。${paused ? `いまは自動の予約で${name}に新しい投稿を入れません。直近${u.days}日の投稿が10件を下回ったら、また試します（予約済みはそのまま）。` : ""}リールが届いているSNSに時間を使い、${name}にはそこ向けのものがあるときに手で投稿してください。`,
+        ja: { title: paused ? `${whatJa}：予約を止めています` : whatJa,
+          detail: `${name}の投稿${u.posts}件（${u.days}日間）は、1件あたり約${u.perPost}${views ? "再生" : "件のいいね・保存・返信"}でした。${unseen[1]}${paused ? `いまは自動の予約で${name}に新しい投稿を入れません。${again ? `${again[1]}から` : `直近${u.days}日の投稿が10件を下回ったら`}、また試します（予約済みはそのまま）。` : ""}リールが届いているSNSに時間を使い、${name}にはそこ向けのものがあるときに手で投稿してください。`,
           fix: "数字を見る" },
       });
       continue;

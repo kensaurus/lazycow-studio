@@ -23,7 +23,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from studio.config import DATA, ROOT, ffmpeg_bin
+from studio.config import DATA, NO_PROGRAMS, ROOT, STORE, ffmpeg_bin
 
 ENGINES = ("remotion", "hyperframes", "both")
 ENGINE_DIR = ROOT / "engines" / "hyperframes"
@@ -92,7 +92,7 @@ def installed() -> str:
 def status() -> dict:
     cfg = settings()
     folder = template_dir(cfg)
-    return {**cfg, "engines": list(ENGINES), "hyperframes": {"installed": installed(), "template": str(folder),
+    return {**cfg, "engines": list(ENGINES), "hyperframes": {"offered": not STORE, "installed": installed(), "template": str(folder),
             "starter": folder == STARTER, "problem": template_problem(folder) if installed() else ""},
             "applies": "reels (explainers, long videos and product videos are drawn by Remotion)"}
 
@@ -107,6 +107,8 @@ def _env() -> dict:
 
 def install(on_line=None) -> dict:
     """npm ci (exactly what its lock file names) the pinned HyperFrames and GSAP (engines/hyperframes/package.json), then its headless browser."""
+    if STORE:
+        raise RuntimeError(NO_PROGRAMS)
     npm, npx = shutil.which("npm") or "npm", shutil.which("npx") or "npx"
     for cmd in ([npm, "ci", "--no-audit", "--no-fund"], [npx, "hyperframes", "browser", "ensure"]):
         proc = subprocess.Popen(cmd, cwd=ENGINE_DIR, env=_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

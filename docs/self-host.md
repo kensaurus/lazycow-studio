@@ -346,6 +346,9 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `HOWTO_VOICE_EN` | The local voice of the English films, `<engine>:<voice>`. |
 | `HOWTO_VOICE_JA` | The local voice of the Japanese films. |
 | `STILL_LIMIT_MS` | Photo posts: milliseconds one still may take before it is listed as failed and a fresh browser draws the rest (default 240000). |
+| `STUDIO_OWN_DIR` | The folder for `.env`, the cut clips and Remotion's links, when the program folder cannot be written to (default: beside the code). The Microsoft Store version sets it. HyperFrames and `npm run setup` do not know it. Set it in the environment, not in `.env`. |
+| `STUDIO_STORE` | `1` in the Microsoft Store version: no programs are downloaded, and Windows holds the switch for starting at sign-in. Set in the environment. |
+| `STUDIO_CLIP_WEIGHTS` | A file with the OpenAI CLIP ViT-B-32 weights (default: downloaded once). Set in the environment. |
 
 ## Licences
 

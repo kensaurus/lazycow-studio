@@ -68,6 +68,8 @@ IN_USE_DAYS = 30
 # Networks the owner's Chrome posts to (server/autoplan.mjs CHROME_NETS, plus the ones the helper fills in): a network
 # the project uses but never booked gets the Chrome check only if it is one of these (Instagram is posted by hand).
 CHROME_POSTS = tuple(n for n, c in networks.BUILT_IN.items() if c.get("helper") and c["send"] != "studio")
+# Sent by the studio once it is connected, by the person until then (X and its paid API): not connected is no problem.
+HAND_UNTIL = tuple(n for n, c in networks.BUILT_IN.items() if c.get("optional") and c.get("helper"))
 EXPIRY_WARN_DAYS = 14
 
 
@@ -259,6 +261,14 @@ def _own_check(net: str) -> tuple[list[dict], str | None]:
     return [_check("signin", ok, _scrub(str(live.get("say") or "")), str(live.get("fix") or ""), until=until)], st.get("account")
 
 
+def _sent_here(net: str) -> bool:
+    """Connected, or it was until its sign-in ended."""
+    from studio.publish import _module
+
+    st = _module(net).status()
+    return bool(st.get("connected") or st.get("error"))
+
+
 def _bsky_checks() -> tuple[list[dict], str | None]:
     from studio.connectors import bluesky as bs
 
@@ -360,9 +370,10 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
     # A photo post's Story goes out through the same Instagram account as a reel's (studio.stills, publish.py), not Chrome.
     runners = {"youtube": _yt_checks, "facebook": _fb_checks, "instagram-story": _ig_checks, "photo-story": _ig_checks, "bluesky": _bsky_checks}
     runners |= {n: (lambda n=n: _own_check(n)) for n in networks.sent_by("studio") if n not in runners and n != "instagram"}
+    by_hand = {n for n in HAND_UNTIL if not _sent_here(n)}
     out = []
     for net in sorted(nets | {n for n in STUDIO_NETS if n in nets or req.get("all")}, key=lambda n: (n not in STUDIO_NETS, n)):
-        if net in runners:
+        if net in runners and net not in by_hand:
             try:
                 checks, account = runners[net]()
             except Exception as err:  # noqa: BLE001 - one network's problem never hides the others
@@ -371,7 +382,7 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
         else:
             # Nothing booked here and no Chrome linked: the person posts it by hand, which needs no Chrome. Someone new
             # read "Problem: Your Chrome is not linked" about three networks the same page calls Ready (22 Dec 2026).
-            by_chrome = net in used or (net in CHROME_POSTS and req.get("chrome") is not False)
+            by_chrome = net not in by_hand and (net in used or (net in CHROME_POSTS and req.get("chrome") is not False))
             via, account = ("chrome" if by_chrome else "hand"), None
             chrome = req.get("chrome") if via == "chrome" else None  # posted by hand: nothing to check here
             checks = [_check("chrome", True, "Your Chrome is linked: the studio posts here through it.")] if chrome is True else (

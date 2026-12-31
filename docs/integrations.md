@@ -11,6 +11,7 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 | Bluesky (atproto) | Video posts. The studio sends each at its time. | "Sign in with Bluesky" (OAuth, about 2 weeks) or an app password | `%STUDIO_DATA%\secrets` |
 | Mastodon (off until you switch it on) | Video posts on your own server. The studio sends each at its time. [How](#mastodon) | Your server's address and an access token you make there | `%STUDIO_DATA%\secrets`, sealed |
 | Your own webhook (off until you switch it on) | Hands each booked video to n8n, Make, Zapier or your script. [How](#your-own-webhook) | A signed POST with the file (`py/studio/connectors/webhook.py`) | `%STUDIO_DATA%\secrets`, sealed |
+| X (by hand until you connect it) | Video posts through X's paid API, with your own developer app. The studio sends each at its time and reads its numbers. [How](#x) | "Connect with X" (OAuth 2.0); the sign-in renews itself (`py/studio/connectors/x.py`) | `%STUDIO_DATA%\secrets`, sealed |
 | Plugins (off until you turn one on) | A network somebody else wrote. [How](plugins.md) | A folder in `<STUDIO_HOME>/plugins` | Each plugin's own file in `%STUDIO_DATA%\secrets`, sealed |
 | The owner's Chrome (Playwright extension) | Book TikTok, Google Maps, LINE and LinkedIn in each site's own scheduler (never X, which forbids it) | `server/helper.mjs`, [helper.md](helper.md) | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` in `.env` |
 | Google Photos Picker API | Import picked photos and videos | OAuth, read-only scope | `%STUDIO_DATA%\secrets` |
@@ -32,6 +33,25 @@ The studio reads from your server how many letters, how big a file and which kin
 that. Every try of one post carries the same key, so a post that is tried again does not appear twice.
 
 Other servers with the same API, such as Pixelfed or GoToSocial, may work. Nobody has tried them with the studio.
+
+## X
+
+X's rules forbid a script on its website, so the studio never posts, moves or deletes there in your Chrome. Without a connection you post on X
+yourself. With one, the studio posts through X's paid API. You pay X directly; the studio never sees your card.
+
+1. Open [console.x.com](https://console.x.com) and sign in with the account that should post. Read X's agreement and
+   accept it if you agree.
+2. **New App**: choose the type **Native App** with **Read and write**. Copy the callback address from the studio
+   (**Settings › Accounts › X › Let the studio post here**) into it, exactly as shown.
+3. **Billing**: buy a small amount of credits and set a monthly limit.
+4. Copy the app's **Client ID** into the studio and press **Connect with X**.
+
+What X charged on 31 December 2026 ([its price list](https://docs.x.com/x-api/getting-started/pricing)): about $0.015 a
+post, $0.20 a post with a link, and $0.001 for each of your own posts whose numbers are read. For that reason the studio
+leaves the link out unless you choose otherwise. The Post page shows the price and the text as it goes out.
+
+If X's page says that something went wrong, the callback address or the Client ID differs. When an answer from X is lost,
+the studio looks at your newest posts before it says anything, so one video is not posted twice.
 
 ## Your own webhook
 
@@ -147,7 +167,7 @@ Only the networks' own schedulers book ahead and still post while this PC is off
 | Network | API status, November 2026 | Decision |
 |:--|:--|:--|
 | TikTok | Audited apps only. Unaudited apps post privately, and a tool for your own accounts is rejected. No publish-time field. | Keep Chrome. |
-| X | Pay per use: about $0.015 a post, $0.20 with a link. No scheduling found. | Keep Chrome. The API is a possible fallback for "post now". |
+| X | Pay per use: about $0.015 a post, $0.20 with a link. No scheduling found. | Built in December 2026 ([how](#x)): the studio sends at the booked time. Never Chrome. |
 | Google Business Profile | Posts take photos only (no video). The Q&A API closed on 3 Nov 2025. Reviews API is active. | Keep Chrome for posts. Use the API later for reviews. |
 | LINE | The Messaging API sends now and cannot schedule. LINE 投稿 (which replaced VOOM) has no API. | Keep Chrome. The studio calls it LINE short video; posting there waits until the account has it. |
 | LinkedIn | The Community Management API is hard to get and accepts only "published now" posts. | Keep Chrome. |

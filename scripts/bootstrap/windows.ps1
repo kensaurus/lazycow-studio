@@ -236,9 +236,9 @@ try {
   if ((Run (Join-Path $nodeDir "npm.cmd") @("ci", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error")) -ne 0) { Fail "npm could not install the studio's packages." "Check the internet connection and try again. The log has npm's own message." }
   Ok "packages installed"
 
-  # 7. The studio's own setup: .env, folders, the picture-quality model, free music --------------------------
-  Step 7 "Settings, the picture-quality model and some free music"
-  $setupArgs = @("scripts\setup.mjs", "--data", $Data)
+  # 7. The studio's own setup: .env, folders, the picture-quality model (the music comes later) --------------------------
+  Step 7 "Settings and the picture-quality model"
+  $setupArgs = @("scripts\setup.mjs", "--data", $Data, "--music-later")
   if ($Footage) { $setupArgs += @("--footage", $Footage) }
   $env:STUDIO_PY = $py
   $env:STUDIO_TOOLS = $bin

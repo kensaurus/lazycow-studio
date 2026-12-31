@@ -7,7 +7,8 @@
  *           nothing is looked at again after 1, 2, 4 ... hours while it is still due (films can come late; the look ends at
  *           once when there is nothing new). A day that failed on a passing trouble is tried again by the same clock, at most
  *           MOST_STARTS times; one that failed on a rule waits for a person (recovery.mjs).
- *           make({camera, day, again}) what a person or an agent asks for: now, whatever the clock says.
+ *           make({camera, day, again}) what a person or an agent asks for: now, whatever the clock says. With many
+ *           ({from, to, seconds, line, dates, open}): one film of many days (py/studio/manydays.py), under the same job.
  *           The draft is rendered and waits in Review: nothing is approved or posted here.
  * USAGE: import { dailyShorts } from "./daily.mjs";
  */
@@ -25,19 +26,23 @@ export function dailyShorts({ DATA, QUIET, ask, startTask, startRender, diskGuar
   const name = (/** @type {{camera: string, day: string}} */ d) => `${d.camera} ${d.day}`;
   let ticking = false;
 
-  /** @param {{camera: string, day?: string, again?: boolean}} what @param {(job: any) => void} ended */
-  function make({ camera, day, again = false }, ended = () => {}) {
+  /** @param {{camera: string, day?: string, again?: boolean, many?: any}} what @param {(job: any) => void} ended */
+  function make({ camera, day, again = false, many = null }, ended = () => {}) {
     diskGuard();
-    const job = startTask(DAILY_JOB, "daily", ["daily", "make", camera, ...(day ? [`--day=${day}`] : []), ...(again ? ["--again"] : [])], null, ENV,
+    const job = startTask(DAILY_JOB, "daily", many ? ["daily", "days", camera, "--with", JSON.stringify(many)] : ["daily", "make", camera, ...(day ? [`--day=${day}`] : []), ...(again ? ["--again"] : [])], null, ENV,
       (/** @type {any} */ r) => Boolean(r?.same));
-    if (job.what) return job;  // one is being made: this is that one
-    Object.assign(job, { what: { camera, day: day || null } });
+    const what = { camera, day: day || null, ...(many ? { many } : {}) };
+    if (job.what) {  // one is being made: this one, or another that has to end first (nothing was started)
+      if (JSON.stringify(job.what) === JSON.stringify(what)) return job;
+      throw Object.assign(new Error("Another camera film is being made. Try again when it is finished."), { status: 409, plain: true });
+    }
+    Object.assign(job, { what });
     job.child?.on("exit", () => setImmediate(() => {  // after the job has said how it ended
       const r = job.result;
       if (job.status === "done" && r?.state === "made" && !r.same) {
         try { startRender(r.slug, "build", { unlessApproved: true }); }
         catch (/** @type {any} */ e) { job.lines.push(String(e.message || e)); }  // a full disk: the draft is there, Render makes it
-        writeEvent("note", { text: `A camera's ${r.day} is being made (${r.slug}). It comes to Review when it is finished.` });
+        writeEvent("note", { text: `${r.many ? `One film of ${r.days} days` : `A camera's ${r.day}`} is being made (${r.slug}). It comes to Review when it is finished.` });
       }
       ended(job);
     }));

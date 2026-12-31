@@ -1,0 +1,9 @@
+/* X on its account card: the steps in its console and what one post costs (78-x-account.js) */
+.acready .acard:has(.xoffer[open]) { grid-column: 1 / -1; }
+.xoffer > summary { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.xsteps { margin: 6px 0; padding: 0; list-style: none; counter-reset: xs; display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); border: solid var(--rule); border-width: 1px 0 0 1px; }
+.xsteps > li { counter-increment: xs; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px 10px 30px; border: solid var(--rule); border-width: 0 1px 1px 0; min-width: 0; }
+.xsteps > li::before { content: counter(xs); position: absolute; left: 11px; top: 8px; font-weight: 700; }
+.xcb { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.xcb code { overflow-wrap: anywhere; user-select: all; }
+.xsteps input { width: 100%; min-width: 0; }

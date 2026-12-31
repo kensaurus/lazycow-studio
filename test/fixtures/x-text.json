@@ -1,0 +1,11 @@
+[
+  { "text": "Morning\nhttps://cafe.example/x\n", "out": "Morning", "keep": "Morning\nhttps://cafe.example/x", "count": 32 },
+  { "text": "おはよう 1,444m\n\n\nhttps://a.example  \n#朝", "out": "おはよう 1,444m\n\n#朝", "keep": "おはよう 1,444m\n\nhttps://a.example\n#朝", "count": 47 },
+  { "text": "詳しくは https://a.example/b?c=1 をどうぞ", "out": "詳しくは  をどうぞ", "keep": "詳しくは https://a.example/b?c=1 をどうぞ", "count": 41 },
+  { "text": "予約はhttps://a.example（無料）", "out": "予約は（無料）", "keep": "予約はhttps://a.example（無料）", "count": 37 },
+  { "text": "no link — “quoted” 1–2 ′", "out": "no link — “quoted” 1–2 ′", "keep": "no link — “quoted” 1–2 ′", "count": 24 },
+  { "text": "Book at stay.example.com/may, or a.example.co.jp.", "out": "Book at  or .", "keep": "Book at stay.example.com/may, or a.example.co.jp.", "count": 59 },
+  { "text": "予約はa.example.comへ", "out": "予約はへ", "keep": "予約はa.example.comへ", "count": 31 },
+  { "text": "Node.js 1.2.3, README.md, e.g. 9 a.m. me@cafe.example.com", "out": "Node.js 1.2.3, README.md, e.g. 9 a.m. me@cafe.example.com", "keep": "Node.js 1.2.3, README.md, e.g. 9 a.m. me@cafe.example.com", "count": 57 },
+  { "text": "", "out": "", "keep": "", "count": 0 }
+]

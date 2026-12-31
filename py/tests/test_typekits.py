@@ -44,3 +44,14 @@ def test_vary_look_dresses_a_new_reel_and_a_night_keeps_the_house_grade(monkeypa
     assert {"typeKit", "palette", "motion", "ending", "grade"} <= set(day)
     seen = {service.vary_look({}, "column", random.Random(s), night=True)["grade"] for s in range(30)}
     assert seen == {"house"}
+
+
+def test_as_it_was_filmed_reaches_the_picture_and_is_never_drawn():
+    import random
+
+    from studio import reels, typekits
+
+    assert typekits.grade_natural("natural") and not typekits.grade_natural("house") and not typekits.grade_natural(None)
+    assert all(typekits.pick(random.Random(i))["grade"] != "natural" for i in range(200))
+    props = lambda grade: reels.story_props({"slug": "x", "shots": [], "beats": [], "grade": grade}, [], [], [], [], None)  # noqa: E731
+    assert props("natural")["natural"] is True and "natural" not in props("warm")

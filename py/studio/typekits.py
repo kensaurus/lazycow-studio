@@ -35,6 +35,13 @@ def grade_lut(grade: str | None) -> tuple[str, float] | None:
     return (g["lut"], float(g.get("strength", 1.0))) if g and g.get("lut") else None
 
 
+def grade_natural(grade: str | None) -> bool:
+    """"As it was filmed": light evened gently, and no dark corners, no grain, no shade over the lower half (src/Story.tsx).
+    It is never drawn (weight 0): a person chooses it, and a standing camera's films have it (31 Dec 2026: over nineteen days
+    of snow the usual look came out grey)."""
+    return any(g["id"] == grade and g.get("natural") for g in table()["grades"])
+
+
 def recent(n: int = RECENT) -> list[dict]:
     """The style fields of the n newest reels (by file time), newest first."""
     from studio.projects import kept_projects

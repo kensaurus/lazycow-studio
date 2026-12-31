@@ -169,7 +169,7 @@ See what goes out each day, at what time and on which network.<br/><br/>
 | n8n, Make, Zapier, or a program of your own ([how](docs/integrations.md)) | The studio hands the video over at its time |
 | Another network, through a [plugin](docs/plugins.md) | The studio, once you have turned the plugin on |
 | TikTok, LinkedIn, Pinterest, Google Maps, LINE | You: the file and the words are ready. Your own Chrome can fill in the form instead. That is off until you turn it on, because those sites' terms forbid scripts. |
-| X | You |
+| X | You, or the studio through [X's paid service](docs/integrations.md#x) (about $0.015 a post, paid to X) |
 
 At most one post a day on each network, and five a week. Leave the computer on at posting times. Why some are yours to post: [how each network is posted](docs/network-rules.md).
 

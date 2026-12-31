@@ -39,6 +39,7 @@ import { withLimit, tiktokVideoUrl } from "./helper.mjs";
 import { ownBrowsers, ownBrowsersReady, setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, handOver, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { followJob, whenEnded } from "./job-lines.mjs";
 import { shelfPrefix, shelveOld } from "./shelf.mjs";
+import { bringHomeAtStart } from "./bring-home.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, renderedSince, REPLACEABLE, SOON_MS, YT_PER_DAY } from "./swap.mjs";
 import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, asksFirst, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
@@ -93,6 +94,7 @@ import { createHelp, NOT_SURE } from "./chat-help.mjs";
 import { guideOf } from "./guide.mjs";
 import { createStore as problemStore, backupsDue, bookedUnapproved, findProblems, isNumbersJob, numbersJobProblem, postJobProblem, readErrors, setZone, signedOutProblem, supersededHelperRuns } from "./problems.mjs";
 import { limitMs, pythonService } from "./service.mjs";
+import { ownDir, STORE } from "./own.mjs";
 import { dailyShorts } from "./daily.mjs";
 import { dueGate, dueNow, fileStamp, MOST_STARTS, passingFailure, resumable, shorterLog, silentFor, waitLonger, writeWhole } from "./recovery.mjs";
 import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
@@ -103,13 +105,14 @@ import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, Q
 import { assemblePage, linkedPage, packed, pageFile, pageFiles, withNets, withReportButton } from "./ui.mjs";
 import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns, spareCount } from "./py.mjs";
-import { firstStartRead } from "./first-start.mjs";
+import { firstStartRead, musicLater, waitsForMusic } from "./first-start.mjs";
 import { keepPrevious, previousOf } from "./previous.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
 /** What kind of reel a make request may ask for (py/studio/premise.py PARTS, besides cut), each also "auto". */
 export const PREMISE_PARTS = { format: ["none", "countdown", "timeline", "pov", "report"], sound: ["music", "ambient", "under"], text: ["captions", "single", "stack", "topline"] };
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const OWN = ownDir(ROOT);  // .env and the cut clips: beside the code, or STUDIO_OWN_DIR (server/own.mjs)
 const SELF = fileURLToPath(import.meta.url);
 // The Story formats a photo post set can be made in (shared/story-formats.json, BL-185): POST /api/stills/make format.
 const STORY_FORMATS = (() => { try { return JSON.parse(readFileSync(join(ROOT, "shared", "story-formats.json"), "utf8")).formats.map((f) => f.id); } catch { return []; } })();
@@ -123,7 +126,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "own.mjs", "bring-home.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 /* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
@@ -147,7 +150,7 @@ const DOC_FILES = new Set([...ABOUT.docs, "mcp.md", "api.md"]);
 function envFile() {
   const out = {};
   for (const name of [".env", ".env.local"]) {
-    const p = join(ROOT, name);
+    const p = join(OWN, name);
     if (!existsSync(p)) continue;
     for (const raw of readFileSync(p, "utf8").split(/\r?\n/)) {
       const line = raw.trim();
@@ -215,8 +218,8 @@ const DATA = pick("STUDIO_DATA", join(ROOT, "data"));
 const PY = pick("STUDIO_PY", process.platform === "win32" ? join(DATA, "venv", "Scripts", "python.exe") : join(DATA, "venv", "bin", "python"));
 const MEDIA = pick("STUDIO_SOURCE", join(DATA, "footage"));
 const MAIN_DATA = FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data");  // as py/studio/config.py reads it: from the file, not the shell
-shelveOld(ROOT, DATA, MAIN_DATA, WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d));
-for (const f of keepPrivate(ROOT, [DATA, SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data"), ...WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d)])) {
+shelveOld(OWN, DATA, MAIN_DATA, WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d));
+for (const f of keepPrivate(OWN, [DATA, SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data"), ...WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d)])) {
   console.error(`${f} holds keys, and other users of this computer may be able to read it: its permissions could not be changed.`);
 }
 // The audience's time zone (IANA name, e.g. Asia/Tokyo). Post times are picked and shown in it; empty = this computer's zone.
@@ -247,7 +250,7 @@ function readCollect() { try { return JSON.parse(readFileSync(COLLECT_FILE, "utf
 const PROXIES = join(DATA, "proxies", "lib");
 // The drafts folder too: a project other than the ranch keeps them in DATA/drafts (py/studio/reels.py DRAFTS), and the
 // post panel's video there answered 403, a black player (the ranch's drafts sit under MEDIA).
-const ALLOWED = [RENDERS, join(DATA, "review"), join(DATA, "library"), join(DATA, "keyframes"), join(DATA, "thumbs"), join(DATA, "audio"), PROXIES, join(ROOT, "public", "mezz"), MEDIA,
+const ALLOWED = [RENDERS, join(DATA, "review"), join(DATA, "library"), join(DATA, "keyframes"), join(DATA, "thumbs"), join(DATA, "audio"), PROXIES, join(OWN, "public", "mezz"), MEDIA,
   pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "previous"), join(DATA, "stills"), join(DATA, "explainers", "sheets"), join(DATA, "explainers", "voice"), join(DATA, "films"),
   join(DATA, "product")]
   .map(pathKey);  // folded where the file system ignores case (server/trust.mjs)
@@ -685,7 +688,7 @@ function channelsView() {
     if (c.id === "instagram" && typeof o.igTrial === "boolean") c.trial = o.igTrial;
     // Your Chrome posts it only where you turned that on (autoplan.mjs chromeOn); the network's own rule goes with it.
     if (c.id === "line-oa" && Number(o.line?.friends) > 0) c.friends = Math.floor(Number(o.line.friends));  // LINE's monthly messages (lineRoom)
-    if (CHROME_NETS.includes(c.id)) { c.chrome = chromeOn(c.id, o, existsSync(own) || RANCH); c.chromeNever = NO_CHROME.includes(c.id); c.rule = NET_RULES[c.id] || null; }
+    if (CHROME_NETS.includes(c.id) || NO_CHROME.includes(c.id)) { c.chrome = chromeOn(c.id, o, existsSync(own) || RANCH); c.chromeNever = NO_CHROME.includes(c.id); c.rule = NET_RULES[c.id] || null; }
   }
   const hours = bookingHours(spec, AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone, learnedBand);  // when Plan posts books each one
   for (const c of spec.channels) c.hours = hours[c.id];
@@ -698,9 +701,9 @@ netsNow();
 const chromeNets = () => (channelsView().channels || []).filter((c) => c.chrome).map((c) => c.id);
 /** Why the helper may not post on this network, or "" (X never; the others only where Chrome posting is on). */
 function chromeRefusal(network) {
-  if (!CHROME_NETS.includes(network)) return "";
   const name = channelsView().channels.find((c) => c.id === network)?.name || network;
-  if (NO_CHROME.includes(network)) return `${name} forbids posting by a script in the browser and may suspend the account for it, so the studio does not do it. Post it yourself: the file and the words are ready in Posting.`;
+  if (NO_CHROME.includes(network)) return `${name} forbids posting by a script in the browser and may suspend the account for it, so the studio does not do it. Post it yourself (the file and the words are ready in Posting), or connect it: Settings › Accounts › ${name}.`;
+  if (!CHROME_NETS.includes(network)) return "";
   return chromeNets().includes(network) ? "" : `Your Chrome does not post on ${name}: it is set to "You post it" (Settings › Accounts). The file and the words are ready in Posting.`;
 }
 function setNetwork(id, { on, account, trial, chrome, friends }) {
@@ -958,7 +961,7 @@ async function tickPerf() {
   try { await perf("collect", { timer: true }); } catch { /* offline or a network refused; the next hour tries again */ }
   forgetSharedReads(); tellChanged();  // the scores and the forecasts are made of these numbers, also those an open page read ahead
   warmPerf();
-  // The networks without an API (TikTok, X, Pinterest, Google Maps, LinkedIn): read in your Chrome, but only while the
+  // The networks without an API (TikTok, Pinterest, Google Maps, LinkedIn; X until its API is connected): read in your Chrome, but only while the
   // helper is already connected to it. The timer never opens a connect page or asks for a click.
   if (extensionConnected()) { startPerfBrowser({ why: "timer" }); checkBooked().catch(() => {}); }
 }
@@ -1238,7 +1241,7 @@ function aiSelectInput(b) {
    unless the shell that started the studio set them (that still wins, as for every STUDIO_ setting). */
 function syncLlmEnv() {
   let now = {};
-  try { now = Object.fromEntries(readFileSync(join(ROOT, ".env"), "utf8").split(/\r?\n/).map((l) => /^\s*(STUDIO_LLM_[A-Z_]+)\s*=\s*(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, "")])); }
+  try { now = Object.fromEntries(readFileSync(join(OWN, ".env"), "utf8").split(/\r?\n/).map((l) => /^\s*(STUDIO_LLM_[A-Z_]+)\s*=\s*(.*)$/.exec(l)).filter(Boolean).map((m) => [m[1], m[2].trim().replace(/^["']|["']$/g, "")])); }
   catch { /* no .env: nothing set */ }
   for (const k of ["STUDIO_LLM_BASE_URL", "STUDIO_LLM_MODEL", "STUDIO_LLM_VISION_MODEL", "STUDIO_LLM_API_KEY"]) {
     if (SHELL_ENV[k]) continue;
@@ -1250,6 +1253,11 @@ function syncLlmEnv() {
 const OVERLAY = ranchOverlay(ROOT, pick("STUDIO_RANCH", ""));
 const PROJECTS_DIR = pick("STUDIO_PROJECTS", defaultProjectsDir(ROOT, DATA, OVERLAY));
 const RANCH = isRanch(ROOT, PROJECTS_DIR, OVERLAY);
+// Before 0.70 a folder left empty in .env was the program's own folder to Python: the first project's reels move to the data folder (server/bring-home.mjs).
+if (!QUIET && !OVERLAY && !process.env.STUDIO_OWN_DIR) try {
+  const { data, moved } = bringHomeAtStart(ROOT, SHELL_ENV, FILE_ENV_BASE);
+  if (moved.length) console.log(`Moved from the program's folder to ${data}: ${moved.join(", ")}`);
+} catch (e) { console.error(`The first project's older files are still beside the program: ${e.message}`); }
 // A booked post's calendar file name: the ranch's own prefix from its overlay (shared/ranch/brand.json), else Lazycow's (py/studio/posting.py).
 const ICS_PREFIX = (() => { if (!RANCH) return "lazycow-post"; try { return JSON.parse(readFileSync(join(ROOT, "shared", "ranch", "brand.json"), "utf8")).calendarUid || "lazycow-post"; } catch { return "lazycow-post"; } })();
 /* Simple or full, and the private usage counts (server/uiprefs.mjs, BL-114 and BL-120). The ids come from the page's
@@ -1605,6 +1613,8 @@ function tryAgain(job) {
 }
 function pump() {
   if (running || queueFrozen || !queue.length || !lineIsBack || holdsLine(pendingSwitch)) return;  // another project opens next: the line goes on when this one is back
+  if (waitsForMusic(jobs.get("music"))) { for (const j of queue) j.label = "waiting for the free music"; return; }  // a first reel is not a silent one
+  for (const j of queue) if (j.label === "waiting for the free music") j.label = "waiting its turn";
   if (!roomForNext()) return;
   const job = queue.shift();
   delete job.front; delete job.resumed;
@@ -2123,7 +2133,7 @@ async function tickReplace() {
   } catch (e) { console.error(`[auto-replace] ${e.message || e}`); }
   finally { replaceTicking = false; if (started) setTimeout(tickReplace, 60_000); }  // the next one a minute after this finishes
 }
-/* A swap counts only when it ends well: for X and TikTok that is the old booking taken off AND the new one booked. */
+/* A swap counts only when it ends well: for TikTok that is the old booking taken off AND the new one booked. */
 async function watchSwap(b, job) {
   const settle = async (j, ms) => { const t0 = Date.now(); while (j && ["queued", "running"].includes(j.status) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 3000)); return j; };
   let end = await settle(job, 3600e3);
@@ -2142,6 +2152,17 @@ setTimeout(tickReplace, 120_000);
 // BL-144: a project never read before (a new one, its folder already full) is read a few seconds after start, so Home
 // does not say "Drop your videos here" over footage that is already there (server/first-start.mjs).
 if (firstStartRead({ quiet: QUIET, watchMinutes: WATCH_MINUTES, data: DATA }).read) setTimeout(() => startWatch("first start"), 5_000);
+// The free music the installer left for later: 1 to 5 minutes a new person no longer waits for before the page opens.
+const MUSIC = musicLater(DATA);
+const musicCount = () => { try { return readdirSync(join(DATA, "audio", "music")).filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a)$/i.test(f)).length; } catch { return 0; } };
+if (!QUIET && MUSIC.due()) setTimeout(() => {
+  const job = startTask("music", "music", ["audio", "--seed"], (j) => {
+    if (musicCount()) MUSIC.done();
+    else { j.label = "no music came: tried again at the next start"; broadcast("job", j, true); }
+    pump(); saveQueue();
+  });
+  job.label = "fetching free music"; broadcast("job", job);
+}, 1_000);
 // The sample cafe, with no reel made yet: a person pressed for one, so it is made also where nothing is drafted by itself.
 if (ACTIVE_WS?.sample && !QUIET && !draftsState().total) setTimeout(() => startWatch("sample"), 3000);
 if (WATCH_MINUTES > 0) {
@@ -2329,7 +2350,7 @@ function startStopBookings({ from, networks = [], slugs = [], overCap = 0 }) {
     // The rows of the list itself (left.helper holds copies), so the page sees each one's outcome in place.
     const byId = new Map((result.rows || []).map((r) => [r.id, r]));
     const helperRows = (result.left?.helper || []).map((r) => byId.get(r.id) || r);
-    Object.assign(job, { stage: 2, done: 0, of: helperRows.length, label: helperRows.length ? "taking X and TikTok bookings off in your Chrome" : "finished" });
+    Object.assign(job, { stage: 2, done: 0, of: helperRows.length, label: helperRows.length ? "taking TikTok bookings off in your Chrome" : "finished" });
     broadcast("job", job, true);
     const signin = new Set();
     for (const row of helperRows) {
@@ -2523,7 +2544,7 @@ async function tickProblems() {
     try { readErrs = readErrors(DATA); } catch { /* no numbers read yet */ }
     for (const id of supersededHelperRuns(PROBLEMS.open(), Array.isArray(posts) ? posts : [])) PROBLEMS.clear(id);  // over: the network booked fine since
     const asks = await ask({ cmd: "asks" }).catch(() => null);  // questions a reel still has to answer
-    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, nets: Object.fromEntries((channelsView().channels || []).map((c) => [c.id, { off: !!c.off, hand: CHROME_NETS.includes(c.id) && !c.chrome }])), plan: st?.plan || null, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
+    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, nets: Object.fromEntries((channelsView().channels || []).map((c) => [c.id, { off: !!c.off, hand: "chrome" in c && !c.chrome && !connections?.[c.id]?.connected, api: NO_CHROME.includes(c.id) }])), plan: st?.plan || null, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
     ALERTS.tick();  // tells the person away from the computer (server/notify.mjs): not waited for, never throws
   })().finally(() => { problemsRunning = null; });
   return problemsRunning;
@@ -3044,7 +3065,7 @@ const SETUP_CHAT = createSetupChat({ setup: SETUP, whyBad, help: HELP, zone: Int
    goes in only when the MCP server would not find it by itself (it reads .env); a token that is not in .env has to be
    filled in by the person. */
 const AGENTS = createAgentLog();
-const agentConnect = () => ({ command: process.execPath, args: [join(ROOT, "server", "mcp.mjs")], env: String(FILE_ENV_BASE.STUDIO_PORT || 4317).trim() !== String(PORT) ? { STUDIO_PORT: String(PORT) } : {} });
+const agentConnect = () => ({ command: process.execPath, args: [join(ROOT, "server", "mcp.mjs")], env: String(process.env.STUDIO_OWN_DIR ? 4317 : FILE_ENV_BASE.STUDIO_PORT || 4317).trim() !== String(PORT) ? { STUDIO_PORT: String(PORT) } : {} });
 /* Jobs handed to the person's own Claude Code (server/assistant.mjs). A running one is a job like any other here, so a
    restart, an update or a change of project waits for it. */
 const ASSISTANT = createAssistant({ dir: DATA, command: () => ({ ...agentConnect(), env: { ...agentConnect().env, ...(API_TOKEN ? { STUDIO_API_TOKEN: API_TOKEN } : {}) } }), docker: existsSync("/.dockerenv"),
@@ -3278,14 +3299,14 @@ async function answer(req, res) {
       let names = {};
       try { names = JSON.parse(readFileSync(join(ROOT, "shared", "looks.json"), "utf8")); } catch { /* names are a nicety */ }
       const pick = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { label: v.label, ja: v.ja, what: v.what }]));
-      return send(res, 200, { media: MEDIA, mezz: join(ROOT, "public", "mezz"), shelf: shelfPrefix(DATA, MAIN_DATA), data: DATA, audienceTz: AUDIENCE_TZ, workspace: WORKSPACE, looks: pick(names.looks), recipes: pick(names.recipes),
+      return send(res, 200, { media: MEDIA, mezz: join(OWN, "public", "mezz"), shelf: shelfPrefix(DATA, MAIN_DATA), data: DATA, audienceTz: AUDIENCE_TZ, workspace: WORKSPACE, looks: pick(names.looks), recipes: pick(names.recipes),
         // What Settings › Claude & API shows: this computer's real paths, never the token itself.
         // The ranch workspace (its reels in ./projects, with the ranch overlay) uses ranch words; any other project does not.
         ranch: RANCH,
         // The map's tile provider credit: empty = OpenStreetMap's own line (the page writes it).
         tiles: { credit: TILE_CREDIT },
-        connect: { node: process.execPath, mcp: join(ROOT, "server", "mcp.mjs"), port: PORT, token: !!API_TOKEN, api: "/api/openapi.yaml", docs: "docs/mcp.md",
-          env: agentConnect().env, tokenByHand: !!API_TOKEN && String(FILE_ENV_BASE.STUDIO_API_TOKEN || "").trim() !== API_TOKEN, version: PKG.version, platform: process.platform, docker: existsSync("/.dockerenv") } });
+        connect: { store: STORE, node: process.execPath, mcp: join(ROOT, "server", "mcp.mjs"), port: PORT, token: !!API_TOKEN, api: "/api/openapi.yaml", docs: "docs/mcp.md",
+          env: agentConnect().env, tokenByHand: !!API_TOKEN && (!!process.env.STUDIO_OWN_DIR || String(FILE_ENV_BASE.STUDIO_API_TOKEN || "").trim() !== API_TOKEN), version: PKG.version, platform: process.platform, docker: existsSync("/.dockerenv") } });
     }
     /* The HTTP API's own description (OpenAPI 3.1), for tools and people who call the studio from a script. */
     if (req.method === "GET" && url.pathname.replace(/\/$/, "") === "/api") {  // the front door for a programmer
