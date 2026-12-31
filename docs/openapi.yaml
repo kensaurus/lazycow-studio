@@ -2800,6 +2800,7 @@ paths:
                 hour: { type: integer, minimum: 0, maximum: 23, description: "From noon on: that day's film. Before noon: the day before's." }
                 seconds: { type: number, minimum: 20, maximum: 30 }
                 crop: { description: "`auto` (where most happens), `left`, `middle`, `right`, or a percentage from the left.", anyOf: [{ type: string, enum: [auto, left, middle, right] }, { type: number, minimum: 0, maximum: 100 }] }
+                trim: { type: object, description: "Percent cut off at each side, for a clock in the picture or a smeared edge.", additionalProperties: false, properties: { left: { type: number, minimum: 0, maximum: 40 }, top: { type: number, minimum: 0, maximum: 40 }, right: { type: number, minimum: 0, maximum: 40 }, bottom: { type: number, minimum: 0, maximum: 40 } } }
                 blur: { type: boolean, description: Blur faces. }
                 match: { type: string, maxLength: 80 }
                 line: { type: object, description: "The words on every one. Empty: an approved line that fits the picture, else the date alone.", properties: { ja: { type: string, description: In the project's own language. }, en: { type: string } } }
@@ -2808,6 +2809,16 @@ paths:
         "200": { description: The camera and the limits., content: { application/json: { schema: { type: object, properties: { camera: { anyOf: [{ $ref: "#/components/schemas/DailyCamera" }, { type: "null" }] }, limits: { type: object, additionalProperties: { type: number } } } } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/daily/days:
+    get:
+      tags: [Footage]
+      operationId: listDailyCameraDays
+      summary: The days a camera's folder has, for one film of many days.
+      parameters: [{ name: id, in: query, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: "Today is not over, so it is left out. `least`: the fewest days a film needs. `later`: files with no date in their name that were not opened yet; ask again until it is 0, or days are missing.", content: { application/json: { schema: { type: object, properties: { id: { type: string }, days: { type: array, items: { type: string, format: date } }, least: { type: integer }, later: { type: integer } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/daily/remove:
     post:
       tags: [Footage]
@@ -2827,8 +2838,8 @@ paths:
     post:
       tags: [Footage]
       operationId: makeDailyShort
-      summary: Make one camera's day now (job key `daily`), then render it.
-      description: "The job's result: `{state: made, slug}`, or `{state: nothing, code, why}` for a day with nothing worth showing."
+      summary: Make one camera's day now, or one film of many days (job key `daily`), then render it.
+      description: "The job's result: `{state: made, slug}`, or `{state: nothing, code, why}` for a day with nothing worth showing. With `many` also `days` (how many are shown) and `left` (`{day: why it is not in the film}`)."
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -2841,11 +2852,22 @@ paths:
                 id: { type: string }
                 day: { type: string, format: date, description: "Left out: the last whole day." }
                 again: { type: boolean, description: Also when that day was made before. }
+                many:
+                  type: object
+                  description: One film of the same view over many days, a moment of each. `{}` takes every day in the folder.
+                  properties:
+                    from: { type: string, format: date }
+                    to: { type: string, format: date }
+                    seconds: { type: number, minimum: 20, maximum: 28, description: Rounded to half a second. Two days a second at most. }
+                    line: { type: object, description: "The words. Empty: a line that counts the days.", properties: { ja: { type: string, description: In the project's own language. }, en: { type: string } } }
+                    dates: { type: boolean, default: true, description: Each day's date on the picture. }
+                    open: { type: string, enum: [start, end], description: "`end`: the last day for a moment first. Left out: drawn." }
       responses:
         "200": { $ref: "#/components/responses/JobView" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Another camera film is being made. }
 
   # ---------------------------------------------------------------- Google Photos
   /api/gphotos:
@@ -8590,6 +8612,7 @@ components:
         seconds: { type: number }
         hour: { type: integer }
         crop: { type: [string, number] }
+        trim: { type: object, description: "Percent cut off at each side, for a clock in the picture or a smeared edge.", additionalProperties: false, properties: { left: { type: number, minimum: 0, maximum: 40 }, top: { type: number, minimum: 0, maximum: 40 }, right: { type: number, minimum: 0, maximum: 40 }, bottom: { type: number, minimum: 0, maximum: 40 } } }
         blur: { type: boolean }
         match: { type: string }
         line: { type: object, properties: { ja: { type: string }, en: { type: string } } }

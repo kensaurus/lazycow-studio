@@ -124,7 +124,7 @@ It looks at a garden, a bay or a street. Nobody has time to watch it.
 | | |
 |:--|:--|
 | **You give** | The folder the camera saves to |
-| **You get** | Each evening, one upright time-lapse of the best stretch of the day, with the date, a line of words and music. 24 seconds, unless you change it |
+| **You get** | Each evening, one upright time-lapse of the best stretch of the day, with the date, a line of words and music. 24 seconds, unless you change it. **Many days** joins a whole season into one film |
 | **You press** | **Footage › Add footage › Add a camera's folder** → **Use this folder** → tick **Every day** |
 | **Good to know** | It waits in **Review** for your yes. On a day when nothing happened you get none. Leave the computer on in the evening. Faces can be blurred, on the same card. |
 

@@ -9,7 +9,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
-import { STYLES, lineBox, storyLayout, inside } from "../shared/story-layout.mjs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { STYLES, lineBox, storyLayout, inside, uprightUnits } from "../shared/story-layout.mjs";
 import { copyProblems } from "../shared/guard.mjs";
 
 // A neutral sample always; the ranch's real reels too where the ranch overlay is (the owner's checkout).
@@ -72,4 +74,30 @@ test("every on-screen and post line passes the fact guard", () => {
       assert.deepEqual(copyProblems(beat.en), [], `${reel.slug} ${beat.en}`);
     }
   }
+});
+
+test("a short number in a line set top to bottom stands upright; a long one stays as it was", () => {
+  // 31 Dec 2026: "21日で、ここまで変わる。" stood with its 21 lying on its side. The first mend also stood every digit of
+  // 標高1,444m up, one under the other, with its comma lying down: `up` is said here, for the whole number, and never asked again.
+  const shows = (line, vertical = true) => uprightUnits(line, vertical).map((u) => (u.up ? `[${u.t}]` : u.t)).join("");
+  for (const [line, want] of [["21日で", "[21]日で"], ["朝5時", "朝[5]時"], ["14:45", "[14]:[45]"], ["12月10日〜30日", "[12]月[10]日〜[30]日"]]) assert.equal(shows(line), want);
+  for (const line of ["標高1444m", "標高1,444mで。", "100Mbps", "2025年", "14.9", "5km", "Wi-Fi6E", "２１日", "", "👩‍🌾と"]) {
+    assert.equal(shows(line), line, `${line} is not touched`);
+    assert.deepEqual(uprightUnits(line, true).map((u) => u.t), [...line]);
+  }
+  assert.equal(shows("21日で", false), "21日で", "nothing changes in a line from left to right");
+  const at = (line) => storyLayout(1080, 1920, [line], "split").hook.h / storyLayout(1080, 1920, [line], "split").hook.font;
+  assert.ok(Math.abs(at("21日でここまで変わる。") - at("春日でここまで変わる。")) < 1.2, "the two digits take one place");
+});
+
+test("what is drawn: a short number in a place of its own, a long one as plain letters", async () => {
+  const own = createRequire(import.meta.url), { build } = createRequire(own.resolve("@remotion/bundler"))("esbuild");
+  const { createElement } = own("react"), { renderToStaticMarkup } = own("react-dom/server");
+  const out = await build({ entryPoints: [fileURLToPath(new URL("../src/upright.tsx", import.meta.url))], bundle: true, write: false, format: "cjs", platform: "node", external: ["react", "react/jsx-runtime"], jsx: "automatic", logLevel: "silent" });
+  const mod = { exports: /** @type {any} */ ({}) };
+  new Function("require", "module", "exports", out.outputFiles[0].text)(own, mod, mod.exports);
+  const draw = (line) => uprightUnits(line, true).map((u) => renderToStaticMarkup(createElement(mod.exports.Unit, { u }))).join("");
+  for (const line of ["標高1,444mで。", "標高1444m", "100Mbps", "2025年", "春日で"]) assert.equal(draw(line), line, "as it was before 31 Dec 2026");
+  assert.match(draw("21日で"), /^<span[^>]*>\u3000<span[^>]*horizontal-tb[^>]*>21<\/span><\/span>日で$/);
+  assert.equal(draw("朝5時").match(/horizontal-tb/g)?.length, 1);
 });

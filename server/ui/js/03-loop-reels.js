@@ -744,7 +744,7 @@ function autoHtml(part = "") {
       <li>${box("tidy.on", tr("ab.tidy"))}</li>
       ${staleView ? `<li><label class="sb-auto"><input type="checkbox" data-autoreplace ${staleView.on ? "checked" : ""}> ${tr("stl.auto")}</label></li>` : ""}
       <li>${box("health.on", tr("ab.health"))}<span class="meta">${health ? when(health) : ""}</span></li>
-      <li>${v.startup?.other ? `<span class="meta">${ico("info", "sm")} ${tr("ab.startupother")}</span>` : v.startup?.supported ? `<label class="sb-auto"><input type="checkbox" data-startup ${v.startup.on ? "checked" : ""}> ${tr("ab.startup")}</label>` : `<span class="meta">${esc(v.startup?.why || "")}</span>`}</li>
+      <li>${v.startup?.other ? `<span class="meta">${ico("info", "sm")} ${tr("ab.startupother")}</span>` : v.startup?.supported ? `<label class="sb-auto"><input type="checkbox" data-startup ${v.startup.on ? "checked" : ""}> ${tr("ab.startup")}</label>` : `<span class="meta">${esc(v.startup?.store ? tr("ab.startupstore") : v.startup?.why || "")}</span>`}</li>
     </ul>
     ${v.waiting?.length ? `<p class="meta">${tr("ab.unseen", { n: v.waiting.length })}</p>` : ""}
     ${exr?.held?.length ? `<details class="pfold"><summary>${tr("ab.exheld", { n: exr.held.length })}</summary><ul class="ab-prev">${exr.held.map((x) => `<li><span lang="ja" title="${esc(x.slug)}">${esc(reelName(x.slug))}</span>: <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul></details>` : ""}

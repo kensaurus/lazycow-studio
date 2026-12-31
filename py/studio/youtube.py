@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
 
-from studio.config import DATA, RANCH, ROOT, ranch_data
+from studio.config import DATA, RANCH, ROOT, own_dir, ranch_data
 from studio.posting import aware, booked, posts, record, settle, with_offset
 
 REDIRECT = "http://127.0.0.1:4317/oauth/youtube"  # the default; a Desktop client accepts any loopback port (redirect_uri())
@@ -400,7 +400,7 @@ HOME_APP = Path(os.environ.get("STUDIO_HOME") or Path.home() / ".lazycow") / "yo
 
 
 def _app_file() -> Path | None:
-    for p in (SECRETS / "youtube_client.json", ROOT / "youtube_client.json", HOME_APP):
+    for p in (SECRETS / "youtube_client.json", own_dir(ROOT) / "youtube_client.json", HOME_APP):
         if p.exists():
             return p
     return None

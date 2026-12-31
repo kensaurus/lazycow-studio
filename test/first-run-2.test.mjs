@@ -11,12 +11,12 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
-import { firstStartRead } from "../server/first-start.mjs";
+import { firstStartRead, musicLater, waitsForMusic } from "../server/first-start.mjs";
 import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -49,6 +49,20 @@ const labels = (lang) => {
   for (const p of script.slice(start, end).matchAll(/"([a-z_]+\.[a-zA-Z0-9.]+)": "((?:[^"\\]|\\.)*)"/g)) out[p[1]] = p[2];
   return out;
 };
+
+/* ---------- the free music comes while the person answers the first questions (31 Dec 2026) ---------- */
+test("the installers leave the music for the studio, which fetches it once and holds a first reel for it, not for ever", () => {
+  const data = mkdtempSync(join(tmpdir(), "lc-music-")), m = musicLater(data);
+  assert.equal(m.due(), false, "nothing left behind: an old install fetches nothing");
+  m.leave(); assert.equal(musicLater(data).due(), true);
+  m.done(); assert.equal(m.due(), false);
+  rmSync(data, { recursive: true, force: true });
+  assert.equal(waitsForMusic(undefined), false);
+  assert.equal(waitsForMusic({ status: "running", started: 1000 }, 61_000), true);
+  assert.equal(waitsForMusic({ status: "running", started: 1000 }, 302_000), false, "a slow host does not hold the line");
+  assert.equal(waitsForMusic({ status: "error", started: 1000 }, 2000), false);
+  for (const f of ["windows.ps1", "linux.sh", "mac.sh"]) assert.match(readFileSync(new URL(`../scripts/bootstrap/${f}`, import.meta.url), "utf8"), /setup\.mjs"?,? .*--music-later/, f);
+});
 
 /* ---------- BL-144: footage already in the folder is read ---------- */
 test("BL-144: a project never read before is read a few seconds after the studio starts; a look-only studio never reads by itself", () => {

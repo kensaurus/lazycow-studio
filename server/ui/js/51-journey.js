@@ -144,8 +144,9 @@ function aiBar() {
 }
 
 Object.assign(I18N.en, {
-  "jn_post.earn": "{net} paused: almost nobody saw it", "jn_post.earnviews": "{n} posts in {d} days got about {p} views each. Tick it to book anyway.",
-  "jn_post.earnlikes": "{n} posts in {d} days got about {p} likes, reposts or replies each. Tick it to book anyway.", "jn_post.prevearn": "Not booked: {list}, paused because almost nobody saw the last posts",
+  "ln.askr": "Set a reminder for “{s}”?", "ln.bookr": "Set the reminder", "plan.gor": "Set {n} reminders", "plan.surer": "Yes, set {n} reminders", "plan.doner": "{n} reminders set: you post them",
+  "jn_post.earn": "{net} paused: almost no views", "jn_post.earnr": "{net} paused: almost nobody reacted", "jn_post.earnviews": "{n} posts in {d} days got about {p} views each. Tick it to book anyway.",
+  "jn_post.earnlikes": "{n} posts in {d} days got about {p} likes, reposts or replies each. Tick it to book anyway.", "jn_post.prevearn": "Paused, not booked: {list}. The last posts got almost nothing",
   "jn_v.1": "Choose how many parts", "jn_v.2": "The studio picks the shots, chapters and music", "jn_v.3": "You watch it, then approve", "jn_v.a1": "Paste a link to your app", "jn_v.a2": "The studio writes the scenes and words",
   "jn_l.lookup": "Look things up", "jn_l.each": "each used {p}×", "jn_l.lines": "{n} lines", "jn_l.all": "Read all", "jn_l.anystage": "Any stage", "jn_p.squares": "Each square is one network. Press it to open that network's file and text.",
   "ws_x.mn.n": "{n} mentions in {d} days", "ws_x.mn.n1": "1 mention in {d} days",
@@ -163,8 +164,9 @@ Object.assign(I18N.en, {
   "jn_r.kind": "Which kind", "jn_post.filter": "Filter", 
 });
 Object.assign(I18N.ja, {
-  "jn_post.earn": "{net}は停止中：ほとんど見られていません", "jn_post.earnviews": "{d}日間の{n}件は、1件あたり約{p}再生でした。それでも予約するときはチェックを入れてください。",
-  "jn_post.earnlikes": "{d}日間の{n}件は、1件あたりの反応が約{p}件でした。それでも予約するときはチェックを入れてください。", "jn_post.prevearn": "予約しないもの：{list}（最近の投稿がほとんど見られていないので止めています）",
+  "ln.askr": "「{s}」のリマインダーを設定しますか？", "ln.bookr": "リマインダーを設定", "plan.gor": "リマインダーを{n}件設定", "plan.surer": "はい、リマインダーを{n}件設定する", "plan.doner": "リマインダーを{n}件設定しました（投稿は手動です）",
+  "jn_post.earn": "{net}は休止中：ほとんど再生なし", "jn_post.earnr": "{net}は休止中：反応がほとんどありません", "jn_post.earnviews": "{d}日間の{n}件は、1件あたり約{p}再生でした。それでも予約するときはチェックを入れてください。",
+  "jn_post.earnlikes": "{d}日間の{n}件は、1件あたりの反応が約{p}件でした。それでも予約するときはチェックを入れてください。", "jn_post.prevearn": "予約しないもの：{list}（最近の投稿に再生や反応がほとんどないため休止中）",
   "jn_v.1": "何本に分けるか選ぶ", "jn_v.2": "場面・章・音楽はスタジオが選ぶ", "jn_v.3": "見てから承認する", "jn_v.a1": "アプリのリンクを貼る", "jn_v.a2": "場面と言葉はスタジオが作る",
   "jn_l.lookup": "調べる", "jn_l.each": "1文を{p}回使用", "jn_l.lines": "{n}文", "jn_l.all": "全文を読む", "jn_l.anystage": "すべての段階", "jn_p.squares": "1マスが1つのSNSです。押すと、そのSNS用のファイルと文を開きます。",
   "ws_x.mn.n": "{d}日間で{n}件の言及", "ws_x.mn.n1": "{d}日間で1件の言及",

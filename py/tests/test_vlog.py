@@ -280,3 +280,17 @@ def test_free_memory_is_read_on_macos_too():
     sample = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               12000.\n"
               "Pages active:                            400000.\nPages inactive:                           50000.\nPages speculative:                         3000.\n")
     assert abs(vlog._vm_stat_free(sample) - (65000 * 16384) / 2**30) < 1e-9
+
+
+def test_a_video_from_the_future_carries_the_cameras_own_clock():
+    """A DJI Avata writes 15:49 Japan time as 15:49 UTC: film of 31 December was filed under 1 January, 00:49."""
+    from datetime import datetime, timezone
+
+    from studio.gps import clock
+    from studio.media import video_time
+
+    now = datetime(2026, 12, 31, 8, 10, tzinfo=timezone.utc)  # 17:10 in Japan, the same afternoon
+    told = video_time("2026-12-31T15:49:49.000000Z", now)
+    assert told == "2026-12-31T15:49:49" and clock(told, "video")[0] == "wall"
+    for right in ("2026-12-31T06:49:49.000000Z", "2026-12-31T08:15:00Z", "2026-12-31T15:49:49", "", None, "not a time"):
+        assert video_time(right, now) == right, "a time that can be true, or says no zone, stays as it is"

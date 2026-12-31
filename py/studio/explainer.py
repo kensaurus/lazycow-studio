@@ -40,13 +40,13 @@ from datetime import datetime
 from pathlib import Path
 
 from studio import breaks, drawn, explainer_ja, finished, kana, lesson, mix, tells, trick, whole
-from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, shelf
+from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, own_dir, shelf
 from studio.media import only_footage, taken
 
 KIND = "explainer"
 SCRIPTS = DATA / "explainers" / "scripts"
 SHEETS = DATA / "explainers" / "sheets"
-PUBLIC = ROOT / "public" / "explainer"
+PUBLIC = own_dir(ROOT) / "public" / "explainer"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
 APP = re.compile(r"^app:([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})$")  # a picture of an app added under App videos: app:<kit>/<screen id>
 LIB = re.compile(r"^lib:(\d+)(?:@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?))?$")

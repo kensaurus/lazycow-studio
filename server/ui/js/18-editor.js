@@ -664,7 +664,7 @@ function repeatMap(list) {
   return out;
 }
 /* A booking made before the reel's latest render holds the old video (and old words) on the network. */
-const REPLACE_API = ["facebook", "youtube", "x", "tiktok"];  // replaced from the studio (API, or your Chrome for X and TikTok)
+const REPLACE_API = ["facebook", "youtube", "tiktok"];  // replaced from the studio (API, or your Chrome for TikTok)
 function staleBooking(p) {
   if (p.status !== "scheduled" || !p.created || p.network === "all") return false;  // queued: the studio sends the newest render
   const r = overview.reels.find((x) => x.slug === p.slug);
@@ -1147,7 +1147,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-dressroll]") || !edit || !typeKits) return;
-  const draw = (list, not) => { const rows = list.filter((x) => x.id !== not); let r = Math.random() * rows.reduce((a, x) => a + (x.weight || 1), 0); return (rows.find((x) => (r -= x.weight || 1) < 0) || rows[0]).id; };
+  const draw = (list, not) => { const rows = list.filter((x) => x.id !== not); let r = Math.random() * rows.reduce((a, x) => a + (x.weight ?? 1), 0); return (rows.find((x) => (r -= x.weight ?? 1) < 0) || rows[0]).id; };
   commit(() => { for (const [field, list] of DRESS) edit[field] = draw(typeKits[list], edit[field]); }, "A new style drawn. Save & render to apply.");
 });
 function paintSafe() {
@@ -1453,6 +1453,7 @@ const PROB = {
     // its tooltip 2 and the strip 9. The strip under the header is that list, worst first.
     void ja; void red; void amber; void strip;
     WN.draw();
+    drawLanes();  // an empty row of the week says why
     if (this.open) this.panel();
   },
   place() { WN.place(); },

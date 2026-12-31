@@ -225,9 +225,10 @@ def main() -> None:
     kp.add_argument("--local", action="store_true", help="add: refuse a folder on another computer")
 
     dy = sub.add_parser("daily", help="a camera's day as one upright time-lapse, waiting in Review (studio.daily)")
-    dy.add_argument("action", choices=["list", "save", "remove", "make"])
-    dy.add_argument("camera", nargs="?", default="", help="make, remove: the camera's id; save: its settings as JSON")
+    dy.add_argument("action", choices=["list", "save", "remove", "make", "there", "days"])
+    dy.add_argument("camera", nargs="?", default="", help="make, remove, there, days: the camera's id; save: its settings as JSON")
     dy.add_argument("--day", default=None, help="make: YYYY-MM-DD (left out: the last whole day)")
+    dy.add_argument("--with", dest="what", default="{}", help='days: JSON {"from", "to", "seconds", "line", "dates", "open"} (studio.manydays)')
     dy.add_argument("--again", action="store_true", help="make: also when that day has a reel, or had nothing to show")
 
     fo = sub.add_parser("footage", help="footage left, cameras, reuse and what to film next")
@@ -700,6 +701,14 @@ def main() -> None:
 
         if args.action == "make":  # what breaks is said in full: server/daily.mjs reads from it whether another try helps
             out = daily.make(args.camera, args.day, args.again, lambda line: print(line, flush=True))
+        elif args.action == "days":  # the same view over many days, as one film
+            from studio import manydays
+
+            out = manydays.make(args.camera, json.loads(args.what), lambda line: print(line, flush=True))
+        elif args.action == "there":
+            from studio import manydays
+
+            out = manydays.there(args.camera)
         else:
             try:
                 out = {"list": daily.view, "save": lambda: daily.save(json.loads(args.camera)), "remove": lambda: daily.remove(args.camera)}[args.action]()

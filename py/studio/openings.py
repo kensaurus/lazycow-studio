@@ -27,7 +27,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from studio.config import DATA, ROOT, ffmpeg_bin, shelf
+from studio.config import DATA, ROOT, ffmpeg_bin, own_dir, shelf
 from studio.versions import _dir, _next, _now, _write_meta, listing as versions_of, pool, swapped
 
 COUNT = 3
@@ -184,7 +184,7 @@ def _grade(reel: dict, out: Path, target: dict | None) -> dict:
     from studio.pick import faces_at
     from studio.reels import resolve, shot_looks
     from studio.shot import color_correction, probe_window, render_shot
-    from studio.typekits import grade_filter, grade_lut
+    from studio.typekits import grade_filter, grade_lut, grade_natural
 
     shot = reel["shots"][0]
     src, start, speed = resolve(shot["src"]), float(shot["start"]), float(shot.get("speed") or 1.0)
@@ -192,7 +192,7 @@ def _grade(reel: dict, out: Path, target: dict | None) -> dict:
     fix = color_correction(probe_window(src, start, shot["sec"] * speed).get("color"), target)["filter"] if target else ""
     lut, strength = grade_lut(reel.get("grade")) or (None, 1.0)
     render_shot(src, start, shot["sec"], out, (1080, 1920), pan=shot.get("pan"), speed=speed, blur=bool(reel.get("blurFaces")),
-                color=",".join(x for x in (fix, grade_filter(reel.get("grade"))) if x), stab=trf, lut=lut, lut_strength=strength, keep_audio=not shot.get("quiet"))
+                color=",".join(x for x in (fix, grade_filter(reel.get("grade"))) if x), stab=trf, lut=lut, lut_strength=strength, keep_audio=not shot.get("quiet"), natural=grade_natural(reel.get("grade")))
     return {"src": src, "start": start, "faces": faces_at(src, start, shot["sec"] * speed), "stab": stab}
 
 
@@ -267,7 +267,7 @@ def make(slug: str) -> dict:
     if why := cannot(slug):
         raise ValueError(why)
     began, reel = time.monotonic(), _reel(slug)
-    live, mezz = DATA / "renders" / f"story-{slug}", ROOT / "public" / "mezz" / shelf(slug)
+    live, mezz = DATA / "renders" / f"story-{slug}", own_dir(ROOT) / "public" / "mezz" / shelf(slug)
     man = json.loads((live / "manifest.json").read_text(encoding="utf-8"))
     was = [m["n"] for m in versions_of(slug) if m["status"] == "opening"]
     stage(1, "looking at the opening the reel has")

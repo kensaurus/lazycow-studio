@@ -1,7 +1,8 @@
 /**
  * FILE: test/networks.test.mjs
  * PURPOSE: One place says what each network is: shared/channels.json, read by server/networks.mjs. The lists that were
- *          written out by hand until 28 Dec 2026 are kept here, and what comes out must be the same.
+ *          written out by hand until 28 Dec 2026 are kept here, and what comes out must be the same. One change since:
+ *          X left the Chrome networks on 31 Dec 2026 (it goes through its paid API, or by hand).
  * USAGE: npm test
  */
 import assert from "node:assert/strict";
@@ -18,14 +19,14 @@ const old = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !NEW.inc
 const page = assemblePage(fileURLToPath(new URL("..", import.meta.url))).replace(/\r\n/g, "\n");
 
 test("the server's lists are the ones from before, in the same order", () => {
-  assert.deepEqual(Object.entries(MAX_DAYS_AHEAD), Object.entries({ x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9 }));
-  assert.deepEqual(SCHEDULERS, ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"]);
+  assert.deepEqual(Object.entries(MAX_DAYS_AHEAD), Object.entries({ tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9 }));
+  assert.deepEqual(SCHEDULERS, ["tiktok", "gbp", "line-oa", "linkedin", "pinterest"]);
   assert.deepEqual(CHROME_NETS, SCHEDULERS);
   assert.deepEqual(Object.entries(old(AUTO_LIMITS)), Object.entries({ x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9, facebook: 29, bluesky: 60, youtube: 60, instagram: 60 }),
     "the order too: the plan fills the networks in it");
   assert.deepEqual(AUTO_NETS, [...Object.keys(old(AUTO_LIMITS)), ...NEW], "the new ones come last");
-  assert.deepEqual(OPTIONAL_NETS.filter((n) => !NEW.includes(n)), ["instagram"]);
-  assert.deepEqual([...SIGNIN].sort(), ["bluesky", "facebook"]);
+  assert.deepEqual(OPTIONAL_NETS.filter((n) => !NEW.includes(n)).sort(), ["instagram", "x"]);
+  assert.deepEqual([...SIGNIN].sort(), ["bluesky", "facebook", "x"]);
   assert.deepEqual([channelId("youtube"), channelId("x"), networkId("youtube-shorts"), networkId("gbp")], ["youtube-shorts", "x", "youtube", "gbp"]);
   const names = { youtube: "YouTube", facebook: "Facebook", bluesky: "Bluesky", x: "X", tiktok: "TikTok", linkedin: "LinkedIn", gbp: "Google Maps", "line-oa": "LINE", pinterest: "Pinterest", threads: "Threads", instagram: "Instagram" };
   assert.deepEqual(Object.fromEntries(Object.keys(names).map((n) => [n, netName(n)])), names);
@@ -37,7 +38,7 @@ test("the page's lists are the ones from before, read from what the server write
   const run = (lang) => new Function("document", "lang", `${src}\nreturn { POST_NETS, CHROME_NETS, AMC_LIMIT, HELPER_NETS, names: Object.fromEntries(NETS.map((n) => [n.id, NET_NAME[n.id]])) };`)({ getElementById: () => ({ textContent: pageNets() }) }, lang);
   const en = run("en");
   assert.deepEqual(en.POST_NETS, ["youtube", "instagram", "tiktok", "facebook", "threads", "x", "linkedin", "gbp", "line-voom", "line-oa", "pinterest", "bluesky", "xiaohongshu", ...NEW]);
-  assert.deepEqual(Object.entries(en.CHROME_NETS), Object.entries({ x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9 }));
+  assert.deepEqual(Object.entries(en.CHROME_NETS), Object.entries({ tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9 }));
   assert.deepEqual(old(en.AMC_LIMIT), { x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9, facebook: 29, bluesky: 60, youtube: 60, instagram: 60 });
   assert.deepEqual([...en.HELPER_NETS].sort(), ["bluesky", "facebook", "gbp", "line-oa", "line-voom", "linkedin", "pinterest", "threads", "tiktok", "x"]);
   const was = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", "line-oa": "LINE", pinterest: "Pinterest", bluesky: "Bluesky", xiaohongshu: "小红书" };

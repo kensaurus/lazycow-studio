@@ -41,6 +41,7 @@
   - A new group: the file, its import, its line in `ROUTES` and its name in `SERVED` (the build id reads it; `test/sample.test.mjs` checks).
   - A variable that changes is never handed over as a value (the copy would go stale): it lives in the one file that uses it, or is read through a getter (`state` in `posts`).
   - Still in `review.mjs`: the page and its files, health, restart, cancel, `/api/ui`, config, jobs, events, overview, and approve / consent / reject / re-roll, which is asked last because it matches every other POST. Restart and `/api/ui` write variables the server's timers and views read.
+- `bring-home.mjs`: an install from before 0.70 kept its first project's reels beside the code. They move to the data folder once, when the studio starts.
 - `shelf.mjs`: where a reel's cut clips lie. `public/mezz` is shared by every project of this program, so a project other than the main one puts a short mark before each reel's name (`py/studio/config.py` `shelf`); at start its earlier folders move under that mark.
 - `sample.mjs`: the sample cafe behind **Try it with a sample cafe** (POST `/api/workspaces/sample`): ten photos of `examples/sample-cafe` become ten moving clips in a project of their own with every network off.
 - `assistant.mjs`, `routes/assistant.mjs`: Make › Assistant (`ui/js/52-assistant.js`, `docs/assistant.md`). Starts the person's own Claude Code with a brief and a short list of MCP tools, reads its steps, and keeps the last 20 jobs in `DATA/assistant.json`.
@@ -55,6 +56,7 @@
 - `chat-help.mjs`: the answers of the chat for who is lost: where a thing is done (`shared/answers.json`), what to do now, and why nothing goes out, from the project's own state. Also `GET /api/guide?ask=` and the search box.
 - `guide.mjs`: what the bar at the foot of every page says: the steps, advice from the project's own numbers, tips (`shared/guide.json`, `GET /api/guide`).
 - `counts.mjs`: what counts as still to go and as waiting for review. The page has the same rules in `ui/js/00-counts.js`; `test/counts.test.mjs` fails when one changes alone.
+- `own.mjs`: where the studio writes what it otherwise keeps beside its code (`STUDIO_OWN_DIR`), and whether this is the Microsoft Store version (`STUDIO_STORE`), which downloads no programs.
 - `py.mjs`: one short Python process per question (`python -m studio…`, the request on stdin, `RESULT {…}` back), with a time limit; the same question asked twice while it runs shares one run.
 - `mcp.mjs` (`npm run mcp`): an MCP server over stdio so AI agents (Claude Code, Claude Desktop, Cursor) can drive the studio. A thin client of the HTTP API above (POSTs carry the studio Origin); `publish_reel` refuses any reel whose review status is not "approved", and there is no approve tool. Setup: `docs/mcp.md`.
 - Posting gates: `/api/publish`, `/api/youtube/upload` and `/api/helper/post` answer 409 for a reel that is not approved, and the jobs check again (`publish.assert_approved`). The Chrome helper's **schedule** routes refuse too. Request trust (Host, Origin, cross-site GETs, body size, slugs that cannot become options) lives in `trust.mjs`.

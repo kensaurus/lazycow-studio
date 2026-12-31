@@ -715,7 +715,55 @@ class InstagramReel(InstagramStory):
         return out, notes
 
 
-COLLECTORS: dict[str, Collector] = {c.network: c for c in (YouTube(), Facebook(), Bluesky(), InstagramStory(), PhotoStory(), InstagramReel())}
+class XPosts(Collector):
+    """X through its paid API (studio.connectors.x), only while that is connected. Without it a post's numbers are read in
+    your Chrome or typed in, as before."""
+    network, name = "x", "X"
+    _known: tuple | None = None
+
+    @staticmethod
+    def _id(post: dict) -> str | None:
+        rid = str(post.get("remote_id") or "")
+        m = re.search(r"/status/(\d{6,25})", str(post.get("url") or ""))
+        return rid if re.fullmatch(r"\d{6,25}", rid) else m.group(1) if m else None
+
+    def ready(self):
+        from studio.connectors import x
+
+        # Asked once per post: the sealed files are opened again only after they changed.
+        files = tuple((str(s.path), s.path.stat().st_mtime_ns, s.path.stat().st_size) if s.path.exists() else None for s in (x.APP, x.SESSION))
+        if not self._known or self._known[0] != files:
+            self._known = (files, x.status())
+        st = self._known[1]
+        return (True, "") if st["connected"] else (False, st["error"] or "X is not connected (Accounts › X)")
+
+    def covers(self, post: dict) -> bool:
+        return self._id(post) is not None and self.ready()[0]
+
+    def fetch(self, posts):
+        from studio.connectors import x
+
+        ids = {p["id"]: self._id(p) for p in posts}
+        try:
+            got = x.numbers(sorted({i for i in ids.values() if i}))
+        except RuntimeError as err:
+            raise PerfError(f"X: {err}", "network", 502) from err
+        out, notes, self.gone = [], [], []
+        for p in posts:
+            m = got.get(ids[p["id"]] or "")
+            if not m:
+                self.gone.append(p["id"])
+                notes.append(f"X: {p['slug']} was not found (deleted?).")
+                continue
+            n = {k: _int(m.get(k)) or 0 for k in ("like_count", "reply_count", "retweet_count", "quote_count", "bookmark_count")}
+            numbers = {"likes": n["like_count"], "comments": n["reply_count"], "shares": n["retweet_count"] + n["quote_count"], "saves": n["bookmark_count"]}
+            if m.get("impression_count") is not None:
+                numbers["views"] = _int(m["impression_count"]) or 0
+            out.append({"post": p, "numbers": numbers, "extra": {"reposts": n["retweet_count"], "quotes": n["quote_count"]}, "remote_id": ids[p["id"]]})
+        return out, notes
+
+
+COLLECTORS: dict[str, Collector] = {c.network: c for c in (YouTube(), Facebook(), Bluesky(), InstagramStory(), PhotoStory(), InstagramReel(), XPosts())}
 
 
 def collected(post: dict) -> bool:
@@ -867,6 +915,7 @@ def collect(req: dict | None = None) -> dict:
     stored, skipped, problems, manual, notes = [], [], [], [], list(found)
     by_net: dict[str, list[dict]] = {}
     since = account_since(_posts())
+    gone: dict[str, str] = dict(st.get("gone") or {})
     for p in posts:
         mine = have.get(p["id"], [])
         if not collected(p):
@@ -878,6 +927,8 @@ def collect(req: dict | None = None) -> dict:
             continue
         due = _story_due if p["network"] in ("instagram-story", "photo-story") else _due
         why = due(p, [r for r in mine if r["source"] == "api"], now, fresh)
+        if why and not fresh and gone.get(str(p["id"])) == checkpoint(p["age_h"]):
+            why = None  # the network said it has no such post: asked again at the next checkpoint, not every hour
         if why:
             by_net.setdefault(p["network"], []).append({**p, "why": why})
         else:
@@ -898,6 +949,7 @@ def collect(req: dict | None = None) -> dict:
             problems.append({"network": net, "error": _scrub(f"{col.name}: {type(err).__name__}: {err}"), "code": "bug"})
             continue
         notes.extend(net_notes)
+        gone |= {str(p["id"]): checkpoint(p["age_h"]) for p in rows if p["id"] in getattr(col, "gone", ())}
         for g in got:
             try:
                 row = store(g["post"], g["numbers"], "api", at=now, extra=g.get("extra"), remote_id=g.get("remote_id"))
@@ -913,7 +965,7 @@ def collect(req: dict | None = None) -> dict:
         last.pop(net, None)
     for x in problems:
         last[x["network"]] = {"error": x["error"], "code": x.get("code"), "at": now.isoformat(timespec="seconds")}
-    st.update(last_run=time.time(), last_at=now.isoformat(timespec="seconds"), problems=last)
+    st.update(last_run=time.time(), last_at=now.isoformat(timespec="seconds"), problems=last, gone=gone)
     _state_path().write_text(json.dumps(st), encoding="utf-8")
     return {"ran": True, "at": now.isoformat(timespec="seconds"), "read": len(stored), "stored": stored, "skipped": skipped,
             "problems": problems, "notes": notes, "needsNumbers": manual,
@@ -1377,6 +1429,12 @@ def account_since(posts: list[dict], saved: dict | None = None) -> dict[str, dat
     return out
 
 
+def _pause_ends(at: list[datetime]) -> datetime:
+    """When the EARN_DAYS before it first hold fewer than EARN_POSTS of these posts (sorted, booked ones included)."""
+    month = timedelta(days=EARN_DAYS)
+    return next(t for t in (a + month for a in at) if sum(t - month < b <= t for b in at) < EARN_POSTS)
+
+
 def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | None = None) -> dict:
     """Per network, over the posts that went out in the last `days`: how many are out and measured, views and reactions
     (the latest reading of each post), how many got nothing, the best post, and a plain verdict:
@@ -1394,8 +1452,11 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
     fresh = account_since(posts) if since is None else {n: t for n, t in ((n, _when(v) if isinstance(v, str) else v) for n, v in since.items()) if t}
     new = lambda net: {"network": net, "out": 0, "measured": 0, "views": 0, "hasViews": False,  # noqa: E731
                        "likes": 0, "comments": 0, "shares": 0, "saves": 0, "zero": 0, "best": None, "oldestH": 0.0, "since": None, "_unseen": [0, 0]}
+    ahead: dict[str, list[datetime]] = {}  # booked posts count for the day a pause ends: they go out before it
     for p in posts:
         at = _when(p.get("at"))
+        if at and at > now and p.get("status") in ("scheduled", "queued", "planned") and int(p["id"]) not in gone:
+            ahead.setdefault(p["network"], []).append(at)
         if p.get("status") != "posted" or not at or at > now or (now - at).days > days or int(p["id"]) in gone:
             continue
         if p["network"] in fresh and at < fresh[p["network"]]:
@@ -1406,8 +1467,10 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         n = nets.setdefault(p["network"], new(p["network"]))
         n["out"] += 1
         recent = (now - at).days < EARN_DAYS
-        n["_e"] = n.get("_e") or [0, 0, 0, 0]  # posts, measured, views, reactions in the last EARN_DAYS
+        n["_e"] = n.get("_e") or [0, 0, 0, 0, 0]  # posts, measured, views, reactions, with a view count, in the last EARN_DAYS
         n["_e"][0] += recent
+        if recent:
+            n.setdefault("_at", []).append(at)
         r = latest.get(int(p["id"]))
         if not r:
             continue
@@ -1416,6 +1479,7 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
             n["_e"][1] += 1
             n["_e"][2] += int(r.get("views") or 0)
             n["_e"][3] += sum(int(r.get(k) or 0) for k in ("likes", "comments", "shares", "saves"))
+            n["_e"][4] += r.get("views") is not None
         n["oldestH"] = max(n["oldestH"], round((now - at).total_seconds() / 3600, 1))
         if not n["since"] or at < _when(n["since"]):
             n["since"] = p["at"]
@@ -1458,7 +1522,7 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         if not n["stalled"] and n["hasViews"] and n["_unseen"][0] >= MOSTLY_POSTS and n["_unseen"][1] >= MOSTLY * n["_unseen"][0]:
             n["mostly"] = {"posts": n["_unseen"][0], "zero": n["_unseen"][1]}
         n.pop("_unseen", None)
-        e = n.pop("_e", None) or [0, 0, 0, 0]
+        e, out_at = n.pop("_e", None) or [0, 0, 0, 0, 0], sorted(n.pop("_at", []))
         # Flat readings (14 Dec 2026): every one of 18 Pinterest Pins read exactly 1 save, which is the account saving
         # its own Pin to its board, not anyone seeing it; that "1 reaction a post" kept Pinterest from being paused. A
         # network with no view count whose measured posts all read the same 1 reaction has its baseline taken off.
@@ -1475,10 +1539,15 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
             n["best"] = None
             for k in ("likes", "comments", "shares", "saves"):
                 n[k] = 0
-        per = (e[2] if n["hasViews"] else max(0, e[3] - base * e[1])) / e[1] if e[1] else 0.0
-        if not n["stalled"] and e[0] >= EARN_POSTS and e[1] >= EARN_MEASURED and per < (EARN_VIEWS if n["hasViews"] else EARN_REACT):
-            n["unearned"] = {"posts": e[0], "measured": e[1], "perPost": round(per, 2), "days": EARN_DAYS,
+        # Older Pins were read before their plays could be: a post without a view count is not a post with none.
+        known = e[4] if n["hasViews"] else e[1]
+        per = (e[2] if n["hasViews"] else max(0, e[3] - base * e[1])) / known if known else 0.0
+        if not n["stalled"] and e[0] >= EARN_POSTS and known >= EARN_MEASURED and per < (EARN_VIEWS if n["hasViews"] else EARN_REACT):
+            n["unearned"] = {"posts": e[0], "measured": known, "perPost": round(per, 2), "days": EARN_DAYS,
                              "metric": "views" if n["hasViews"] else "reactions"}
+            # The day the pause ends by itself: the first with fewer than EARN_POSTS posts in the EARN_DAYS before it, booked ones
+            # counted (31 Dec 2026: "why no video on Pinterest?"; four films booked by hand moved it from 7 to 14 Jan).
+            n["again"] = _pause_ends(sorted(out_at + ahead.get(n["network"], []))).isoformat(timespec="minutes")
         # Went quiet: the trailing run of posts (each a day or more out) with nothing, after posts that were seen.
         seq = sorted(n.pop("_seq", []), key=lambda x: x[0])
         run = 0

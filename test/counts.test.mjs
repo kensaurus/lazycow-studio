@@ -61,3 +61,31 @@ test("Review gives no date on a network Plan posts has paused, and names it", ()
   assert.deepEqual([run([]).nets, run([]).paused], [["youtube", "bluesky"], []]);
   assert.deepEqual([run(["bluesky"]).nets, run(["bluesky"]).paused], [["youtube"], ["bluesky"]]);
 });
+test("a network your Chrome may not post on is a reminder, never a booking that comes back as an error (X)", async () => {
+  const src = readFileSync(new URL("07-posting.js", DIR), "utf8").replace(/\r\n/g, "\n");
+  const line = (re) => re.exec(src)[0], put = src.slice(src.indexOf("async function planPut("), src.indexOf("\n}", src.indexOf("async function planPut(")) + 2);
+  const sent = [], chans = { x: { chrome: false }, tiktok: { chrome: true }, linkedin: { chrome: false } };
+  const run = new Function("CHROME_NETS", "STUDIO_NETS", "chanOf", "chOf", "api", "post",
+    `${line(/^const chromeBooks = .*$/m)}\n${line(/^const planBooks = .*$/m)}\n${put}\nreturn { planBooks, planPut };`)(
+    { x: 365, tiktok: 9, linkedin: 90 }, ["facebook"], (n) => chans[n], (n) => n, async () => ({ channels: [] }), async (url, b) => { if (url !== "/api/package") sent.push([b.network, url]); });
+  assert.deepEqual(["youtube", "tiktok", "facebook", "x", "linkedin"].filter(run.planBooks), ["youtube", "tiktok", "facebook"]);
+  for (const net of ["tiktok", "facebook", "x", "linkedin"]) await run.planPut({ slug: "a", net, at: "2027-01-01T12:00:00+09:00" });
+  assert.deepEqual(sent, [["tiktok", "/api/helper/schedule"], ["facebook", "/api/publish"], ["x", "/api/posts/plan"], ["linkedin", "/api/posts/plan"]]);
+});
+test("a reminder is never called a booking: in the week's box, on Plan posts' button and when it is done", async () => {
+  const src = readFileSync(new URL("07-posting.js", DIR), "utf8").replace(/\r\n/g, "\n"), words = readFileSync(new URL("51-journey.js", DIR), "utf8");
+  const fn = (s) => src.slice(src.indexOf(s), src.indexOf("\n}", src.indexOf(s)) + 2), said = [], planBooks = (n) => n !== "x";
+  const env = { LANES: { pending: null, sent: [] }, planBooks, chromeBooks: () => false, STUDIO_NETS: ["facebook"], NET_NAME: {}, overview: { reels: [] }, postsLog: [], renderHome() {}, loadPosting: async () => {}, planPut: async () => {}, post: async () => {},
+    toast: (t) => said.push(t), ico: () => "", esc: (x) => x, whenText: (x) => x, reelName: (x) => x, thumb: () => "", chOf: (n) => n, netLogo: () => "", offSeason: () => false, holdsSlot: () => true, SEASON_KEY: {}, tr: (k, v) => `<${k}${v?.n != null ? ` ${v.n}` : ""}>` };
+  const m = new Function(...Object.keys(env), `${fn("function lnConfirmHtml(")}\n${fn("async function lnBook(")}\n${fn("function planWords(")}\nreturn { lnConfirmHtml, lnBook, planWords };`)(...Object.values(env));
+  for (const [net, ask, button, done] of [["x", "ln.askr", "ln.bookr", "ins.reminder"], ["facebook", "ln.ask", "ln.book", "ln.booked"]]) {
+    env.LANES.pending = { slug: "a", net, at: "2027-01-02T12:00:00+09:00" };
+    const html = m.lnConfirmHtml();
+    assert.ok(html.includes(`<${ask}>`) && html.includes(`<${button}>`), net);
+    await m.lnBook(); assert.ok(said.at(-1).includes(`<${done} ${net}>`), said.at(-1));
+  }
+  const x = { net: "x" }, f = { net: "facebook" };
+  assert.deepEqual([[f, f, x], [x, x], [f], []].map((l) => m.planWords("done", l)), ["<plan.done 2> · <plan.doner 1>", "<plan.doner 2>", "<plan.done 1>", "<plan.done 0>"]);
+  assert.deepEqual([[f, x], [x]].map((l) => m.planWords("sure", l)), ["<plan.sure 1> · <plan.gor 1>", "<plan.surer 1>"], "one yes is enough");
+  for (const k of ["ln.askr", "ln.bookr", "plan.gor", "plan.surer", "plan.doner"]) assert.equal(words.split(`"${k}": "`).length, 3, `${k}: English and Japanese`);
+});

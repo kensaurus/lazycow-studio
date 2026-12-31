@@ -16,7 +16,7 @@ import json
 import math
 import re
 import subprocess
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from studio.config import SPEC, ffprobe_bin
@@ -109,6 +109,19 @@ def near_ranch(lat: float | None, lon: float | None) -> int | None:
     return 1 if haversine_km(lat, lon, (home["lat"], home["lon"])) <= home["radiusKm"] else 0
 
 
+def video_time(stamp: str | None, now: datetime | None = None) -> str | None:
+    """A video says when it was filmed in UTC ("Z"). Some cameras (the DJI Avata) write their own clock there and call it
+    UTC, so film made this afternoon in Japan was dated tomorrow night. A video cannot come from the future: such a stamp
+    is the camera's clock, and loses its false zone. A file brought in later than the zone's hours cannot be told apart."""
+    try:
+        when = datetime.fromisoformat(str(stamp or "").replace("Z", "+00:00"))
+    except ValueError:
+        return stamp
+    if when.tzinfo is None or when <= (now or datetime.now(timezone.utc)) + timedelta(minutes=10):
+        return stamp
+    return when.replace(tzinfo=None).isoformat(timespec="seconds")
+
+
 def probe_video(path: Path) -> dict:
     cmd = [
         str(ffprobe_bin()),
@@ -144,7 +157,7 @@ def probe_video(path: Path) -> dict:
         "height": video.get("height"),
         "fps": round(fps, 3) if fps else None,
         "duration": float((data.get("format") or {}).get("duration") or 0) or None,
-        "captured_at": tags.get("creation_time"),
+        "captured_at": video_time(tags.get("creation_time")),
     }
 
 

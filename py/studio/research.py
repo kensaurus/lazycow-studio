@@ -53,7 +53,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from studio.config import RANCH, ROOT, SPEC, _parse_env, daily_budget, openrouter_key, project_file, ranch_data
+from studio.config import RANCH, ROOT, SPEC, _parse_env, daily_budget, openrouter_key, own_dir, project_file, ranch_data
 from studio.guard import problems as guard_problems
 from studio.providers.http import _tls, with_agent
 
@@ -99,7 +99,7 @@ class ResearchError(RuntimeError):
 
 def key_from() -> str | None:
     """Where the key comes from: "studio" (saved here), "computer" (set for other tools on this machine), or None."""
-    if any(_parse_env(p).get("FIRECRAWL_API_KEY", "").strip() for p in (ROOT / ".env", ROOT / ".env.local")):
+    if any(_parse_env(p).get("FIRECRAWL_API_KEY", "").strip() for p in (own_dir(ROOT) / ".env", own_dir(ROOT) / ".env.local")):
         return "studio"
     return "computer" if os.environ.get("FIRECRAWL_API_KEY", "").strip() else None
 
@@ -108,7 +108,7 @@ def api_key() -> str:
     """The studio's own key wins: .env (what Settings › AI saves), then .env.local, read fresh each call.
     The environment's FIRECRAWL_API_KEY is only the fallback: a machine-wide one set for other tools (an MCP
     server, a CLI) must not shadow the key saved here. (Unlike STUDIO_* settings, where the shell wins.)"""
-    for p in (ROOT / ".env", ROOT / ".env.local"):
+    for p in (own_dir(ROOT) / ".env", own_dir(ROOT) / ".env.local"):
         v = _parse_env(p).get("FIRECRAWL_API_KEY", "").strip()
         if v:
             return v
@@ -1420,7 +1420,7 @@ def _drafts() -> Path:
         from studio.config import DATA, RANCH_BRAND, RANCH_DRIVE
 
         day = RANCH_BRAND.get("draftsDay", "")
-        return Path(os.environ.get("STUDIO_DRAFTS", str(RANCH_DRIVE / "drafts" / day if RANCH_DRIVE else DATA / "drafts")))
+        return Path(os.environ.get("STUDIO_DRAFTS") or str(RANCH_DRIVE / "drafts" / day if RANCH_DRIVE else DATA / "drafts"))
 
 
 # Sites' own back-office pages, kept in the log as proof of a booking: only the signed-in owner can open them.

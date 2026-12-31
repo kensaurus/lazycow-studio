@@ -46,9 +46,7 @@ export const SIGNIN = {
 export const RECIPES = {
   bluesky: { url: (text) => `https://bsky.app/intent/compose?text=${encodeURIComponent(text)}`, textInUrl: true,
     pick: [/メディアを追加|Add media/i], signin: /bsky\.app\/?$|\/login/ },
-  // X's composer since 27 Nov 2026: a <textarea> and an unnamed file input in the dialog (scheduleX); the old names stay as a fallback.
-  x: { url: () => "https://x.com/compose/post", text: '[role="dialog"] :is(textarea, [data-testid="tweetTextarea_0"])',
-    input: '[role="dialog"] input[type="file"], [data-testid="fileInput"]', signin: /\/login|\/i\/flow|\/i\/jf\/onboarding/ },
+  x: { signin: /\/login|\/i\/flow|\/i\/jf\/onboarding/ },  // only to read numbers: nothing is written on X's website
   threads: { url: () => "https://www.threads.com/", open: [/^(作成|Create|新しいスレッド|New thread)$/], pick: [/メディアを添付|Attach media/i], signin: /login/ },
   linkedin: { open: [/^(投稿を開始|Start a post|Create)$/], pick: [/動画|メディアを追加|Add media|Video/i], signin: /\/login|\/uas\/|authwall/ },
   tiktok: { url: () => "https://www.tiktok.com/tiktokstudio/upload", text: '[contenteditable="true"]', signin: /\/login/ },
@@ -634,9 +632,6 @@ export function dayIn(at, timeZone) {
 const addDays = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 
 /** What each site shows once the time is set, so the helper can check it before pressing. */
-export function xLabel(p) {
-  return `Will send on ${p.weekday}, ${MON[p.month - 1]} ${p.day}, ${p.year} at ${p.hour12}:${pad(p.minute)} ${p.ampm.toUpperCase()}`;
-}
 export function tiktokLabels(p) {
   return { date: `${p.year}年${p.month}月${p.day}日`, time: `${pad(p.hour)}:${pad(p.minute)}` };
 }
@@ -1068,15 +1063,6 @@ async function until(check, timeout, every = 1000) {
     await sleep(every);
   }
 }
-/* A <select>: pick the option whose value or label is one of the wanted ones. */
-async function chooseOption(page, sel, wants) {
-  const el = page.locator(sel).first();
-  const opts = await el.evaluate((s) => [...s.options].map((o) => ({ value: o.value, label: (o.textContent || "").trim() })));
-  const norm = (x) => String(x).trim().toLowerCase();
-  const hit = opts.find((o) => wants.some((w) => norm(o.value) === norm(w))) || opts.find((o) => wants.some((w) => norm(o.label) === norm(w)));
-  if (!hit) throw Object.assign(new Error(`the time picker has no ${wants[0]}`), { plain: true });
-  await el.selectOption(hit.value);
-}
 async function typeLines(page, lines, { closeTags = false, rest = 0 } = {}) {
   for (let i = 0; i < lines.length; i++) {
     if (lines[i]) await page.keyboard.insertText(lines[i]);
@@ -1092,111 +1078,6 @@ const fail = (message, proof = null) => ({ state: "failed", message, proof });
 /** The last button was pressed and the site did not say what came of it: the booking may stand (handOver keeps it so). */
 const unsure = (message) => ({ ...fail(message), unsure: true });
 const NAMES = { facebook: "Facebook", x: "X", tiktok: "TikTok", gbp: "Google Maps", pinterest: "Pinterest", linkedin: "LinkedIn", "line-oa": "LINE" };
-
-/* ---------- X: https://x.com/compose/post ---------- */
-/* 27 Nov 2026 X changed its composer: no data-testid anywhere (every X booking stopped on "locator.waitFor"), a plain
-   <textarea>, a file input with no name, "Schedule post" opening a calendar (a button per day, "Sunday, November 29,
-   2026"; "Next month") and a list of times in 15-minute steps ("8:30 PM", role=option) with a time box beside it, a
-   "Schedule" button that sets the time, and an upload state only in the post box's aria-labels ("<file>: Uploading",
-   "<file>: Processing media", none once ready; "Remove <file>" while attached), read in the box alone because the
-   timeline behind it has media labels of its own. The helper also waits for the Schedule button to be pressable. The
-   old names are kept as a fallback in case X goes back. English UI, as xLabel. */
-const X_BOX = ':is(textarea, [data-testid="tweetTextarea_0"])';
-const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-/** X's calendar label for a day and its list label for a time: {day: "Sunday, November 29, 2026", time: "8:30 PM"}. */
-export function xPicker(p) {
-  return { day: `${WEEKDAY[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()]}, ${MONTH[p.month - 1]} ${p.day}, ${p.year}`,
-    time: `${p.hour12}:${pad(p.minute)} ${p.ampm.toUpperCase()}`, clock: `${pad(p.hour)}:${pad(p.minute)}` };
-}
-/** Whether X's post box shows `file` attached and done: the old "<name>: Ready", or the new controls ("Remove <name>",
-    or a box that names no file, "Remove media") with no upload state ("<name>: Uploading", "…: Processing media"). */
-export function xUploaded(labels, file) {
-  const name = String(file || "").split(/[\\/]/).pop();  // X names the file, never its folder (a Windows path once never matched)
-  if (labels.some((l) => l === `${name}: Ready`)) return true;
-  const attached = labels.some((l) => l === `Remove ${name}` || l === "Remove media");
-  const busy = labels.some((l) => l.startsWith(`${name}: `) || /(^|:\s*)(Uploading|Processing)\b/i.test(l) || /\d+%/.test(l));
-  return attached && !busy;
-}
-async function scheduleX(page, { file, text, at, timeZone, rehearse, step }) {
-  const p = localParts(at, timeZone);
-  const want = xLabel(p);
-  // X nests [role=dialog] elements: wait on the text box itself and use the innermost dialog that holds it.
-  await page.locator(`[role="dialog"] ${X_BOX}`).first().waitFor({ state: "visible", timeout: 30000 });
-  const dlg = page.locator('[role="dialog"]').filter({ has: page.locator(X_BOX) }).last();
-  const box = dlg.locator(X_BOX).first();
-  step("attaching the video", 2);
-  await attachFile(dlg.locator('input[type="file"]').first(), file);
-  step("writing the text", 3);
-  await box.click();
-  await typeLines(page, text.split("\n"), { closeTags: true });
-  const firstLine = text.split("\n").find((l) => l.trim())?.trim().slice(0, 20) || "";
-  const typed = await box.evaluate((e) => (e.tagName === "TEXTAREA" ? e.value : e.innerText)).catch(() => "");
-  if (firstLine && !typed.includes(firstLine)) return fail("X: the text did not land in the post box, so nothing was scheduled. The window stays open; check it there.");
-  step(`setting ${want.replace("Will send on ", "")}`, 4);
-  await dlg.locator('[aria-label="Schedule post"], [data-testid="scheduleOption"]').first().dispatchEvent("click");
-  const pick = xPicker(p);
-  const day = page.locator(`button[aria-label="${pick.day}"]`).first();
-  const old = page.locator("#SELECTOR_1");
-  // Wait for the calendar, not for the day: it opens on this month, so a later month's day is not there yet (30 Nov:
-  // a 13 Dec booking timed out here on the November page before the paging below could run).
-  const calendar = page.locator('button[aria-label="Next month"]');
-  await day.or(old).or(calendar).first().waitFor({ timeout: 15000 });
-  if (await old.count()) {  // the picker before 27 Nov 2026: six <select>s and a confirm button
-    await chooseOption(page, "#SELECTOR_1", [String(p.month), MONTH[p.month - 1], MON[p.month - 1]]);
-    await chooseOption(page, "#SELECTOR_2", [String(p.day), pad(p.day)]);
-    await chooseOption(page, "#SELECTOR_3", [String(p.year)]);
-    await chooseOption(page, "#SELECTOR_4", [String(p.hour12), pad(p.hour12)]);
-    await chooseOption(page, "#SELECTOR_5", [String(p.minute), pad(p.minute)]);
-    await chooseOption(page, "#SELECTOR_6", [p.ampm, p.ampm.toUpperCase()]);
-    await sleep(500);
-    await page.locator('[data-testid="scheduledConfirmationPrimaryAction"]').first().dispatchEvent("click");
-  } else {
-    // A later month: page forward. A month's grid also shows the next month's first days, greyed out (27 Nov: "no
-    // Wednesday, December 2" from the November page), so a greyed-out day pages forward too.
-    for (let i = 0; i < 14 && (!(await day.count()) || await day.isDisabled().catch(() => true)); i++) {
-      await page.locator('button[aria-label="Next month"]').first().dispatchEvent("click");
-      await sleep(300);
-    }
-    if (!(await day.count()) || await day.isDisabled()) return fail(`X's calendar has no ${pick.day} to pick, so nothing was scheduled. The window stays open.`);
-    await day.dispatchEvent("click");
-    const opt = page.getByRole("option", { name: pick.time, exact: true }).first();
-    if (await opt.count()) await opt.dispatchEvent("click");
-    else await page.locator('input[type="time"]').first().fill(pick.clock);  // not on the 15-minute list
-    await sleep(500);
-    const picker = page.locator('[role="dialog"]').filter({ has: page.locator(`button[aria-label="${pick.day}"]`) }).last();
-    await picker.getByRole("button", { name: "Schedule", exact: true }).first().dispatchEvent("click");
-  }
-  await sleep(800);
-  const dialogs = async () => (await page.locator('[role="dialog"]').allInnerTexts().catch(() => [])).join("\n");
-  if (!(await dialogs()).includes(want)) return fail(`X did not show "${want}" after the time was set, so nothing was scheduled. The window stays open.`);
-  step("waiting for the video to upload", 5);
-  const name = file.split(/[\\/]/).pop();
-  // Only the post box's own labels: the timeline behind it has videos and media of its own (27 Nov: "View media").
-  const labels = () => dlg.evaluate((d) => [...d.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label") || "")).catch(() => []);
-  const pressable = () => dlg.locator('[data-testid="tweetButton"], button').filter({ hasText: /^Schedule$/ }).last().isEnabled().catch(() => false);
-  const t0 = Date.now();
-  if (!(await until(async () => xUploaded(await labels(), name) && await pressable(), 5 * 60e3, 2000))) {
-    const shown = (await labels()).filter((l) => !/^(More|Add (GIF|emoji|poll|location)|Generate image|Content Disclosures|Choose audience|Who can reply|Close|Drafts|Schedule post)/.test(l)).slice(0, 8).join(" · ");
-    return fail(`X: the video did not finish uploading within 5 minutes, so nothing was scheduled (Schedule ${await pressable() ? "could be pressed" : "was greyed out"}). The window stays open.${shown ? ` The post box shows: ${shown}` : ""}`);
-  }
-  const btn = (await dlg.locator('[data-testid="tweetButton"]').count())
-    ? dlg.locator('[data-testid="tweetButton"]').first() : dlg.getByRole("button", { name: "Schedule", exact: true }).last();
-  const label = (await btn.innerText().catch(() => "")).trim();
-  if (!/^schedule$/i.test(label)) return fail(`X's button says "${label || "nothing"}", not "Schedule", so it was not pressed (it would post now). The window stays open.`);
-  if (!(await dialogs()).includes(want)) return fail(`X no longer shows "${want}", so it was not pressed. The window stays open.`);
-  if (await btn.isDisabled().catch(() => false)) return fail("X's Schedule button is greyed out, so it was not pressed. The window stays open.");
-  const uploadSec = Math.round((Date.now() - t0) / 1000);
-  if (rehearse) return { state: "rehearsed", message: `X: ready to schedule for ${want.replace("Will send on ", "")} (your time), the video ready after ${uploadSec} s. Rehearsal: Schedule was not pressed.`, proof: { shown: want, uploadSec } };
-  step("pressing Schedule", 6);
-  await btn.dispatchEvent("click");
-  const gone = await until(async () => (await page.locator(`[role="dialog"] ${X_BOX}`).count()) === 0, 90000);
-  if (!gone) return unsure("X: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the helper window before trying again.");
-  step("checking the scheduled list", 7);
-  const proofUrl = "https://x.com/compose/post/unsent/scheduled";
-  await page.goto(proofUrl, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
-  const seen = firstLine ? await until(() => shows(page, firstLine.slice(0, 12)), 15000) : false;
-  return { state: "scheduled", message: `X: scheduled for ${onSite(at, want.replace("Will send on ", ""))}.`, proof: { url: proofUrl, shown: want, seen } };
-}
 
 /* ---------- TikTok: https://www.tiktok.com/tiktokstudio/upload (Japanese UI) ---------- */
 /* A new TikTok account asks twice, once each (24 Nov 2026, the owner's new account): "コンテンツの自動チェックをオンにしますか？"
@@ -1939,7 +1820,7 @@ export function pinterestBoard(slugOrFile) {
 /** TITLE: / DESCRIPTION: / LINK: out of a pinterest post.txt (a plain text is all description). */
 export function pinterestParts(text) {
   const s = String(text || "").replace(/\r/g, "");
-  const title = (s.match(/^TITLE:\s*(.+)$/m) || [])[1]?.trim() || "";
+  const title = ((s.match(/^TITLE:\s*(.+)$/m) || [])[1] || "").replace(/\s*#shorts\b/gi, "").trim();  // that tag is YouTube's
   const link = (s.match(/^LINK:\s*(\S+)/m) || [])[1] || "";
   const d = s.match(/DESCRIPTION:\s*\n([\s\S]*?)(?:\n\s*LINK:|$)/);
   const description = (d ? d[1] : title ? "" : s).trim();
@@ -2066,7 +1947,7 @@ async function schedulePinterest(page, { file, text, at, extra, timeZone, rehear
   return { state: "scheduled", message: `Pinterest: scheduled on "${board}" for ${onSite(at, (L.date) + " " + (L.time))}.`, proof: { url: page.url(), shown: `${L.date} ${L.time}`, board } };
 }
 
-const SCHEDULE_URL = { pinterest: "https://www.pinterest.com/pin-creation-tool/", x: "https://x.com/compose/post", tiktok: "https://www.tiktok.com/tiktokstudio/upload", "line-oa": "https://manager.line.biz/", linkedin: "https://www.linkedin.com/feed/" };
+const SCHEDULE_URL = { pinterest: "https://www.pinterest.com/pin-creation-tool/", tiktok: "https://www.tiktok.com/tiktokstudio/upload", "line-oa": "https://manager.line.biz/", linkedin: "https://www.linkedin.com/feed/" };
 
 /** Schedule one post end to end. at: ISO with its zone (e.g. 2026-11-13T19:00+09:00). X and TikTok are set in
     the browser's own clock (the helper converts), Google Maps in the listing's (the time as written).
@@ -2142,7 +2023,7 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
     const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => null)
       || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const args = { home, file, text: String(text || "").replace(/\s+$/, ""), at, extra, timeZone, rehearse, step };
-    const run = network === "x" ? scheduleX(page, args) : network === "tiktok" ? scheduleTikTok(page, args)
+    const run = network === "tiktok" ? scheduleTikTok(page, args)
       : network === "line-oa" ? scheduleLine(page, args) : network === "linkedin" ? scheduleLinkedIn(page, args)
       : network === "pinterest" ? schedulePinterest(page, args) : scheduleGbp(page, args);
     const r = await capped(run, SCHEDULE_LIMIT_MS, `stopped after ${Math.round(SCHEDULE_LIMIT_MS / 60e3)} minutes without finishing`);
@@ -2165,56 +2046,12 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
 /* ----------------------------------------------------------------------------------------------------
    Taking one booking back off a site (to replace it with a newer render). The studio books one post per
    network per day, so a booking is found by its exact time slot; anything but exactly one match is refused.
-   X: the Scheduled list (compose/post/unsent/scheduled) › Edit › tick the one row › Delete › confirm.
    ---------------------------------------------------------------------------------------------------- */
-export const UNSCHEDULERS = ["x", "tiktok"];
+export const UNSCHEDULERS = ["tiktok"];  // never X: its rules forbid a script that changes anything on its website
 /* Sites load slowly at times (TikTok Studio often takes over 45 s): one more try before giving up. */
 async function gotoTwice(page, url) {
   try { await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 }); }
   catch { await sleep(3000); await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 }); }
-}
-const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/* Scheduled posts listed for one time: rows named by their time (the old list), or, since X's 27-29 Nov 2026 list (each
-   row an unnamed overlay button), the "Will send on …" text itself; the larger count wins. */
-async function xRowCount(page, want, rowRx) {
-  const named = await page.getByRole("button", { name: rowRx }).count().catch(() => 0);
-  const shown = await page.evaluate((w) => [...document.querySelectorAll("[role=dialog] *")]
-    .filter((e) => !e.children.length && e.textContent.trim() === w).length, want).catch(() => 0);
-  return Math.max(named, shown);
-}
-async function unscheduleX(page, { at, timeZone, step }) {
-  const list = "https://x.com/compose/post/unsent/scheduled";
-  const want = xLabel(localParts(at, timeZone));
-  const rowRx = new RegExp("^" + escRx(want) + "(\\s|$)");
-  step(`finding the post for ${want.replace("Will send on ", "")}`, 2);
-  await gotoTwice(page, list);
-  await page.getByRole("button", { name: /^Edit$|^編集$/ }).first().waitFor({ timeout: 20000 }).catch(() => {});
-  await sleep(1500);
-  const rows = await xRowCount(page, want, rowRx);
-  if (rows === 0) return { state: "gone", message: `X: nothing is scheduled for ${want.replace("Will send on ", "")}; nothing to remove.` };
-  if (rows > 1) return fail(`X: ${rows} posts are scheduled for ${want.replace("Will send on ", "")}, so none was removed. Remove the right one on X.`);
-  step("selecting it", 3);
-  await page.getByRole("button", { name: /^Edit$|^編集$/ }).first().click();
-  const box = page.getByRole("checkbox", { name: rowRx });
-  await box.first().waitFor({ timeout: 15000 });
-  if ((await box.count()) !== 1) return fail("X: the post could not be singled out in the list, so nothing was removed.");
-  await box.first().click();
-  step("deleting it", 4);
-  const del = page.getByRole("button", { name: /^(Delete|削除)$/ });
-  await del.first().waitFor({ timeout: 10000 });
-  await del.first().click();
-  // X asks again in a second dialog. Since 27-29 Nov 2026 it is "Discard unsent posts … This can't be undone" with a plain
-  // Delete button and no test id; the old confirmation sheet (data-testid) is kept as a fallback.
-  const sheet = page.locator('[data-testid="confirmationSheetConfirm"]')
-    .or(page.getByRole("dialog").filter({ hasText: /Discard unsent|can.t be undone|破棄|元に戻せ|取り消せ/ }).getByRole("button", { name: /^(Delete|削除)$/ }));
-  if (await sheet.first().waitFor({ timeout: 8000 }).then(() => true, () => false)) await sheet.first().click();
-  step("checking the list", 5);
-  await sleep(2000);
-  await gotoTwice(page, list);
-  await sleep(3000);
-  const left = await xRowCount(page, want, rowRx);
-  if (left) return fail(`X: the post for ${want.replace("Will send on ", "")} is still listed after Delete; check X before booking again.`);
-  return { state: "removed", message: `X: removed the post scheduled for ${want.replace("Will send on ", "")}.`, proof: { url: list, shown: want } };
 }
 /* TikTok Studio › 投稿 (tiktokstudio/content): each scheduled post is a row with its time ("11月13日 午後6:00 (GMT+8)
    Singapore", or the Tokyo zone it was booked in) and a menu button whose menu has 削除. The row is the smallest element
@@ -2321,11 +2158,10 @@ export async function unschedule({ home, network, at, onStep = () => {} }) {
   const page = await c.newPage();
   try {
     await page.bringToFront().catch(() => {});
-    await gotoTwice(page, network === "tiktok" ? "https://www.tiktok.com/tiktokstudio/content" : SCHEDULE_URL[network]);
+    await gotoTwice(page, "https://www.tiktok.com/tiktokstudio/content");
     await sleep(2500);
     if (await signedOut(page, RECIPES[network] || {})) return { state: "signin", message: `Sign in to ${name} ${where(network)}, then try again.`, proof: null };
-    const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => null) || Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const r = network === "tiktok" ? await unscheduleTikTok(page, { at, step }) : await unscheduleX(page, { at, timeZone, step });
+    const r = await unscheduleTikTok(page, { at, step });
     await page.close().catch(() => {});
     return r;
   } catch (err) {
@@ -2523,7 +2359,7 @@ async function readX(page, items) {
     if (handle) return handle;
     await page.goto("https://x.com/home", { waitUntil: "domcontentloaded", timeout: 45000 });
     // Wait for the side bar instead of a fixed 3 s, and fall back to the account button's "@name". 30 Nov: X dropped
-    // the side bar's data-testid names, so the profile link is also found by its label (English UI, as xLabel).
+    // the side bar's data-testid names, so the profile link is also found by its label (English UI).
     const link = page.locator('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"]').first();
     const switcher = page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first();
     await link.or(switcher).first().waitFor({ timeout: 20000 }).catch(() => {});
@@ -2625,11 +2461,18 @@ export function pinIdOf(it) {
     "TITLE: " prefix allowed). Spaces are ignored and the first 40 letters must match (30 Nov: two titles shared their first 20); more than one match is no match
     (two reels can share an opening). Pure, for tests. */
 export function pinByTitle(pins, hint) {
-  const norm = (s) => String(s || "").replace(/^TITLE:\s*/i, "").replace(/\s+/g, "");
+  const norm = (s) => String(s || "").replace(/^TITLE:\s*/i, "").replace(/\s+/g, "").replace(/#shorts$/i, "");  // older Pins still end in it
   const want = norm(hint).slice(0, 40);
   if (want.length < 8) return null;
   const hits = (pins || []).filter((p) => norm(p.title).startsWith(want));
   return hits.length === 1 ? hits[0].id : null;
+}
+/** A Pin's numbers. The owner's own statistics (31 Dec 2026: 24 Pins shown 423 times and played 30) count plays, and saves
+    without the account's own save to its board, which the public count holds. A picture has no plays: no view count. */
+export function pinNumbers(d) {
+  const own = d?.own;
+  const n = { views: own && d.video ? own.video_views : undefined, saves: own && Number.isFinite(own.save) ? own.save : d?.saves, comments: d?.comments, shares: d?.shares };
+  return Object.fromEntries(Object.entries(n).filter(([, v]) => Number.isFinite(v)));
 }
 async function readPinterest(page, items, account = "") {
   const out = [];
@@ -2667,11 +2510,12 @@ async function readPinterest(page, items, account = "") {
         const q = `/resource/PinResource/get/?source_url=${encodeURIComponent(`/pin/${id}/`)}&data=${encodeURIComponent(JSON.stringify({ options: { id, field_set_key: "detailed" }, context: {} }))}`;
         const r = await fetch(q, { headers: { accept: "application/json", "x-pinterest-pws-handler": "www/pin/[id].js" } });
         const p = (await r.json())?.resource_response?.data || {};
-        return { id: String(p.id || ""), saves: p.aggregated_pin_data?.aggregated_stats?.saves ?? p.repin_count, comments: p.comment_count, shares: p.share_count };
+        return { id: String(p.id || ""), own: p.creator_analytics?.all_time || null,
+          video: Boolean(p.videos) || (p.story_pin_data?.pages || []).some((g) => (g.blocks || []).some((b) => /video/.test(b.type || b.block_type || ""))),
+          saves: p.aggregated_pin_data?.aggregated_stats?.saves ?? p.repin_count, comments: p.comment_count, shares: p.share_count };
       }, id);
       if (d.id !== id) { out.push({ ...it, state: "missing", message: "Pinterest: the pin did not answer (deleted, or not this account's)." }); continue; }
-      const numbers = Object.fromEntries(Object.entries({ saves: d.saves, comments: d.comments, shares: d.shares }).filter(([, v]) => Number.isFinite(v)));
-      out.push({ ...it, state: "read", numbers, remote_id: id, page: url });
+      out.push({ ...it, state: "read", numbers: pinNumbers(d), remote_id: id, page: url });
     } catch (err) { out.push({ ...it, state: "failed", message: `Pinterest: ${String(err.message || err).split("\n")[0]}` }); }
   }
   return out;

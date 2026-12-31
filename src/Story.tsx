@@ -34,7 +34,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { lineBox, rowFont, seriesBox, storyLayout } from "../shared/story-layout.mjs";
+import { lineBox, rowFont, seriesBox, storyLayout, uprightUnits } from "../shared/story-layout.mjs";
 import { endingOf, enFont, kitOf, motionOf, paletteOf, useKitFonts, type Ending, type Kit, type Motion, type Palette } from "./typekit";
 import { spokenStates } from "../shared/spoken.mjs";
 import {
@@ -43,13 +43,14 @@ import {
   LoopTailCtx, cutFrames, isMoveLook, parseMeter, strikeAt, type Kicker, type Look, type Recipe,
 } from "./looks";
 import { LOOP_FRAMES, headlineAlpha } from "../shared/looks.mjs";
+import { Unit, type Place } from "./upright";
 
 /* Word-by-word captions: the word being said is warm amber, words still to come are dimmed, said words are paper. */
 const SAYING = "#f4c66b";
 const sayStyle = (state: string | undefined, accent = SAYING): React.CSSProperties =>
   state === "now" ? { color: accent } : state === "next" ? { opacity: 0.58 } : {};
 /* A reel's type pairing, colours and word motion (src/typekit.ts, shared/type-kits.json); the house ones by default. */
-type Dress = { k: Kit; p: Palette; m: Motion };
+type Dress = { k: Kit; p: Palette; m: Motion; natural?: boolean };
 const DressCtx = React.createContext<Dress>({ k: kitOf(), p: paletteOf(), m: motionOf() });
 const useDress = () => React.useContext(DressCtx);
 /** A line's text with each character styled by whether the voice has said it (plain text when not spoken). */
@@ -140,6 +141,8 @@ export type StoryProps = {
   motion?: string | null;
   /** How the name closes the reel (shared/type-kits.json endings); missing = in the middle. */
   ending?: string | null;
+  /** The grade "As it was filmed": no shade over the lower half, and a sky that darkens softly behind the headline. */
+  natural?: boolean;
   /** How the words sit on screen (py/studio/premise.py TEXTS): captions (the headline, then lines replacing each
    *  other), single (the headline held, no lines), stack (lines stay and build a list), topline (one plain line at the
    *  top, like a phone's text tool). Missing = captions. */
@@ -233,15 +236,19 @@ const LayerTrack: React.FC<{ layers: StoryLayer[] }> = ({ layers }) => {
   );
 };
 
-/** A soft dark pool behind words, so they hold on snow and sky. Not a box: it fades to nothing. */
-const Scrim: React.FC<{ x: number; y: number; w: number; h: number; alpha: number; strength?: number }> = ({ x, y, w, h, alpha, strength = 0.5 }) => (
+/**
+ * A soft dark pool behind words, so they hold on snow and sky. Not a box: it fades to nothing.
+ * wide: behind one upright column in a film shown as it was filmed. The usual pool is as narrow as the column and stands far
+ * out above it, which is a grey streak on a bright sky (31 Dec 2026).
+ */
+const Scrim: React.FC<{ x: number; y: number; w: number; h: number; alpha: number; strength?: number; wide?: boolean }> = ({ x, y, w, h, alpha, strength = 0.5, wide = false }) => (
   <div
     style={{
       position: "absolute",
-      left: x - w * 0.25,
-      top: y - h * 0.35,
-      width: w * 1.5,
-      height: h * 1.7,
+      left: x - w * (wide ? 2.5 : 0.25),
+      top: y - h * (wide ? 0.2 : 0.35),
+      width: w * (wide ? 6 : 1.5),
+      height: h * (wide ? 1.4 : 1.7),
       background: `radial-gradient(ellipse at 50% 50%, rgba(10,12,8,${strength}) 0%, rgba(10,12,8,${strength * 0.6}) 38%, rgba(10,12,8,0) 70%)`,
       opacity: alpha,
       pointerEvents: "none",
@@ -295,12 +302,21 @@ const strikeBar = (vertical: boolean, p: number): React.CSSProperties => ({
     : { top: "58%", left: "-4%", height: "0.1em", width: "108%", marginTop: "-0.05em", transformOrigin: "0 50%", transform: `rotate(-1.5deg) scaleX(${p})` }),
 });
 
+/** Behind words on a picture that stays as it was filmed: darkest at the words, less towards the edge they stand
+ *  near (a blue sky stays blue), and gone just past them. Only for words up there or down there: from the middle it would darken half the picture (then: Scrim). */
+const nearEdge = (from: number, to: number, height: number) => to < height * 0.46 || from > height * 0.6;
+const Fall: React.FC<{ from: number; to: number; height: number; alpha: number }> = ({ from, to, height, alpha }) => {
+  const top = to < height * 0.46, at = (y: number) => Math.round((100 * (top ? y : height - y)) / height);
+  const mid = at((from + to) / 2), end = Math.min(100, at(top ? to : from) + 14);
+  return <AbsoluteFill style={{ opacity: alpha, background: `linear-gradient(${top ? 180 : 0}deg, rgba(10,12,8,0.12) 0%, rgba(10,12,8,0.32) ${mid}%, rgba(10,12,8,0) ${end}%)` }} />;
+};
+
 const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = ({ beat, style, strike = false }) => {
   const { width, height, fps } = useVideoConfig();
   const frame = useCurrentFrame();
   // Whole from frame 0 when it starts there (no fade, no letters arriving), and back over the loop ending.
   const { alpha, live, shown } = headlineAlpha(beat, frame, fps, { tail: React.useContext(LoopTailCtx) });
-  const { k, p, m } = useDress();
+  const { k, p, m, natural } = useDress();
   if (!live) return null;
   const columns = beat.ja.split("\n");
   const L = storyLayout(width, height, columns, style);
@@ -315,7 +331,8 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = 
   let at = 0;  // code point index in beat.ja (line breaks count), for the spoken state
   return (
     <>
-      <Scrim x={L.hook.x} y={L.hook.y} w={L.hook.w} h={L.hook.h} alpha={alpha} strength={0.42} />
+      {natural && nearEdge(L.hook.y, L.hook.y + L.hook.h, height) ? <Fall from={L.hook.y} to={L.hook.y + L.hook.h} height={height} alpha={alpha} />
+        : <Scrim x={L.hook.x} y={L.hook.y} w={L.hook.w} h={L.hook.h} alpha={alpha} strength={0.42} wide={natural && L.vertical} />}
       {beat.en ? <Scrim x={L.hookEn.x} y={L.hookEn.y} w={L.hookEn.w} h={L.hookEn.h * 0.7} alpha={alpha} strength={0.5} /> : null}
       <div
         style={{
@@ -339,9 +356,9 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = 
         {columns.map((col, c) => (
           <div key={c} style={m === "wipe" && !shown ? { clipPath: wipeClip(frame, startFrame + 4 + c * 7, L.vertical) } : undefined}>
             <span style={{ position: "relative", display: "inline-block" }}>
-            {[...col].map((ch, j) => {
-              const state = said?.[at + j];
-              if (j === [...col].length - 1) at += [...col].length + 1;
+            {uprightUnits(col, L.vertical).map((ch: Place, j: number, units: Place[]) => {
+              const state = said?.[at];
+              at += [...ch.t].length + (j === units.length - 1 ? 1 : 0);
               const arrive = letterIn(m, frame, startFrame + 4, index++, c);
               const { opacity, transform, filter } = shown ? { opacity: 1, transform: undefined, filter: undefined } : arrive;
               return (
@@ -356,7 +373,7 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = 
                     filter,
                   }}
                 >
-                  {ch}
+                  <Unit u={ch} />
                 </span>
               );
             })}
@@ -464,8 +481,8 @@ const Line: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
 const End: React.FC<{ beat: StoryBeat; handle: string; ending: Ending }> = ({ beat, handle, ending }) => {
   const { width, height } = useVideoConfig();
   const { alpha, live } = useBeatProgress(beat);
-  const { k, p } = useDress();
-  if (!live) return null;
+  const { k, p, natural } = useDress();
+  if (!live || !(beat.ja || beat.en || handle)) return null;  // no name to close with: the picture stays as it is
   const L = storyLayout(width, height);
   const big = (L.vertical ? 132 : 112) * k.enScale;
   // A registered name written as kanji then a Latin "A&B" part (the ranch's) sets the two parts on two lines.
@@ -475,11 +492,12 @@ const End: React.FC<{ beat: StoryBeat; handle: string; ending: Ending }> = ({ be
   const en = (size: number): React.CSSProperties => ({ ...enFont(k), fontSize: size, lineHeight: 1.05 });
   const at = (size: number): React.CSSProperties => ({ ...enFont(k), textTransform: undefined, fontSize: size * Math.min(1, k.enScale), letterSpacing: "0.06em" });
   // Every ending stays inside the text area; only the middle card darkens the whole picture.
+  const shade = alpha * (natural ? 0.55 : 1);  // as it was filmed: the last picture is what the film was about
   const box: React.CSSProperties = { position: "absolute", left: L.end.x, width: L.end.w, display: "flex", flexDirection: "column", color: p.text, textShadow: SHADOW, opacity: alpha };
   const low = height - (L.safe.bottom ?? L.end.y + L.end.h) + 8;
   if (ending === "sign") return (
     <>
-      <AbsoluteFill style={{ background: "linear-gradient(to top, rgba(20,22,18,0.62) 0%, rgba(20,22,18,0.38) 34%, rgba(20,22,18,0) 58%)", opacity: alpha }} />
+      <AbsoluteFill style={{ background: "linear-gradient(to top, rgba(20,22,18,0.62) 0%, rgba(20,22,18,0.38) 34%, rgba(20,22,18,0) 58%)", opacity: shade }} />
       <div style={{ ...box, bottom: low, alignItems: "flex-start" }}>
         <div style={{ width: 64, height: 3, background: p.bar, marginBottom: 18 }} />
         <div style={en(big * 0.8)}>{latin || kanji}</div>
@@ -491,7 +509,7 @@ const End: React.FC<{ beat: StoryBeat; handle: string; ending: Ending }> = ({ be
   );
   if (ending === "big") return (
     <>
-      <AbsoluteFill style={{ background: "linear-gradient(to right, rgba(20,22,18,0.6), rgba(20,22,18,0.12))", opacity: alpha }} />
+      <AbsoluteFill style={{ background: "linear-gradient(to right, rgba(20,22,18,0.6), rgba(20,22,18,0.12))", opacity: shade }} />
       <div style={{ ...box, top: L.end.y - (L.vertical ? 60 : 0), alignItems: "flex-start" }}>
         {(latin || kanji).split(/ (?=& )|(?<=&) /).map((w, i) => <div key={i} style={{ ...en(big * 1.42), lineHeight: 0.98 }}>{w}</div>)}
         <div style={{ display: "flex", alignItems: "baseline", gap: 24, marginTop: 26 }}>
@@ -625,9 +643,9 @@ const TopLine: React.FC<{ beat: StoryBeat }> = ({ beat }) => {
   );
 };
 
-export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, ending = null, textMode = null, series = null }) => {
+export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, ending = null, natural = false, textMode = null, series = null }) => {
   const { fps, width, height } = useVideoConfig();
-  const dress = React.useMemo(() => ({ k: kitOf(typeKit), p: paletteOf(palette), m: motionOf(motion) }), [typeKit, palette, motion]);
+  const dress = React.useMemo(() => ({ k: kitOf(typeKit), p: paletteOf(palette), m: motionOf(motion), natural }), [typeKit, palette, motion, natural]);
   useKitFonts(dress.k);
   const shots = width > height ? shots16x9 : shots9x16;
   const other = width > height ? shots9x16 : shots16x9;
@@ -664,12 +682,12 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
       {look === "film" ? <FilmOverlay cuts={cutFrames(shots, fps)} /> : null}
       {look === "ember" ? <EmberOverlay /> : null}
       {look === "punch" ? <PunchFlash beats={beats} /> : null}
-      <AbsoluteFill
+      {natural ? null : <AbsoluteFill
         style={{
           background:
             "linear-gradient(180deg, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 44%, rgba(0,0,0,0.5) 72%, rgba(0,0,0,0.55) 100%)",
         }}
-      />
+      />}
       {recipe === "timeline" ? <Rail shots={shots} beats={beats} style={style} /> : null}
       {recipe === "route" ? <RouteLine shots={shots} beats={beats} style={style} /> : null}
       {recipe === "report" ? <DateStamp shots={shots} beats={beats} style={style} /> : null}

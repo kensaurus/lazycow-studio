@@ -67,7 +67,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from studio import fallback, schemas
-from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data, shelf, write_private
+from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, own_dir, ranch_data, shelf, write_private
 from studio.lock import only
 from studio.onerow import one_row
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
@@ -75,7 +75,7 @@ from studio.providers import http as phttp
 from studio.providers.http import AiError, _call  # noqa: F401 - re-exported: tests patch ai._call, every provider call goes through it
 
 HOME = DATA / "ai"
-ENV_FILE = ROOT / ".env"
+ENV_FILE = own_dir(ROOT) / ".env"
 WORKFLOW = DATA / "workflow.json"   # this project's choice of provider per capability (missing: the registry's defaults)
 FAL_PRICING = "https://api.fal.ai/v1/models/pricing"
 OPENROUTER = "https://openrouter.ai/api/v1"
@@ -640,7 +640,7 @@ def master(slug: str) -> Path:
 
 
 def _mezz(slug: str) -> Path:
-    return ROOT / "public" / "mezz" / shelf(slug)
+    return own_dir(ROOT) / "public" / "mezz" / shelf(slug)
 
 
 def _picks(slug: str) -> dict:

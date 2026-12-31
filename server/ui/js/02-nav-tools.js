@@ -384,6 +384,7 @@ function boardName(j) {
   if (s === "post-stories") return tr("job.stories");
   if (/^make-/.test(s)) return tr("job.make");
   if (s === "places") return tr("geo.job");
+  if (s === "music") return tr("job.music");
   if (s === "daily") return tr("job.daily");
   if (s === "ai-score-all" || s === "score-all") return tr("bd.scoreall");
   if (j.kind === "make" && /^make-/.test(s)) return tr("bd.g.make");  // its id is only a number

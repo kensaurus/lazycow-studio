@@ -281,8 +281,8 @@ test("an empty slot asks for a reel, and the reel clicked is proposed for that s
 });
 test("a slot stays taken while its booking runs, and a second question survives the first booking", async () => {
   const LANES = { pending: { slug: "a", net: "youtube", day: "2027-01-08", at: "2027-01-08T19:00:00+09:00" }, sent: [] }, log = [], ends = [];
-  const lines = ["const sentTo = ", "const jobOf = ", "function takenTimes("].map((s) => { const i = script.indexOf(s); assert.ok(i > 0, s); return script.slice(i, script.indexOf("\n", i)); });
-  const env = { LANES, postsLog: log, holdsSlot: (p) => p.status !== "failed", CHROME_NETS: { gbp: 1 }, NET_NAME: {}, renderHome() {}, toast() {}, ico: () => "", esc: (x) => x, tr: (k) => k, reelName: (s) => s, loadPosting: async () => {}, post: () => new Promise((ok, no) => ends.push({ ok, no })) };
+  const lines = ["const chromeBooks = ", "const sentTo = ", "const jobOf = ", "function takenTimes("].map((s) => { const i = script.indexOf(s); assert.ok(i > 0, s); return script.slice(i, script.indexOf("\n", i)); });
+  const env = { LANES, postsLog: log, holdsSlot: (p) => p.status !== "failed", CHROME_NETS: { gbp: 1 }, chanOf: () => ({ chrome: true }), NET_NAME: {}, renderHome() {}, toast() {}, ico: () => "", esc: (x) => x, tr: (k) => k, reelName: (s) => s, loadPosting: async () => {}, post: () => new Promise((ok, no) => ends.push({ ok, no })) };
   const m = new Function(...Object.keys(env), `${lines.join("\n")}\nasync ${fn("lnBook")}\nreturn { lnBook, takenTimes, jobOf };`)(...Object.values(env));
   const first = m.lnBook();
   assert.deepEqual(m.takenTimes("youtube"), [Date.parse("2027-01-08T19:00:00+09:00")]);

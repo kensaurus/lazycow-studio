@@ -20,7 +20,8 @@ import React from "react";
 import { AbsoluteFill, Audio, Easing, Freeze, OffthreadVideo, Sequence, interpolate, random, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { CameraMotionBlur } from "@remotion/motion-blur";
 import { evolvePath, getLength, getPointAtLength } from "@remotion/paths";
-import { abBoxes, checklistBox, chipBoxes, kickerBox, meterBox, numeralBox, railBox, revealBox, routeBand, splitChips, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
+import { Unit, type Place } from "./upright";
+import { abBoxes, checklistBox, chipBoxes, kickerBox, meterBox, numeralBox, railBox, revealBox, routeBand, splitChips, stampBoxes, storyLayout, uprightUnits } from "../shared/story-layout.mjs";
 import { LOOP_FRAMES, checklistAt, headlineAlpha, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
 
 export { parseMeter, splitGroups, strikeAt };
@@ -781,7 +782,7 @@ export const TypedHook: React.FC<{ beat: Beat; kicker?: Kicker | null; style: St
   // Shown from frame 0 (shared/looks.mjs opensShown): already typed, the caret blinking after the last letter.
   const kTyped = shown ? kChars.length : kChars.length ? Math.floor(interpolate(frame, [start, start + kChars.length * 1.6], [0, kChars.length], CLAMP)) : 0;
   const hStart = shown ? -24 : start + kChars.length * 1.6 + (kChars.length ? 4 : 0);
-  const total = columns.reduce((a, c) => a + [...c].length, 0);
+  const total = columns.reduce((a, c) => a + uprightUnits(c, L.vertical).length, 0);
   const typed = shown ? total : total ? Math.floor(interpolate(frame, [hStart, hStart + total * 2.4], [0, total], CLAMP)) : 0;
   const blink = Math.floor(frame / 15) % 2 === 0 ? 1 : 0;
   // The caret takes no room in the line, so a full line never wraps it onto the next one.
@@ -841,11 +842,11 @@ export const TypedHook: React.FC<{ beat: Beat; kicker?: Kicker | null; style: St
       >
         {columns.map((col, c) => (
           <div key={c}>
-            {[...col].map((ch) => {
+            {uprightUnits(col, L.vertical).map((ch: Place) => {
               const i = n++;
               return (
                 <React.Fragment key={i}>
-                  <span style={{ opacity: i < typed ? 1 : 0 }}>{ch}</span>
+                  <span style={{ opacity: i < typed ? 1 : 0 }}><Unit u={ch} /></span>
                   {i === typed - 1 && !done ? caret(true) : null}
                 </React.Fragment>
               );

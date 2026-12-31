@@ -37,7 +37,7 @@ test("the route checks the day, the networks and the ids, and a dry run is the d
   assert.match(spec, /\n {2}\/api\/posts\/stop:\n {4}post:/);
 });
 
-test("the job takes X and TikTok back through the helper lane and marks a row only once it is off the site", () => {
+test("the job takes TikTok back through the helper lane and marks a row only once it is off the site", () => {
   const job = server.slice(server.indexOf("function startStopBookings("), server.indexOf("\n}\n", server.indexOf("function startStopBookings(")));
   assert.match(job, /inLane\(\(\) => helperUnschedule\(/);
   assert.match(job, /\["removed", "gone"\]\.includes\(r\.state\)[\s\S]{0,80}action: "stopped"/);

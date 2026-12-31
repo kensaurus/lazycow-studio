@@ -382,6 +382,8 @@ def replace(post_id: int) -> dict:
         with _still_booked(row):
             out = youtube.upload(slug, at=when.isoformat(timespec="minutes"), force=True)
         return {**out, "network": net, "slug": slug, "replaced": post_id}
+    if net in networks.sent_by("studio"):
+        raise ValueError(f"{networks.name(net)} holds this booking itself: take it off there, then book the new version")
     raise ValueError(f"{net} is booked in your Chrome: use Replace on the Posting page (the helper swaps it there)")
 
 

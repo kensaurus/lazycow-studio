@@ -8,7 +8,7 @@ import { bookedBeforeNewWords, classify, changedAt, CHANGE_STAMPS, pickNext, not
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const reel = { wordsAt: "2026-11-10T09:00:00Z" };
 const local = (t) => new Date(t).toLocaleString("sv-SE");  // the log's own stamp: this computer's time, no offset
-const booking = (o = {}) => ({ id: 1, slug: "a", network: "x", status: "scheduled", created: local("2026-11-09T10:00:00Z"), at: "2026-11-20T19:00:00+09:00", ...o });
+const booking = (o = {}) => ({ id: 1, slug: "a", network: "tiktok", status: "scheduled", created: local("2026-11-09T10:00:00Z"), at: "2026-11-20T19:00:00+09:00", ...o });
 
 test("which bookings still need a swap, and why not yet", () => {
   const ctx = { needsReview: false, busy: false, now: NOW };
@@ -17,7 +17,7 @@ test("which bookings still need a swap, and why not yet", () => {
   assert.equal(classify(booking({ at: new Date(NOW + 10 * 60e3).toISOString() }), reel, ctx), "soon");
   assert.equal(classify(booking({ created: local("2026-11-10T10:00:00Z") }), reel, ctx), null, "booked after the new words");
   assert.equal(classify(booking({ status: "queued" }), reel, ctx), null, "the studio sends it from the newest render");
-  assert.equal(classify(booking({ network: "line-oa" }), reel, ctx), "elsewhere");
+  assert.equal(classify(booking({ network: "line-oa" }), reel, ctx), "elsewhere"); assert.equal(classify(booking({ network: "x" }), reel, ctx), "elsewhere", "nothing is deleted on X's website");
   assert.equal(classify(booking(), reel, { ...ctx, needsReview: true }), "review");
   assert.equal(classify(booking(), { ...reel, wordsPending: true }, ctx), "rendering");
   assert.equal(classify(booking(), { ...reel, picturesPending: true }, ctx), "rendering");
@@ -40,7 +40,7 @@ test("a reel whose sound was fixed after a booking swaps it too; words or sound,
 
 test("only a success counts; a failure waits, then stops after the last try", () => {
   const s = { yt: 0, done: 0 };
-  const b = { id: 7, slug: "a", network: "x", why: "ready" };
+  const b = { id: 7, slug: "a", network: "tiktok", why: "ready" };
   noteStart(s, b, NOW); noteResult(s, b, false, NOW, "the helper stopped");
   assert.equal(s.done, 0);
   assert.equal(pickNext([b], s, NOW + 5 * 60e3), null, "waits after a failure");
@@ -50,14 +50,14 @@ test("only a success counts; a failure waits, then stops after the last try", ()
   noteResult(s, b, false, NOW + 2 * 3600e3, "third");
   assert.equal(s.fails[7].n, MAX_TRIES); assert.equal(s.fails[7].next, null);
   assert.equal(classify(booking({ id: 7 }), reel, { now: NOW, fails: s.fails }), "failed", "stopped: listed, never picked");
-  const ok = { id: 8, slug: "b", network: "x", why: "ready" };
+  const ok = { id: 8, slug: "b", network: "tiktok", why: "ready" };
   noteStart(s, ok, NOW); noteResult(s, ok, true, NOW);
   assert.equal(s.done, 1); assert.equal(s.fails[8], undefined);
 });
 
 test("YouTube's allowance is spent when an upload starts and caps the day", () => {
   const s = { yt: 0 };
-  const yt = { id: 3, slug: "c", network: "youtube", why: "ready" }, x = { id: 4, slug: "d", network: "x", why: "ready" };
+  const yt = { id: 3, slug: "c", network: "youtube", why: "ready" }, x = { id: 4, slug: "d", network: "tiktok", why: "ready" };
   for (let i = 0; i < YT_PER_DAY; i++) noteStart(s, yt, NOW);
   assert.equal(s.yt, YT_PER_DAY);
   assert.equal(pickNext([yt, x], s, NOW), x, "YouTube is skipped once the day's allowance is used");
@@ -88,7 +88,7 @@ test("a person's approval swaps a booking whose video was made again with the sa
   assert.equal(classify(booking(), again, { ...ctx, asked: { 1: "now" } }), "ready");
   assert.equal(classify(booking(), again, { ...ctx, asked: { 1: "now" }, needsReview: true }), "review", "a yes taken back stops it");
   assert.equal(classify(booking({ created: local("2026-11-10T10:00:00Z") }), again, { ...ctx, asked: { 1: "now" } }), null, "booked with this very video");
-  const own = { id: 2, network: "x", why: "ready" }, mine = { id: 1, network: "x", why: "ready" }, s = { on: false, asked: { 1: "now" } };
+  const own = { id: 2, network: "tiktok", why: "ready" }, mine = { id: 1, network: "tiktok", why: "ready" }, s = { on: false, asked: { 1: "now" } };
   assert.equal(pickNext([own, mine], s, NOW), mine); assert.equal(pickNext([own], s, NOW), null); assert.equal(pickNext([own], { on: true }, NOW), own);
   noteResult(s, mine, false, NOW, "x"); assert.ok(s.asked[1], "a failed one is still wanted");
   noteResult(s, mine, true, NOW); assert.deepEqual(s.asked, {});

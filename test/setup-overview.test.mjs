@@ -13,11 +13,12 @@ const html = assemblePage(fileURLToPath(new URL("..", import.meta.url))).replace
 const body = (name) => { const at = html.indexOf(`function ${name}(`); assert.ok(at > 0, name); return html.slice(at, html.indexOf("\n}", at) + 2); };
 
 test("the overview counts a network as ready by Accounts' own rule, one posted by hand too", () => {
-  const nets = { youtube: {}, x: { upload: "https://x.com" }, tiktok: {}, threads: { off: true }, facebook: {} };
+  const nets = { youtube: {}, x: { upload: "https://x.com", chromeNever: true }, tiktok: {}, threads: { off: true }, facebook: {} };
   const env = { POST_NETS: Object.keys(nets), chanOf: (n) => nets[n], channelsSpec: { channels: nets }, profilesKit: {}, yt: { connected: true }, postsLog: [], isBooked: () => false,
-    connections: { facebook: { connected: false }, "instagram-story": { connected: true } }, helperView: { signins: { tiktok: true } }, helperMay: (n) => n === "tiktok", lsGet: (_, d) => d, signedByPosts: () => 0 };
+    connections: { x: { connected: false, error: null }, facebook: { connected: false }, "instagram-story": { connected: true } }, helperView: { signins: { tiktok: true } }, helperMay: (n) => n === "tiktok", lsGet: (_, d) => d, signedByPosts: () => 0 };
   const inUse = html.match(/^const netsInUse = .*$/m)[0];
-  const run = (kit) => new Function(...Object.keys(env), `${inUse}\n${body("netState")}\n${body("suNets")}\nreturn suNets();`)(...Object.values({ ...env, profilesKit: kit }));
+  const byHand = html.match(/^const handUntil = .*$/m)[0];
+  const run = (kit) => new Function(...Object.keys(env), `${inUse}\n${byHand}\n${body("netState")}\n${body("suNets")}\nreturn suNets();`)(...Object.values({ ...env, profilesKit: kit }));
   const r = run({});
   assert.deepEqual(r.all, ["youtube", "x", "tiktok", "facebook"]);
   assert.deepEqual([...r.ready], ["youtube", "x", "tiktok"]);

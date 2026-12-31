@@ -10,8 +10,15 @@
 .dl-form > label:not(.switch) { display: grid; gap: 3px; font-size: 12px; } .dl-form input:not([type="radio"], [type="checkbox"]), .dl-form select { width: 100%; box-sizing: border-box; }
 .dl-form fieldset { border: 0; margin: 0; padding: 0; } .dl-form legend { font-size: 12px; padding: 0 0 3px; }
 .dl-crop { display: inline-flex; } .dl-c { cursor: pointer; } .dl-c input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dl-trim { display: inline-flex; } .dl-trim label { display: grid; gap: 2px; font-size: 12px; } .dl-trim label + label { margin-left: -1px; } .dl-trim input { width: 62px; }
 .dl-c span { display: block; padding: 7px 10px; border: 1px solid var(--line); margin-left: -1px; font-size: 13px; }
 .dl-c input:checked + span { background: var(--moss2); color: light-dark(#fff, #14150f); } .dl-c input:focus-visible + span { outline: 2px solid var(--moss2); outline-offset: 2px; }
-.dl-acts { grid-column: 2 / -1; display: flex; gap: 8px; justify-content: flex-end; }
-@media (max-width: 1100px) { .dl-form { grid-template-columns: 1fr 1fr; } .dl-form fieldset, .dl-ja, .dl-en { grid-column: 1 / -1; } .dl-acts { grid-column: 1 / -1; } }
-@media (max-width: 760px) { .dl-row > b { flex: 1 0 calc(100% - 160px); } .dl-days { order: 1; } .dl-d { width: 20px; height: 20px; } .dl-row [data-dlmake] { order: 2; margin-left: auto; } .dl-says { order: 3; flex: 1 0 100%; } .dl-form { order: 4; } }
+.dl-many { grid-template-columns: 150px 150px 90px minmax(0, 1fr) auto auto; } p.dl-many { display: block; }
+.dl-have { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; } .dl-have .bad { color: var(--bad); }
+.dl-strip { display: inline-flex; flex-wrap: wrap; gap: 2px; } .dl-strip i { width: 9px; height: 18px; border: 1px solid var(--line); box-sizing: border-box; border-radius: 2px; }
+.dl-strip i.has { background: color-mix(in srgb, var(--moss2) 30%, transparent); } .dl-strip i.has.in { background: var(--moss2); border-color: var(--moss2); }
+.dl-form:not(.dl-many) > .switch { grid-column: 2 / 4; }
+.dl-acts { grid-column: 4 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.dl-many .dl-acts { grid-column: auto; }
+@media (max-width: 1100px) { .dl-form { grid-template-columns: 1fr 1fr; } .dl-form fieldset, .dl-ja, .dl-en { grid-column: 1 / -1; } .dl-form:not(.dl-many) > .switch, .dl-acts, .dl-mline { grid-column: 1 / -1; } .dl-many { grid-template-columns: 1fr 1fr 90px; } .dl-many .dl-acts { grid-column: 2 / -1; } }
+@media (max-width: 760px) { .dl-row > b { flex: 1 0 calc(100% - 160px); } .dl-days { order: 1; } .dl-d { width: 20px; height: 20px; } .dl-row [data-dlmake], .dl-row [data-dlopen] { order: 2; } .dl-many { grid-template-columns: 1fr 1fr; order: 4; } .dl-many .dl-acts { grid-column: 1 / -1; } .dl-says { order: 3; flex: 1 0 100%; } .dl-form { order: 4; } }

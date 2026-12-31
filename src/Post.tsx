@@ -11,6 +11,8 @@
  */
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { AbsoluteFill, Img, cancelRender, continueRender, delayRender, staticFile } from "remotion";
+import { uprightUnits } from "../shared/story-layout.mjs";
+import { Unit, type Place } from "./upright";
 
 /* at: the day the photo was taken (YYYY-MM-DD) and hour (0-23), when the file says: the Story formats print them. */
 export type PostPhoto = { src: string; w: number; h: number; fx?: number; fy?: number; at?: string; hour?: number };
@@ -382,7 +384,7 @@ const Tategaki: React.FC<PostProps> = (p) => {
           <Box x={i * w} y={0} w={w} h={h}><Photo p={at(p.photos, i)} /></Box>
           <Box x={i * w} y={0} w={w} h={h} style={{ background: "linear-gradient(270deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0) 45%)" }} />
           <div style={{ position: "absolute", left: i * w + w - (i === 0 ? 300 : 210), top: 150, height: h - 300, writingMode: "vertical-rl", fontFamily: "Shippori Mincho", fontWeight: i === 0 ? 700 : 500, fontSize: i === 0 ? 112 : 72, lineHeight: 1.6, letterSpacing: "0.18em", color: "#fff", textShadow: "0 2px 14px rgba(0,0,0,0.5)" }}>
-            {i === 0 ? lines[0] : at(lines, i)}
+            {uprightUnits(i === 0 ? lines[0] : at(lines, i), true).map((u: Place, k: number) => <Unit key={k} u={u} />)}
           </div>
           {i === 0 ? (
             <div style={{ position: "absolute", left: w - 160, top: h - 330, width: 92, padding: "12px 0", background: "#b8281f", color: "#fff", writingMode: "vertical-rl", fontFamily: "Shippori Mincho", fontWeight: 700, fontSize: 40, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 6, letterSpacing: "0.1em" }}>{PLACEJA(p).slice(0, 3)}</div>

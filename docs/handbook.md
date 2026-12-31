@@ -203,7 +203,7 @@ Open a reel to edit it. The editor has the clips on a timeline, the words, the m
 | Colours | 6: Paper, Snow and sky, Amber, Meadow, Sunset, Black and white |
 | Words arrive | 5: Typed letter by letter, Lines rise, Letters pop, Out of focus into focus, Wiped on |
 | End card | 4: Name in the middle, Small signature, Large, at the left, One line |
-| Colour grade | 15: House film look, Warm, Cool and clear, Soft matte, Crisp and vivid, Print film, Teal and amber, Golden hour, Cool morning, Bleach bypass, Faded pastel, Deep greens, Dry gold, Vivid, Warm black and white |
+| Colour grade | 16, of which 15 are drawn: House film look, Warm, Cool and clear, Soft matte, Crisp and vivid, Print film, Teal and amber, Golden hour, Cool morning, Bleach bypass, Faded pastel, Deep greens, Dry gold, Vivid, Warm black and white. **As it was filmed** is never drawn: no mood filter, no dark corners, no shade over the lower half. Choose it when the place is the picture (snow, sky, sea) |
 
 The draw rarely repeats what the last four reels used. Night and fire reels keep the house grade, so their dark stays dark. To change a style, open the reel and find **Type, colours and motion**. Pick from each list, or press **Surprise me** for a new set. Then press **Save & render**. Reels made before styles existed look as they did. When the studio kept why it chose a reel's look (a look that did well, one being tried, or a random draw), **Why this look** says so at the top of **Properties** and under **Type, colours and motion**.
 
@@ -1012,6 +1012,13 @@ For a camera that films a garden, a bay or a street all day. It works with short
 3. Each day at the hour under **Look at** (20:00 to begin with), the studio picks the stretch with the most light and movement and makes one upright time-lapse of it, 24 seconds long, with the date, a line of your approved words and music.
 4. It waits in **Review**. Nothing goes out without your **Approve**.
 
+**Many days in one film.** Press **Many days** on the camera's row. The strip shows which days are in the folder. Choose the first and last day and press **Make the film**: it takes a moment of each day, as near the same hour as your files allow, and joins them in order. The last day stays a little longer.
+
+- Four days are enough, and short clips will do. From a long folder it takes two days for each second (48 in 24 seconds), spread evenly.
+- One photo a day works too: a plant, a building site, a tree.
+- **Show the date** lets the date run along at the top. Switch it off when your camera writes its own.
+- Days that were too dark or too blurred are left out, and the message says which.
+
 The settings of each camera: which part of the picture to use, the length, the words, only some file names, and **Blur faces**. A day that was too dark, too bright or without movement makes nothing, and the card says why. **Remove** forgets the folder; its films and reels stay.
 
 ### Quality check, colour match and steadying
@@ -1171,7 +1178,7 @@ A studio started with `STUDIO_PROJECT` shows only that project. Press **Open** o
 
 ### Who posts on each network
 
-**Settings › Accounts**, press a network, **Who posts it**. On TikTok, LinkedIn, Pinterest, Google Maps and LINE you choose between **You post it** (the studio keeps the file and the words ready and reminds you) and **Your Chrome posts it**, which fills in the site's own scheduler in your signed-in Chrome. Those sites' terms forbid scripts, so it is off on a new install and on only at your own risk; the panel quotes each site's rule. X is always **You post it**: X's rules name permanent suspension for scripting its website. On LINE, enter the friend count there too: a message to all friends uses one of the month's messages per friend (200 free a month in Japan), and the studio books only what fits. More: [How each network is posted](network-rules.md).
+**Settings › Accounts**, press a network, **Who posts it**. On TikTok, LinkedIn, Pinterest, Google Maps and LINE you choose between **You post it** (the studio keeps the file and the words ready and reminds you) and **Your Chrome posts it**, which fills in the site's own scheduler in your signed-in Chrome. Those sites' terms forbid scripts, so it is off on a new install and on only at your own risk; the panel quotes each site's rule. X never goes through Chrome: its rules name permanent suspension for scripting its website. You post there yourself, or [connect X's paid service](integrations.md#x) and the studio does it. On LINE, enter the friend count there too: a message to all friends uses one of the month's messages per friend (200 free a month in Japan), and the studio books only what fits. More: [How each network is posted](network-rules.md).
 
 ### Words over the wrong picture
 

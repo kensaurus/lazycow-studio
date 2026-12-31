@@ -166,8 +166,8 @@ cd "$ROOT" || exit 1
 npm ci --omit=dev --no-audit --no-fund --loglevel=error >>"$LOG" 2>&1 || fail "npm could not install the studio's packages." "Check the internet connection and try again."
 ok "packages installed"
 
-step 7 "Settings, the picture-quality model and some free music"
-args=(scripts/setup.mjs --data "$DATA"); [ -n "$FOOTAGE" ] && args+=(--footage "$FOOTAGE")
+step 7 "Settings and the picture-quality model"
+args=(scripts/setup.mjs --data "$DATA" --music-later); [ -n "$FOOTAGE" ] && args+=(--footage "$FOOTAGE")
 STUDIO_PY="$PY" STUDIO_TOOLS="$BIN" node "${args[@]}" 2>&1 | tee -a "$LOG" | sed 's/^/      /'
 
 step 8 "A shortcut"

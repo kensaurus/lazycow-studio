@@ -66,7 +66,7 @@ const done = [], failed = [];
 
 console.log(`PROGRESS 0/${jobs.length} preparing the drawing (about half a minute)`);
 const { bundle } = await import("@remotion/bundler");
-const serveUrl = await bundle({ entryPoint: join(ROOT, "src", "index.ts"), publicDir: spec.publicDir, outDir: spec.bundleDir });
+const serveUrl = await bundle({ entryPoint: join(ROOT, "src", "index.ts"), publicDir: spec.publicDir, outDir: spec.bundleDir, enableCaching: !process.env.STUDIO_OWN_DIR });
 for (const [i, job] of jobs.entries()) {
   console.log(`PROGRESS ${i}/${jobs.length} drawing ${job.label || job.out}`);
   const why = await drawOne(file, i, serveUrl);

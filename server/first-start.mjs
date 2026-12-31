@@ -4,13 +4,23 @@
  *          holds footage said "Drop your videos here" until the watcher's first look, 90 s after start (and never in a
  *          look-only studio). A project that was never read (no <data>/sources_state.json yet, the file every read
  *          writes) is read a few seconds after start instead.
- * USAGE: import { firstStartRead } from "./first-start.mjs" (server/review.mjs).
+ *          Also the free music a new install left for later: it is fetched while the person answers the first questions.
+ * USAGE: import { firstStartRead, musicLater } from "./first-start.mjs" (server/review.mjs, scripts/setup.mjs).
  * NOTES: A look-only studio (STUDIO_QUIET=1) starts nothing by itself, and may share another studio's data folder:
  *        Home offers it a "Read these N files now" button instead (GET /api/sources?look=1). STUDIO_WATCH_MINUTES=0
  *        turns the watcher off, and with it this read.
  */
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+/** The note an installer leaves (setup.mjs --music-later): "the music is still to come". It goes once a track is there. */
+export function musicLater(data) {
+  const file = join(data, "audio", "music-later.txt");
+  return { file, due: () => existsSync(file), done: () => rmSync(file, { force: true }),
+    leave: () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, "The studio fetches its free music when it opens.\n"); } };
+}
+/** Whether a render waits: its music is on its way, for at most `most` ms (a slow host must not hold the line). */
+export const waitsForMusic = (job, now = Date.now(), most = 5 * 60_000) => job?.status === "running" && now - job.started < most;
 
 /** { read: boolean, why: string } for a studio about to start. */
 export function firstStartRead({ quiet, watchMinutes, data, exists = existsSync }) {

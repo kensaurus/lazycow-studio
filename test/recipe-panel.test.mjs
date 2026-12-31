@@ -127,3 +127,12 @@ test("Workflow waits for the reels and the posting log instead of drawing zeros"
   assert.equal(draw({ postsLogIn: false, postsFailed: true }), "drawn", "a log that cannot be read does not block the page");
   assert.equal(draw({}), "drawn");
 });
+
+test("a network with nothing in the week has its reason in its row, and a row with posts has none", () => {
+  const probs = [{ net: "x", row: { en: "You post here yourself", ja: "自分で投稿する設定" }, fix: { href: "#/posting" } }, { net: "youtube", row: { en: "no", ja: "no" } }, { net: "tiktok" }];
+  const m = { mode: "chips", rows: [{ key: "youtube" }, { key: "x" }, { key: "tiktok" }], items: [{ row: "youtube" }], gaps: new Map() };
+  const why = (lang, model = m) => run({ lang, esc, escUrl: (u) => u, PROB: { raw: probs } }, fn("lnWhys"), "lnWhys")(model);
+  assert.equal(why("en"), '<a class="ln-why" style="--r:1" href="#/posting">You post here yourself ›</a>');
+  assert.match(why("ja"), /自分で投稿する設定/);
+  assert.equal(why("en", { ...m, gaps: new Map([["x", 1]]) }), "", "Posting draws empty slots in those rows");
+});

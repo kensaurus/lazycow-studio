@@ -10,6 +10,7 @@
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHROME_NETS, NO_CHROME } from "../autoplan.mjs";
+import { ownDir } from "../own.mjs";
 import { NET_RX } from "../trust.mjs";
 
 /* .env holds keys: on macOS and Linux only its owner may read it, also when it was there before. */
@@ -32,7 +33,7 @@ export function keepTimeZone(tz, { ROOT, ACTIVE_WS, readWorkspaces, writeWorkspa
     if (it) { it.env = { ...(it.env || {}), STUDIO_TZ: tz }; writeWorkspaces(w); }
     return;
   }
-  const p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
+  const p = join(ownDir(ROOT), ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
   const i = lines.findIndex((l) => /^\s*STUDIO_TZ\s*=/.test(l));
   if (i >= 0) lines[i] = `STUDIO_TZ=${tz}`; else lines.push(`STUDIO_TZ=${tz}`);
   writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
@@ -56,7 +57,7 @@ export function settingsRoutes(use) {
       const b = await body(req);
       if (!NET_RX.test(b.id || "") || !channelsView().channels.some((c) => c.id === b.id)) return send(res, 400, { error: "network id" });
       if (b.trial !== undefined && (b.id !== "instagram" || (b.trial !== null && typeof b.trial !== "boolean"))) return send(res, 400, { error: "trial: true, false or null, for instagram only" });
-      if (b.chrome !== undefined && (typeof b.chrome !== "boolean" || !CHROME_NETS.includes(b.id))) return send(res, 400, { error: `chrome: true or false, for ${CHROME_NETS.join(", ")} only` });
+      if (b.chrome !== undefined && (typeof b.chrome !== "boolean" || ![...CHROME_NETS, ...NO_CHROME].includes(b.id))) return send(res, 400, { error: `chrome: true or false, for ${CHROME_NETS.join(", ")} only` });
       if (b.chrome === true && NO_CHROME.includes(b.id)) return send(res, 409, { error: chromeRefusal(b.id) });
       if (b.friends !== undefined && (b.id !== "line-oa" || !Number.isInteger(b.friends) || b.friends < 0 || b.friends > 10_000_000)) return send(res, 400, { error: "friends: a whole number, for line-oa only" });
       setNetwork(b.id, { on: typeof b.on === "boolean" ? b.on : undefined, account: typeof b.account === "string" ? b.account : undefined, trial: b.trial, chrome: b.chrome, friends: b.friends });
@@ -71,7 +72,7 @@ export function settingsRoutes(use) {
       // The PageSpeed Insights key (Research › For your website › Page speed): Google's own free API key, one .env line.
       if (b.pagespeed_key !== undefined) {
         if (typeof b.pagespeed_key !== "string" || b.pagespeed_key.length > 200 || /[^A-Za-z0-9_-]/.test(b.pagespeed_key.trim())) return send(res, 400, { error: "Paste the API key Google shows (letters, digits, - and _).", code: "bad_key" });
-        const pk = b.pagespeed_key.trim(), p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
+        const pk = b.pagespeed_key.trim(), p = join(ownDir(ROOT), ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
         const i = lines.findIndex((l) => /^\s*PAGESPEED_API_KEY\s*=/.test(l));
         if (!pk) { if (i >= 0) lines.splice(i, 1); } else if (i >= 0) lines[i] = `PAGESPEED_API_KEY=${pk}`; else lines.push(`PAGESPEED_API_KEY=${pk}`);
         writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
@@ -86,7 +87,7 @@ export function settingsRoutes(use) {
           try { checked = await research("check-key", { key: fk }); }
           catch (e) { return send(res, e.status || 400, { error: e.message, code: e.code || "bad_key" }); }
         }
-        const p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
+        const p = join(ownDir(ROOT), ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
         const i = lines.findIndex((l) => /^\s*FIRECRAWL_API_KEY\s*=/.test(l));
         if (!fk) { if (i >= 0) lines.splice(i, 1); }
         else if (i >= 0) lines[i] = `FIRECRAWL_API_KEY=${fk}`;

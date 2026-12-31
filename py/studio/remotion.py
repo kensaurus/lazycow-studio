@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from studio.config import ROOT, SPEC, ffmpeg_bin, ffprobe_bin
+from studio.config import ROOT, SPEC, ffmpeg_bin, ffprobe_bin, own_dir
 
 
 STALE_BUNDLE_S = 6 * 3600  # a render takes minutes; a bundle this old was left by one that crashed or was stopped
@@ -32,16 +32,44 @@ def _link_dir(target: Path, link: Path) -> None:
         link.symlink_to(target, target_is_directory=True)
 
 
+def _unlink_dir(link: Path) -> None:
+    """Remove the link, never what it leads to."""
+    if os.name == "nt":
+        link.rmdir()
+    else:
+        link.unlink()
+
+
+def cli() -> list[str]:
+    """How Remotion is started, in two words. A program folder that can be written to: `npx remotion`. One that cannot
+    (STUDIO_OWN_DIR): its own script, with the Node on the PATH, so nothing is ever looked up or fetched."""
+    if os.environ.get("STUDIO_OWN_DIR"):
+        return [shutil.which("node") or "node", str(ROOT / "node_modules" / "@remotion" / "cli" / "remotion-cli.js")]
+    return [shutil.which("npx") or "npx", "remotion"]
+
+
+def no_cache() -> list[str]:
+    """Remotion keeps its bundle's cache in node_modules, where a program that cannot be written to has no room."""
+    return ["--bundle-cache=false"] if os.environ.get("STUDIO_OWN_DIR") else []
+
+
 def public_dir() -> Path:
     """The folder Remotion serves files from, made of links to public/'s folders. Remotion copies its public folder
     into every new bundle, but keeps a link as a link: with the long videos' working files in public/mezz it was
-    copying 104 GB per reel, filled the C: drive mid-copy ("ENOSPC", 15 Nov) and left 600 GB of bundles behind."""
-    src, dst = ROOT / "public", ROOT / ".remotion-public"
-    dst.mkdir(exist_ok=True)
-    for item in src.iterdir():
+    copying 104 GB per reel, filled the C: drive mid-copy ("ENOSPC", 15 Nov) and left 600 GB of bundles behind.
+    With STUDIO_OWN_DIR the program's public/ (fonts, sounds) and the studio's own (mezz, stills) are two folders: both are linked."""
+    dst = own_dir(ROOT) / ".remotion-public"
+    dst.mkdir(parents=True, exist_ok=True)
+    folders = dict.fromkeys([ROOT / "public", own_dir(ROOT) / "public"])
+    items = {i.name: i for f in folders if f.is_dir() for i in f.iterdir()}  # in both: the studio's own, linked once, never swapped under a render
+    for item in items.values():
         here = dst / item.name
         if item.is_dir():
-            if here.is_symlink() or getattr(here, "is_junction", lambda: False)() or here.exists():
+            if here.is_symlink() or getattr(here, "is_junction", lambda: False)():
+                if here.exists() and here.samefile(item):
+                    continue
+                _unlink_dir(here)  # the program moved (a Store update installs into a new folder): the old link leads nowhere
+            elif here.exists():
                 continue
             _link_dir(item, here)
         elif not here.exists() or here.stat().st_mtime < item.stat().st_mtime:
@@ -68,8 +96,7 @@ def render_cmd(composition: str, props: Path, out: Path, *extra: str) -> list[st
     """120 s for one picture, not Remotion's 30: on a busy or small computer a piece of video took longer, and the video was given up
     at half, twice (30 Dec 2026: the first one of a new project)."""
     tidy_bundles()
-    npx = shutil.which("npx") or "npx"
-    return [npx, "remotion", "render", "src/index.ts", composition, str(out), f"--props={props}", f"--public-dir={public_dir()}", "--timeout=120000", *extra]
+    return [*cli(), "render", "src/index.ts", composition, str(out), f"--props={props}", f"--public-dir={public_dir()}", "--timeout=120000", *no_cache(), *extra]
 
 
 def _remotion(composition: str, props: Path, out: Path, *extra: str) -> bool:

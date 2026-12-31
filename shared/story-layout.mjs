@@ -33,6 +33,16 @@ export function emWidth(row) {
   return [...row].reduce((n, c) => n + 0.04 + (/[MWmw@%]/.test(c) ? 1.06 : /[A-Z0-9&]/.test(c) ? 0.9 : /[ .,'’!:;iljtfrI|()-]/.test(c) ? 0.46 : 0.68), 0);
 }
 
+/**
+ * The places of a line, one after the other: {t: what stands there, up: a short number standing upright}. In a line set top
+ * to bottom a number of one or two digits takes one place and stands upright, as in Japanese print (21日, 14:45;
+ * src/upright.tsx). A longer one (1,444), one with a point (14.9) and one that belongs to Latin letters (5km) stay as they are.
+ */
+export function uprightUnits(row, vertical) {
+  if (!vertical) return [...row].map((t) => ({ t, up: false }));
+  return [...row.matchAll(/((?<![0-9A-Za-z]|[0-9][.,])[0-9]{1,2}(?![0-9A-Za-z%]|[.,][0-9]))|[^]/gu)].map((m) => ({ t: m[0], up: m[1] !== undefined }));
+}
+
 export function storyLayout(w, h, hookColumns = ["不便だからこそ、", "景色がいい。"], style = "column") {
   const s = safeOf(w, h);
   const safeW = s.right - s.x;
@@ -42,7 +52,7 @@ export function storyLayout(w, h, hookColumns = ["不便だからこそ、", "�
   // A headline with no Japanese in it is never set top to bottom: turned letters are hard to read, and small.
   const latin = !hookColumns.some((c) => UPRIGHT.test(c));
   const vertical = tall && (st === "column" || st === "split") && !latin;
-  const longest = Math.max(1, ...hookColumns.map((c) => (vertical ? [...c].length : emWidth(c))));
+  const longest = Math.max(1, ...hookColumns.map((c) => (vertical ? uprightUnits(c, true).length : emWidth(c))));
   const hookFont = vertical
     ? Math.floor(Math.min(104, (safeH - 230) / (longest * 1.08)))
     : Math.floor(Math.min(latin ? (tall ? 128 : 108) : tall ? 92 : 84, (safeW - 20) / (longest * 1.04)));  // Latin letters look smaller at one size

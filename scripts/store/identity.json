@@ -1,0 +1,11 @@
+{
+  "_documentation": {
+    "FILE": "scripts/store/identity.json",
+    "PURPOSE": "Whose app this is in the Microsoft Store. Partner Center gives the first three values once the name is reserved: Product management, Product identity. Copy them exactly as they stand there.",
+    "NOTES": "None of this is secret: every installed package shows it. While a value still begins with PLACEHOLDER, scripts/store/build.mjs builds a package to test with and says that the Store will refuse it."
+  },
+  "name": "PLACEHOLDER.LazycowStudio",
+  "publisher": "CN=PLACEHOLDER-00000000-0000-0000-0000-000000000000",
+  "publisherDisplayName": "PLACEHOLDER your publisher name",
+  "displayName": "Lazycow Studio"
+}

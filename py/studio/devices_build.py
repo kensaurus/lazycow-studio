@@ -68,7 +68,7 @@ def apply(props: dict, jobs: list, done: dict, starts: list[float], roles: list[
           recap: dict | None = None) -> list[dict]:
     from studio import sound
     from studio.shot import render_shot
-    from studio.vlog import ROOT, _quality_no, ffmpeg_bin
+    from studio.vlog import ROOT, _quality_no, ffmpeg_bin, own_dir
 
     seq = [{**(lib.get(j[1]["path"]) or {}), **j[1]} for j in jobs]
     chapter_at = [float(c["atSec"]) for c in props["chapters"]]
@@ -83,7 +83,7 @@ def apply(props: dict, jobs: list, done: dict, starts: list[float], roles: list[
     d = devices.plan(seq, starts, roles, chapter_at, blocked, look, pool, seed, overlap=L["fade"] > 0, subjects=subjects)
     for k, tin in enumerate(d["tins"]):
         props["shots"][k]["tin"] = tin
-    rel = lambda p: Path(p).relative_to(ROOT / "public").as_posix()  # noqa: E731
+    rel = lambda p: Path(p).relative_to(own_dir(ROOT) / "public").as_posix()  # noqa: E731
     grade = L.get("grade") or ""
     lut_name, lut_strength = L.get("lut") or (None, 1.0)  # the same colour preset as the film
     ff = str(ffmpeg_bin())

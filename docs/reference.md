@@ -115,6 +115,7 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 | **Project** | One brand, client or trip, with its own footage, words, accounts and reels | pressing the project name beside the logo, then **New project** |
 | **Footage** | Your photos and videos. The studio reads them and never changes them. | **Footage › Add footage › Choose a folder**, or **Add from Google Photos** |
 | **A Short a day from a camera** | A camera's day as one upright time-lapse, with the date, a line of words and music. It takes clips, one long film a day, or a picture every few minutes. Black, blurred and frozen stretches are left out, and the speed follows from how much moves. It works for the project that is open, and starts with the day you turn it on. | **Footage › Add footage › Add a camera's folder**, then **Every day**. The gear sets the part of the picture, the hour, the length and the words |
+| **Many days in one film** | The same view over 4 days or more: a moment of each, as near the same hour as the files allow, joined in order. Works from films or one photo a day, with a running date if you like | **Footage › Add footage**, **Many days** on the camera's row |
 | **Theme** | The story of a reel: a headline, two or three true lines, and the kind of shots each line needs | **Make › New video › New theme** |
 | **Reel** | One short vertical video (9:16), with files cut for each network | **Make reels**, then **Review** |
 | **Reel style** | The type pairing, colours, how the words arrive, the end card, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |
@@ -233,7 +234,7 @@ Nothing, unless you choose it. The studio, its search model, the music and the p
 | Facebook Page | Sends the Page Reel at its time through Meta's API (this computer must be on: reels booked ahead on Facebook reached almost no one) | Your own Meta app's ID and secret |
 | Bluesky | Sends it at the time (this computer must be on) | Sign in with Bluesky |
 | Instagram | Stories through the Facebook connection; feed Reels only when you switch them on | The Facebook connection |
-| X | You post it: the file and the words are ready in Posting, and the studio reminds you. X's rules forbid scripting its website | Nothing |
+| X | You post it: the file and the words are ready in Posting, and the studio reminds you. X's rules forbid scripting its website. With X's paid API the studio posts it ([how](integrations.md#x)) | Nothing, or your own X app and credits |
 | TikTok, Google Maps, LINE, LinkedIn, Pinterest | You post it; or, where you turn it on at your own risk, the studio fills in the site's scheduler in your Chrome ([rules](network-rules.md)) | Nothing, or the Chrome link ([docs/helper.md](helper.md)) |
 
 - The studio posts only to accounts you connected, and only approved reels.

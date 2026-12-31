@@ -246,7 +246,7 @@ def patient(once, tries: int = 2):
 # ---------- a file and its fields, sent in pieces ----------
 
 class Form:
-    """multipart/form-data. fields: {name: text or bytes}; files: {name: (path, file name, type)}. The file is read while it is sent."""
+    """multipart/form-data. fields: {name: text or bytes}; files: {name: (path or bytes, file name, type)}. A file is read while it is sent."""
 
     def __init__(self, fields: dict, files: dict | None = None, progress: bool = False):
         self.edge = "lazycow-" + _random.token_hex(16)
@@ -257,7 +257,7 @@ class Form:
                            v if isinstance(v, bytes) else str(v).encode("utf-8"), b"\r\n"]
         for k, (path, fname, kind) in (files or {}).items():
             self.parts += [(f'--{self.edge}\r\nContent-Disposition: form-data; name="{_quoted(k)}"; filename="{_quoted(fname)}"\r\n'
-                            f"Content-Type: {kind}\r\n\r\n").encode(), Path(path), b"\r\n"]
+                            f"Content-Type: {kind}\r\n\r\n").encode(), path if isinstance(path, bytes) else Path(path), b"\r\n"]
         self.parts.append(f"--{self.edge}--\r\n".encode())
         self.size = sum(p.stat().st_size if isinstance(p, Path) else len(p) for p in self.parts)
 

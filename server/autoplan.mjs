@@ -23,7 +23,7 @@ export const AUTO_NETS = BOOKED;
 export const CHROME_NETS = CHROME;
 /* 30 Nov 2026 (an outside review; docs/network-rules.md): driving a signed-in Chrome is against several networks' own
    terms. X's automation rules name "scripting the X website" and permanent suspension, so the helper never posts there:
-   X is "You post it". The others go through your Chrome only where you turned that on (networks.json "chrome"); a new
+   X is "You post it", or the studio's through X's paid API (py/studio/connectors/x.py). The others go through your Chrome only where you turned that on (networks.json "chrome"); a new
    install starts with none, and a project from before this rule keeps the ones it had, except X. */
 export const NO_CHROME = ["x"];
 export const NET_RULES = {
@@ -206,7 +206,7 @@ export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZo
   let yt = 0;
   // Said the same way as Needs you (server/problems.mjs reachProblems): one rule, one sentence, so the page shows why.
   const plan = [], skipped = [...networks.filter((n) => n in limits && quiet.has(n)).map((n) => earn[n] ? ({ day: start, network: n, unearned: true,
-    why: `${netName(n)} paused: ${earn[n].posts} posts in ${earn[n].days} days reached about ${earn[n].perPost} ${earn[n].metric} each (Learn › Reach); the studio tries it again when fewer than 10 of its posts are in the last ${earn[n].days} days` })
+    why: `${netName(n)} paused: ${earn[n].posts} posts in ${earn[n].days} days got about ${earn[n].perPost} ${earn[n].metric} each (Learn › Reach); the studio tries it again when fewer than 10 of its posts are in the last ${earn[n].days} days` })
     : ({ day: start, network: n, stalled: true,
     why: `${netName(n)} paused until a post is seen: every post measured on the account in use now is at 0 views (Learn › Reach: stalled); the studio books it again when one is seen` })),
   ...[...fresh].filter((n) => (perDay[n] ?? 1) > 1).map((n) => ({ day: start, network: n, unseen: true,

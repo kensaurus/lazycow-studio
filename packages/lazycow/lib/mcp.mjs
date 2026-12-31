@@ -710,7 +710,7 @@ const TOOLS = [
   {
     name: "daily_short",
     title: "A Short a day from a camera",
-    description: "Points the studio at a camera's folder: once a day it picks the stretch of the day with the most light and movement and makes one upright time-lapse with the date, a line of words and music, a draft that waits in Review for a person's yes. Clips, one long film a day and stills every few minutes all work. Without arguments: the cameras, what became of their last days (made, nothing to show and why, failed) and the limits. With from: add a folder on this computer (off until on is true). With camera: change its settings. make: one day now. A day with nothing worth showing makes nothing.",
+    description: "Points the studio at a camera's folder: once a day it picks the stretch of the day with the most light and movement and makes one upright time-lapse with the date, a line of words and music, a draft that waits in Review for a person's yes. With many_days it makes one film of the same view over many days instead. Clips, one long film a day and stills every few minutes all work. Without arguments: the cameras, what became of their last days (made, nothing to show and why, failed) and the limits. With from: add a folder on this computer (off until on is true). With camera: change its settings. make: one day now. A day with nothing worth showing makes nothing.",
     inputSchema: {
       type: "object",
       properties: {
@@ -721,12 +721,24 @@ const TOOLS = [
         hour: { type: "integer", minimum: 0, maximum: 23, description: "The hour to look: from noon on it is that day's film, before noon the day before's. Usually 20." },
         seconds: { type: "number", minimum: 20, maximum: 30, description: "Length of the reel. Usually 24." },
         crop: { type: "string", enum: ["auto", "left", "middle", "right"], description: "Which part of a wide picture the upright film shows; auto: where most happens." },
+        trim: { type: "object", description: "Percent of the picture cut off at each side before anything else, for a clock the camera writes into it or a smeared edge. A side left out is not cut.", properties: Object.fromEntries(["left", "top", "right", "bottom"].map((k) => [k, { type: "number", minimum: 0, maximum: 40 }])), additionalProperties: false },
         blur: { type: "boolean", description: "Blur faces (usual: true)." },
         match: { type: "string", maxLength: 80, description: "Only files whose name fits, such as *-vertical.mp4." },
         line: { type: "string", maxLength: 80, description: "The words on every one, in the project's language, as the person gave them. Empty: an approved line from the word bank that fits the picture, else the date alone." },
         line_en: { type: "string", maxLength: 120, description: "The English under them." },
         limits: { type: "object", additionalProperties: { type: ["number", "null"] }, description: "What counts as dark, blurred, frozen or still, the speeds, and how many drafts may wait; names and ranges come with the list. null: the usual value." },
         make: { type: "boolean", description: "Make one day now, also when that day was done before." },
+        many_days: {
+          type: "object",
+          description: "One film of many days instead: a moment of each day, as near the same hour as the files allow, in order, so the place changes before your eyes (a season, a building site, a plant). Needs 4 days or more in the folder; one photo a day is enough. {} takes every day there is, thinned evenly to two a second (48 in 24 seconds). seconds: 20 to 28. Without words of its own it counts the days.",
+          properties: {
+            from: { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "The first day." },
+            to: { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "The last day." },
+            dates: { type: "boolean", description: "Show each day's date on the picture (usual: true). False for a camera that writes its own." },
+            open: { type: "string", enum: ["start", "end"], description: "start: in order. end: the last day for a moment first, then all of them. Left out: drawn." },
+          },
+          additionalProperties: false,
+        },
         day: { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "With make: the day. Left out: the last whole one." },
         remove: { type: "string", description: "The id of a camera to forget. Its films and reels stay." },
       },
@@ -736,9 +748,15 @@ const TOOLS = [
     async run(a) {
       if (a.remove) { const r = await studio("POST", "/api/daily/remove", { id: a.remove }); return reply(r.removed ? `Forgot ${a.remove}. Its films and reels stay.` : `There is no camera called ${a.remove}.`, r); }
       const line = a.line !== undefined || a.line_en !== undefined ? { ja: a.line || "", en: a.line_en || "" } : undefined;
-      const set = Object.fromEntries(Object.entries({ from: a.from, label: a.label, on: a.on, hour: a.hour, seconds: a.seconds, crop: a.crop, blur: a.blur, match: a.match, line, limits: a.limits }).filter(([, v]) => v !== undefined));
+      // With many_days the length and the words are of that one film: the camera keeps its own.
+      const set = Object.fromEntries(Object.entries({ from: a.from, label: a.label, on: a.on, hour: a.hour, ...(a.many_days ? {} : { seconds: a.seconds, line }), crop: a.crop, trim: a.trim, blur: a.blur, match: a.match, limits: a.limits }).filter(([, v]) => v !== undefined));
       const saved = Object.keys(set).length ? await studio("POST", "/api/daily", { ...set, ...(a.camera ? { id: a.camera } : {}) }) : null;
       const id = saved?.camera?.id || a.camera;
+      if (a.many_days) {
+        if (!id) return reply("Which camera? Give camera (daily_short without arguments lists them) or from.", null);
+        const job = await studio("POST", "/api/daily/make", { id, many: { ...a.many_days, ...(a.seconds ? { seconds: a.seconds } : {}), ...(line ? { line } : {}) } });
+        return reply("Making one film of many days: job_status slug=daily. Its answer names the reel and the days that were left out, each with the reason. The reel is then rendered and waits in Review.", { ...(saved || {}), job });
+      }
       if (a.make) {
         if (!id) return reply("Which camera? Give camera (daily_short without arguments lists them) or from.", null);
         const job = await studio("POST", "/api/daily/make", { id, ...(a.day ? { day: a.day } : {}), again: true });
@@ -1754,7 +1772,7 @@ const TOOLS = [
   {
     name: "stop_bookings",
     title: "Stop bookings from a day on",
-    description: "Take back every booking from a day on (YYYY-MM-DD, audience time zone), on all or some networks. Without confirm it is a dry run: each booking with how it would be taken back (removed here for what the studio sends itself; YouTube Shorts made private with no publish time, never deleted; Facebook bookings deleted there; X and TikTok taken off in your Chrome; others listed as by-hand steps). With confirm: true it starts the stop job (follow it with job_status slug \"posts-stop\"). After removing a by-hand booking on the network, pass its ids as done to mark it stopped. Turn off booking by itself first, or it books them again.",
+    description: "Take back every booking from a day on (YYYY-MM-DD, audience time zone), on all or some networks. Without confirm it is a dry run: each booking with how it would be taken back (removed here for what the studio sends itself; YouTube Shorts made private with no publish time, never deleted; Facebook bookings deleted there; TikTok taken off in your Chrome; others listed as by-hand steps). With confirm: true it starts the stop job (follow it with job_status slug \"posts-stop\"). After removing a by-hand booking on the network, pass its ids as done to mark it stopped. Turn off booking by itself first, or it books them again.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1928,7 +1946,7 @@ const TOOLS = [
   {
     name: "publish_reel",
     title: "Publish a reel",
-    description: "Post an APPROVED reel to a network now, or schedule it with `at`. Only reels a person has approved in the studio can be published: this tool checks the review status first and refuses anything that is not \"approved\". Networks the studio posts to itself: youtube (or youtube-shorts), and any connected network in list_accounts (e.g. bluesky, facebook). Runs as a background job; follow it with job_status.",
+    description: "Post an APPROVED reel to a network now, or schedule it with `at`. Only reels a person has approved in the studio can be published: this tool checks the review status first and refuses anything that is not \"approved\". Networks the studio posts to itself: youtube (or youtube-shorts), and any connected network in list_accounts (e.g. bluesky, facebook, x; X charges the person about $0.015 a post, or $0.20 when its link is kept). Runs as a background job; follow it with job_status.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1969,7 +1987,7 @@ const TOOLS = [
       type: "object",
       properties: {
         slug: { type: "string", pattern: SLUG, description: "The approved reel's slug." },
-        network: { type: "string", enum: ["tiktok", "gbp"], description: "tiktok or gbp (Google Maps / Business Profile). X is posted by hand: it forbids posting by a script." },
+        network: { type: "string", enum: ["tiktok", "gbp"], description: "tiktok or gbp (Google Maps / Business Profile). X is never filled in here: it forbids that. Once it is connected, publish_reel posts there." },
         at: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$", description: "When, with its zone: e.g. 2026-11-16T19:00+09:00 (19:00 JST). The helper converts it to the browser's clock." },
         rehearse: { type: "boolean", description: "Do every step but the final press (nothing is scheduled or logged)." },
       },

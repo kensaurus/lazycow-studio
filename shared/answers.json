@@ -864,11 +864,11 @@
    "words": "\\b(?:updat(?:e|es|ing)|upgrade|(?:new|newest|latest|which|what) version)\\b|更新|アップデート|新しいバージョン|バージョン",
    "en": {
     "q": "How do I update the studio?",
-    "a": "About shows your version. To get the newest one, run this in a terminal: npx lazycow@latest update. Your projects stay as they are."
+    "a": "About shows your version. To get the newest one, run this in a terminal: npx lazycow@latest update. Installed from the Microsoft Store? Then the Store updates it. Your projects stay as they are."
    },
    "ja": {
     "q": "スタジオを新しくするには？",
-    "a": "「情報」に今のバージョンがあります。新しくするには、ターミナルで npx lazycow@latest update を実行します。プロジェクトはそのままです。"
+    "a": "「情報」に今のバージョンがあります。新しくするには、ターミナルで npx lazycow@latest update を実行します。Microsoft Storeから入れた場合は、Storeが更新します。プロジェクトはそのままです。"
    }
   },
   {

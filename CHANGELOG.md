@@ -2,6 +2,36 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.70.0 (2027-01-01)
+
+### Added
+- **The studio can post on X**, through X's own paid service and your own developer app (Settings › Accounts › X › Let the studio post here). It sends the video at its time and reads the views. X charges about $0.015 a post, or $0.20 with a link, so the link is left out unless you want it. Without it nothing changes: you post on X yourself. The studio never touches X's website.
+- **A package for the Microsoft Store** (`node scripts/store/build.mjs`), not in the Store yet. Everything the first reel needs is inside it, it never writes to its own folder, and what it keeps is in one folder of yours, `Lazycow`. [Privacy](docs/privacy.md) says what stays on your computer.
+- **The studio opens sooner after installing.** The free music, one to five minutes of the setup, now downloads while you answer the first questions. A first reel waits for it, five minutes at most.
+- **Cut off edges** of a camera's picture (Footage, Add, the camera's settings; `daily_short` trim): a clock the camera writes into it, or a smeared strip at the side, is in no film any more.
+- **Many days in one film.** *Many days* on a camera's row (Footage › Add footage) joins the same view over 4 days or more: a moment of each day, as near
+  the same hour as it can, in order, with the last day a little longer. It suits a season, a building site or a plant, and one photo a day is enough.
+  The date can run along at the top. It waits in Review. For AI agents: `daily_short` with `many_days`; for programs: `GET /api/daily/days`, `many` in `POST /api/daily/make`.
+- **As it was filmed**, a new colour choice in the reel editor: no mood filter, no dark corners, no shade over the lower half. White snow stays white.
+  Films from a standing camera use it, and their closing words no longer darken the whole picture.
+
+### Fixed
+- **The first project of a normal install can list its reels again.** The folder settings `.env.example` leaves empty meant the program's own folder to the video maker. A reel was saved there, and every list of reels then stopped with `KeyError: 'slug'` at `package.json`. Empty now means the usual folder in your data folder. The first start moves reels, words, drafts and approved films there. It overwrites nothing, and folders you set yourself stay as they are.
+- **Plan posts no longer offers bookings on X that end in an error.** X does not allow them, so X is a reminder there: tick it, and the studio tells you when to post, while its page is open.
+- **Pinterest's plays are read.** The studio knew only saves there, and counted the account's own save on every Pin.
+- **A Pin's title no longer ends in #Shorts.** Explainers carried YouTube's tag to Pinterest.
+- **An empty row in the week says why.** Today's week showed nothing beside a network with no posts; it now reads "You post here yourself" or "Paused: nobody reacted · tries again 7 Jan", and leads to where that changes. A network without a view count is no longer said to have "reached almost no one".
+- A film of a camera's days could stop at its very last step, because it has no link or price list of its own. Its texts are now written without them.
+- A short number in a line set top to bottom (21日) lay on its side. It now stands upright.
+- A video whose camera writes its own clock and calls it world time (DJI Avata) was filed under the next day. A filming time in the future is now read as the camera's own clock.
+- A camera's film could start at another moment on another computer when nothing moved in the picture. It is the same everywhere now.
+- A closing card without a name to show no longer darkens the last seconds.
+- A photo folder with one broken file could show a day's picture under the next day's date.
+- Asking for a second camera film while one is being made says so, instead of answering as if it had started.
+
+### Security
+- `ws` 8.23.4 (four advisories, all of them denial of service).
+
 ## 0.69.0 (2026-12-31)
 
 ### Added

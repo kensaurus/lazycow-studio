@@ -96,13 +96,14 @@ function lnPropose(slug, net, day) {
 function lnConfirmHtml() {
   const x = LANES.pending; if (!x) return "";
   const r = overview.reels.find((z) => z.slug === x.slug), n = NET_NAME[x.net] || x.net;
-  const how = x.net === "youtube" ? tr("ln.how.yt") : x.net in CHROME_NETS ? tr("ln.how.chrome", { n }) : STUDIO_NETS.includes(x.net) ? tr("ln.how.studio") : tr("ln.how.hand");
+  const how = x.net === "youtube" ? tr("ln.how.yt") : chromeBooks(x.net) ? tr("ln.how.chrome", { n }) : STUDIO_NETS.includes(x.net) ? tr("ln.how.studio") : tr("ln.how.hand");
   const hook = r?.hookText, DAY = 864e5, rep = hook && postsLog.some((p) => p.network === x.net && holdsSlot(p) && p.at && overview.reels.find((z) => z.slug === p.slug)?.hookText === hook && Math.abs(new Date(p.at) - new Date(x.at)) <= 14 * DAY);
-  return `<div class="lnconfirm" role="dialog" aria-label="${esc(tr("ln.ask", { s: reelName(x.slug) }))}">
+  const hand = !planBooks(x.net), ask = tr(hand ? "ln.askr" : "ln.ask", { s: reelName(x.slug) });  // a reminder is never called a booking
+  return `<div class="lnconfirm" role="dialog" aria-label="${esc(ask)}">
     <span class="lc-th" style="background-image:url('${r?.hook ? thumb(r.hook, 120) : ""}')" aria-hidden="true"></span>
-    <div class="lc-txt"><b>${esc(tr("ln.ask", { s: reelName(x.slug) }))}</b><span class="meta">${netLogo(chOf(x.net), "sm")} ${esc(n)} · ${esc(whenText(x.at))}</span><span class="meta">${esc(how)}</span>
+    <div class="lc-txt"><b>${esc(ask)}</b><span class="meta">${netLogo(chOf(x.net), "sm")} ${esc(n)} · ${esc(whenText(x.at))}</span><span class="meta">${esc(how)}</span>
       ${rep ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.repeat", { n }))}</span>` : ""}${offSeason(r?.seasonSeen, x.day) ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.offseason", { s: tr(SEASON_KEY[r.seasonSeen]) }))}</span>` : ""}</div>
-    <div class="lc-acts"><button type="button" class="primary" data-lnbook="1" ${x.busy ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${esc(x.busy ? tr("ln.booking") : tr("ln.book"))}</button><button type="button" data-lncancel="1" data-kind="quiet">${esc(tr("ln.cancel"))}</button></div></div>`;
+    <div class="lc-acts"><button type="button" class="primary" data-lnbook="1" ${x.busy ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${esc(tr(hand ? "ln.bookr" : x.busy ? "ln.booking" : "ln.book"))}</button><button type="button" data-lncancel="1" data-kind="quiet">${esc(tr("ln.cancel"))}</button></div></div>`;
 }
 /* Book one post where that network books: your Chrome, the studio itself, or a plan to post by hand. */
 async function planPut(x) {
@@ -110,7 +111,7 @@ async function planPut(x) {
     const d = await api("/api/reel?slug=" + encodeURIComponent(x.slug));
     if (!d.channels?.some((c) => c.name === chOf(x.net) && c.files?.some((name) => /\.mp4$/i.test(name)))) await post("/api/package", { slug: x.slug, channels: [chOf(x.net)] });
   }
-  if (x.net in CHROME_NETS) await post("/api/helper/schedule", { slug: x.slug, network: x.net, at: x.at });
+  if (chromeBooks(x.net)) await post("/api/helper/schedule", { slug: x.slug, network: x.net, at: x.at });
   else if (STUDIO_NETS.includes(x.net)) await post("/api/publish", { slug: x.slug, network: x.net, at: x.at });
   else await post("/api/posts/plan", { slug: x.slug, network: x.net, at: x.at });
 }
@@ -125,7 +126,7 @@ async function lnBook() {
       toast(`${ico("clock", "sm")} ${esc(tr("ln.ytup", { s: reelName(x.slug) }))}`, 7000);
     } else {
       await planPut(x);
-      toast(`${ico("check", "sm")} ${esc(tr("ln.booked", { s: reelName(x.slug), n, t: whenText(x.at) }))}`, 6000);
+      toast(`${ico("check", "sm")} ${esc(tr(planBooks(x.net) ? "ln.booked" : "ins.reminder", { s: reelName(x.slug), n, t: whenText(x.at) }))}`, 6000);
     }
     if (LANES.pending === x) LANES.pending = null;  // another slot may have been opened meanwhile
   } catch (err) { x.busy = false; LANES.sent = LANES.sent.filter((s) => s !== x); toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
@@ -328,7 +329,7 @@ function slotsOf(net) {
 const holdsSlot = (p) => p.at && !["skipped", "failed", "missing", "replaced", "dropped"].includes(p.status);  // dropped: taken back, so its time is free again
 /* A booking on its way (an upload takes minutes, and its row comes last) holds its slot too, until its job ends. */
 const sentTo = (net) => LANES.sent.filter((x) => x.net === net && Date.now() - x.t < 20 * 60e3 && !postsLog.some((p) => p.slug === x.slug && p.network === net && holdsSlot(p)));
-const jobOf = (x) => (x.net === "youtube" ? x.slug : `${x.net in CHROME_NETS ? "helper" : "post"}-${x.slug}-${x.net}`);
+const jobOf = (x) => (x.net === "youtube" ? x.slug : `${chromeBooks(x.net) ? "helper" : "post"}-${x.slug}-${x.net}`);
 function takenTimes(net) { return [...postsLog.filter((p) => p.network === net && holdsSlot(p)), ...sentTo(net)].map((p) => new Date(p.at).getTime()); }
 const slotFree = (times, iso) => { const t = new Date(iso).getTime(); return t > Date.now() + 15 * 60e3 && !times.some((x) => Math.abs(x - t) < 45 * 60e3); };
 const nextDay = (d) => wallOf(Date.parse(d + "T12:00Z") + 86400000, "UTC").slice(0, 10);
@@ -365,9 +366,10 @@ function openFor(net) {
 function postPreview(slug, net, text, conn, p) {
   const r = overview.reels.find((x) => x.slug === slug);
   const cover = r?.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : "";
+  if (net === "x" && conn?.connected) text = xWords(text, conn.links);
   const body = esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<u>${u}</u>`).replace(/(^|\s)(#[^\s#<]+)/gu, "$1<b class=\"pvtag\">$2</b>");
   const own = NETS.find((x) => x.id === net && x.connector), cap = own ? conn?.textMax || own.textMax || 0 : 0;
-  const n = [...(own?.linkLen ? text.replace(/https?:\/\/\S+/g, "x".repeat(own.linkLen)) : text)].length;  // Mastodon counts every link the same
+  const n = net === "x" ? xCount(text) : [...(own?.linkLen ? text.replace(/https?:\/\/\S+/g, "x".repeat(own.linkLen)) : text)].length;  // Mastodon counts every link the same
   return `<figure class="pvcard" aria-label="${esc(tr("pv.as", { n: NET_NAME[net] || net }))}">
     <figcaption class="pvhead">${netLogo(chOf(net), "sm")}<b>${esc(conn?.account || NET_NAME[net] || net)}</b><span class="meta">${p?.at && p.status !== "posted" ? esc(whenText(p.at)) : ""}</span></figcaption>
     <div class="pvbody">${cover ? `<span class="pvthumb" style="background-image:url('${cover}')" aria-hidden="true"></span>` : ""}<p class="pvtext" lang="ja">${body || `<span class="meta">${tr("pv.empty")}</span>`}</p></div>
@@ -417,9 +419,9 @@ function paintDrawer() {
       <div class="row"><button class="primary big" data-dpub="now" ${sending ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${sending && !bookingAt.has(`post-${slug}-${net}`) ? tr("pub.sending") : tr("pub.now")}</button>
         <input type="datetime-local" id="dPubAt" value="${esc(p?.at && !["posted", "missing", "failed"].includes(p.status) && Date.parse(p.at) > Date.now() ? wallOf(new Date(p.at).getTime()) : freeSlot(net))}">
         <button data-dpub="at" ${sending ? "disabled" : ""} data-kind="send">${ico("cal", "sm")}${sending && bookingAt.has(`post-${slug}-${net}`) ? tr("pub.booking") : tr("pub.at")}</button></div>
-      <p class="meta">${tr(conn.canSchedule ? "pub.held" : "pub.studio", { n: esc(NET_NAME[net] || net) })}</p>
+      <p class="meta">${tr(conn.canSchedule ? "pub.held" : "pub.studio", { n: esc(NET_NAME[net] || net) })}${conn.cost ? " " + esc(xPrice(conn, xWords(ch.post, conn.links))) : ""}</p>
       ${["failed", "missing"].includes(p?.status) ? `<p class="bad">${ico("alert", "sm")} ${esc(p.note || p.status)}</p>` : ""}</div>`
-    : conn ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
+    : conn && !handUntil(net) ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
     : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button>${why("pub.helperhint", { n: esc(NET_NAME[net] || net) })}` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
       ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1" data-kind="send">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}
       ${r.status === "approved" ? `<button class="ghost" data-dphone="1" data-kind="send">${ico("send", "sm")}${esc(tr("p30_pk.btn"))}</button>${p30PickHtml(slug, net)}` : ""}</div>` : "";
@@ -596,7 +598,10 @@ const PLAN_WEEKLY = ["linkedin", "line-oa"];  // at most one a week: its first s
 const signedByPosts = (n) => { const t = Math.max(0, ...postsLog.filter((p) => p.network === n).map((p) => (/in your Chrome\)/.test(p.note || "") && p.seen_at ? Date.parse(p.seen_at) : p.status === "scheduled" && p.url ? Date.parse(String(p.created || "").replace(" ", "T")) : 0) || 0)); return Date.now() - t < 30 * 864e5 ? t : 0; };
 /* A network taken out of the daily plan (Runs by itself): nothing is booked there by itself, so nothing is asked or promised. */
 const planLeaves = (n) => { const on = autoView?.settings?.plan?.networks; return Array.isArray(on) && on.length > 0 && !on.includes(n); };  // none named: all of them
-const planBooks = (n) => n === "youtube" || n in CHROME_NETS || STUDIO_NETS.includes(n);
+/* Your Chrome books here: not on X, which forbids it, nor where Chrome posting is off. There a post is a reminder: until 31 Dec 2026
+   Plan posts offered X every day, and each one came back as an error. */
+const chromeBooks = (n) => n in CHROME_NETS && chanOf(n)?.chrome !== false;
+const planBooks = (n) => n === "youtube" || chromeBooks(n) || STUDIO_NETS.includes(n);
 const planReady = (n) => (n === "youtube" ? !!yt.connected : STUDIO_NETS.includes(n) ? !!connections[n]?.connected : true);
 /* Every waiting reel once before any repeats, stories taken in turn so one does not run for days. */
 function plannerPool(approvedOnly = planner?.approvedOnly ?? true) {
@@ -623,7 +628,7 @@ function plannerPlan(P = planner, pool = plannerPool()) {
   for (let i = 0; i < P.days && used.size < pool.length; i++, day = nextDay(day)) {
     const dow = new Date(day + "T12:00Z").getUTCDay(), ahead = Math.round((Date.parse(day + "T12:00Z") - Date.parse(today + "T12:00Z")) / DAY);
     for (const n of P.nets) {
-      if (busy[n].has(day) || ahead >= (BOOK_AHEAD[n] ?? 9999)) continue;  // one post per network per day; a site's own limit
+      if (busy[n].has(day) || (planBooks(n) && ahead >= (BOOK_AHEAD[n] ?? 9999))) continue;  // one post per network per day; a site's own limit
       const weekly = PLAN_WEEKLY.includes(n);
       for (const s of weekly ? slotsOf(n).slice(0, 1) : slotsOf(n)) {
         if (s.dow >= 0 && s.dow !== dow) continue;
@@ -674,7 +679,7 @@ function plannerHtml() {
     <div class="row"><label class="meta">${tr("plan.from")} <input type="date" id="plStart" value="${P.start}"></label>
       <label class="meta">${tr("plan.days")} <select id="plDays">${[[7, "7"], [14, "14"], [30, "30"], [120, tr("plan.everything")]].map(([d, label]) => `<option value="${d}" ${d === P.days ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>
       <label class="meta"><input type="checkbox" id="plApproved" ${P.approvedOnly ? "checked" : ""}> ${tr("plan.approved")}</label>${tzHint()}</div>
-    ${[...tcStalled().values()].map((x) => `<p class="note warnline tc-paused">${ico("alert", "sm")} <b>${esc(tr(x.stalled ? "tc.plan.paused" : "jn_post.earn", { net: NET_NAME[x.network] || x.network }))}</b> ${esc(x.stalled ? tr("tc.plan.pausedwhy", { net: NET_NAME[x.network] || x.network, m: x.measured }) : tr(x.unearned.metric === "views" ? "jn_post.earnviews" : "jn_post.earnlikes", { n: x.unearned.posts, d: x.unearned.days, p: x.unearned.perPost }))}</p>`).join("")}
+    ${[...tcStalled().values()].map((x) => `<p class="note warnline tc-paused">${ico("alert", "sm")} <b>${esc(tr(x.stalled ? "tc.plan.paused" : x.unearned.metric === "views" ? "jn_post.earn" : "jn_post.earnr", { net: NET_NAME[x.network] || x.network }))}</b> ${esc(x.stalled ? tr("tc.plan.pausedwhy", { net: NET_NAME[x.network] || x.network, m: x.measured }) : tr(x.unearned.metric === "views" ? "jn_post.earnviews" : "jn_post.earnlikes", { n: x.unearned.posts, d: x.unearned.days, p: x.unearned.perPost }))}</p>`).join("")}
     <p class="meta">${[...P.nets].map((n) => `${esc(NET_NAME[n])} ${slotsOf(n).map((s) => (s.dow >= 0 ? WEEKDAYS[s.dow] + " " : "") + s.hm).join(" · ")}`).join(" ／ ")}</p>
     <div class="plgrid">${days.length ? `<table class="matrix"><thead><tr><th>${tr("plan.day")}</th>${[...P.nets].map((n) => `<th>${netLogo(n, "sm")}</th>`).join("")}</tr></thead><tbody>
       ${days.map((d) => `<tr><td class="meta">${esc(whenText(zonedIso(d + "T12:00")).replace(/[,\s]*\d{1,2}:\d{2}.*$/, ""))}</td>${[...P.nets].map((n) => { const xs = plan.filter((y) => y.day === d && y.net === n);
@@ -684,7 +689,7 @@ function plannerHtml() {
     ${ytN ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.ytwarn", { n: ytN })}</p>` : ""}
     ${P.skippedRepeat ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.repeatskip", { n: P.skippedRepeat })} <a href="#/words" data-plclose="1">${tr("w.fix")}</a></p>` : ""}
     <div class="row"><span class="meta">${tr("plan.sum", { n: plan.length, d: days.length })}${P.left ? ` · ${tr("plan.left", { n: P.left })}` : ""}</span><span class="grow"></span>
-      <button class="primary" id="plGo" ${plan.length && !P.busy ? "" : "disabled"} data-kind="send">${ico("cal", "sm")}${P.busy ? esc(P.busy) : tr(P.armed ? "plan.sure" : "plan.go", { n: plan.length })}</button></div>
+      <button class="primary" id="plGo" ${plan.length && !P.busy ? "" : "disabled"} data-kind="send">${ico("cal", "sm")}${P.busy ? esc(P.busy) : planWords(P.armed ? "sure" : "go", plan)}</button></div>
   </div></div>`;
 }
 /* Track C (24 Nov): the networks Plan posts pauses, by the same rules as Runs by itself and Needs you (perf.reach
@@ -727,14 +732,19 @@ async function planBook(plan, say) {
   return { ok, failed };
 }
 const planFailed = (failed) => failed.map((f) => esc(`${NET_NAME[f.x.net] || f.x.net} · ${reelName(f.x.slug)}: ${f.why}`)).join("<br>");
+/* Bookings and reminders are two things: "7 posts booked · 2 reminders set". */
+function planWords(key, list) {
+  const n = list.filter((x) => planBooks(x.net)).length, r = list.length - n;
+  return [n || !r ? tr(`plan.${key}`, { n }) : "", r ? tr(`plan.${n && key === "sure" ? "go" : key}r`, { n: r }) : ""].filter(Boolean).join(" · ");
+}
 async function runPlanner() {
   const mine = planner;
   if (!mine.armed) { mine.armed = true; renderHome(true); return; }  // second press confirms (no pop-up)
   // Closed meanwhile, it goes on and says how it ended (until 30 Dec 2026 closing it stopped the rest without a word).
-  const { ok, failed } = await planBook(plannerPlan(), (s) => { mine.busy = s; if (planner === mine) renderHome(true); });
+  const list = plannerPlan(), { failed } = await planBook(list, (s) => { mine.busy = s; if (planner === mine) renderHome(true); });
   if (planner === mine) planner = null;
   await loadPosting(); await loadOverview(); renderHome(true);
-  toast(`${ico(failed.length ? "alert" : "check", "sm")} ${tr("plan.done", { n: ok })}${failed.length ? `<br>${planFailed(failed)}` : ""}`, failed.length ? 12000 : 5000);
+  toast(`${ico(failed.length ? "alert" : "check", "sm")} ${planWords("done", list.filter((x) => !failed.some((f) => f.x === x)))}${failed.length ? `<br>${planFailed(failed)}` : ""}`, failed.length ? 12000 : 5000);
 }
 document.addEventListener("change", (e) => {
   if (!planner) return;

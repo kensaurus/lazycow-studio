@@ -133,14 +133,15 @@ NEW = {"mastodon", "webhook"}
 
 def test_the_lists_that_come_out_of_the_channel_list_are_the_ones_from_before():
     from studio import netcheck, networks, posting
-    from studio.connectors import REGISTRY, bluesky, facebook, instagram_reel, instagram_story
+    from studio.connectors import REGISTRY, bluesky, facebook, instagram_reel, instagram_story, x
 
     here = {c.get("net") or c["id"] for c in networks.SHARED["channels"] + networks.SHARED["also"]}
     was = {n for n in WAS_NETWORKS if n in here or n not in OWNER_ONLY}  # a public clone has no article drafts
     assert set(posting.NETWORKS) - NEW == was
     assert {n: netcheck.NAMES[n] for n in WAS_CHECK_NAMES} == WAS_CHECK_NAMES
-    assert set(netcheck.CHROME_POSTS) == {"x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest", "threads", "line-voom"}
-    assert {n: m for n, m in REGISTRY.items() if n not in NEW} == {"bluesky": bluesky, "facebook": facebook, "instagram-story": instagram_story, "instagram": instagram_reel}
+    assert netcheck.HAND_UNTIL == ("x",), "sent through its paid API since 31 Dec 2026, or by hand: never by Chrome"
+    assert set(netcheck.CHROME_POSTS) == {"tiktok", "gbp", "line-oa", "linkedin", "pinterest", "threads", "line-voom"}
+    assert {n: m for n, m in REGISTRY.items() if n not in NEW} == {"bluesky": bluesky, "facebook": facebook, "instagram-story": instagram_story, "instagram": instagram_reel, "x": x}
     assert {c: networks.text_max(c) for c in ("bluesky", "x", "threads", "pinterest")} == {"bluesky": 300, "x": 280, "threads": 500, "pinterest": 500}
 
 

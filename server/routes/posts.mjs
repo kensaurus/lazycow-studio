@@ -115,7 +115,7 @@ export function postsRoutes(use) {
     }
     if (req.method === "POST" && url.pathname === "/api/posts/replace") {
       // Swap one booking for the reel's current render (publish.replace): Facebook and YouTube by API, Bluesky by itself,
-      // X through your Chrome (take it off, then book the new one in the same slot).
+      // TikTok through your Chrome (take it off, then book the new one in the same slot).
       const b = await body(req);
       if (!Number.isInteger(b.id) || b.id < 1) return send(res, 400, { error: "id" });
       if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "")) return send(res, 400, { error: "slug and network" });

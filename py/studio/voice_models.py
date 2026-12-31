@@ -27,7 +27,7 @@ import zipfile
 from pathlib import Path
 
 from studio import aivis, natural_voice
-from studio.config import TOOLS
+from studio.config import NO_PROGRAMS, STORE, TOOLS
 
 HOME = TOOLS / "voice"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -136,7 +136,7 @@ def _megabytes(engine: str) -> int:
 def status() -> list[dict]:
     """Every engine that runs on this computer: whether it is here, how large it is and what it may be used for."""
     return [{"id": k, "name": e["name"], "lang": e["lang"], "installed": installed(k), "megabytes": _megabytes(k), "license": e["license"], "page": e["page"],
-             "label": label(k), "folder": str(_home(k))} for k, e in ENGINES.items() if HERE in e["program"]]
+             "label": label(k), "folder": str(_home(k))} for k, e in ENGINES.items() if HERE in e["program"] and not STORE]
 
 
 def voices(lang: str = "") -> list[dict]:
@@ -162,6 +162,8 @@ def install(engine: str, on_line=None) -> dict:
         raise ValueError(f"engine: one of {', '.join(ENGINES)}")
     if installed(engine):  # a film may be speaking with it right now: nothing is touched
         return next(s for s in status() if s["id"] == engine)
+    if STORE:
+        raise RuntimeError(NO_PROGRAMS)
     parts, home = _parts(engine), _home(engine)
     if HERE not in ENGINES[engine]["program"]:
         raise RuntimeError(f"{ENGINES[engine]['name']} has no program for this computer ({HERE}).")

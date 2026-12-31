@@ -115,7 +115,7 @@ test("the wall: a booked video that was made again needs a yes, an approved one 
   assert.match(await page.locator('[data-wl="kumo-two"] .wl-meta').innerText(), /Needs your yes/);
   await page.locator(".wl-tabs .s-ready").click(); await page.locator('[data-wlsel="kumo-old"]').click();
   await page.locator(".wl-why:not([hidden]) b").waitFor({ timeout: 20_000 }); assert.match(await page.locator(".wl-why").innerText(), /Approved, not booked\. \S/);
-  await page.locator(".wl-tabs .s-making").click(); assert.match(await page.locator('[data-wl="kumo-next"] .wl-meta').innerText(), /1 in line · \d\d:\d\d/);
+  await page.locator(".wl-tabs .s-making").click(); await page.locator('[data-wl="kumo-next"] .wl-meta', { hasText: /1 in line · \d\d:\d\d/ }).waitFor({ timeout: 20_000 });
   await page.evaluate(() => { location.hash = "#/making"; }); await page.locator(".ps-when").first().waitFor(); assert.equal(await page.locator("[data-rrfirst]").count(), 0, "an older studio cannot put one next, so no key says so");
   assert.deepEqual(errors, []); await ctx.close();
 });
