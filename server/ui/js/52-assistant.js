@@ -3,9 +3,9 @@
    While it works the page shows each step as it happens; when it ends, what it made with a way to it and its own short
    report. At the right: whose sign-in is used and how much of the plan is gone. It never approves or posts. */
 var as = { v: null, job: lsGet("lc.as.job", "reels"), n: {}, where: "", wish: "", busy: false, open: 0, days: null, set: false };  // var: 02-nav-tools.js opens renderAssistant()
-const AS_JOBS = [["reels", "clapper"], ["lines", "type"], ["check", "eye"]];
-const AS_START = { reels: 2, lines: 8, check: 4 };
-const AS_ICON = { find_happenings: "cal", look_at_pictures: "image", make_happening: "film", render_reel: "clapper", reel_storyboard: "layers", word_bank: "type", add_lines: "type", check_words: "check", check_plan: "check", list_reels: "list", reel_details: "film", studio_status: "home" };
+const AS_JOBS = [["reels", "clapper"], ["pictures", "image"], ["lines", "type"], ["check", "eye"]];
+const AS_START = { reels: 2, pictures: 1, lines: 8, check: 4 };
+const AS_ICON = { find_happenings: "cal", look_at_pictures: "image", make_happening: "film", render_reel: "clapper", reel_storyboard: "layers", word_bank: "type", picture_ideas: "sparkle", check_script: "check", save_script: "clapper", add_lines: "type", check_words: "check", check_plan: "check", list_reels: "list", reel_details: "film", studio_status: "home" };
 const asKey = (name) => String(name || "failed").replaceAll("_", "");  // a tool or a window as the end of its label
 const asHere = () => page === "assistant" && atHome();
 async function asLoad(fresh = false) {
@@ -61,7 +61,7 @@ function asItems(x) {
   const tone = { made: "ok", keep: "ok", mend: "warn", "leave out": "bad" };
   return x.items?.length ? `<ul class="as-cards">${x.items.map((it) => {
     const r = (overview.reels || []).find((y) => y.slug === it.name || `story-${y.slug}` === it.name), v = tone[it.verdict] ? it.verdict : "made";
-    const head = r ? `<a href="#/reel/${esc(r.slug)}">${esc(r.title || r.slug)}</a>` : `<b>${esc(it.name)}</b>`;
+    const head = r ? `<a href="#/reel/${esc(r.slug)}">${esc(r.title || r.slug)}</a>` : x.job === "pictures" && x.made.includes(it.name) ? `<a href="#/explainer/${esc(it.name)}">${esc(it.name)}</a>` : `<b>${esc(it.name)}</b>`;
     return `<li class="${tone[v]}">${r ? `<a class="as-pic" href="#/reel/${esc(r.slug)}" tabindex="-1" aria-hidden="true">${r.hook ? `<img src="${thumb(r.hook, 240)}&v=${r.updated || 0}" alt="" loading="lazy">` : `<span class="ve-ph">${ico("film", "sm")}</span>`}</a>` : ""}<div>${head}<em>${ico(tone[v] === "ok" ? "check" : "alert", "sm")}${esc(tr("as_v.v." + v))}</em>${it.points.length ? `<ul>${it.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}</div></li>`;
   }).join("")}</ul>` : "";
 }
@@ -79,7 +79,7 @@ function asSteps(steps) {
 /** What it is doing now, or what the last jobs brought. */
 function asRuns() {
   const V = as.v, r = V.now;
-  const made = (x) => x.made.map((s) => { const row = (overview.reels || []).find((y) => y.slug === s); return `<a class="as-made" href="#/reel/${esc(s)}">${ico("film", "sm")}<span>${esc(row?.title || s)}</span></a>`; }).join("") + (x.lines ? `<a class="as-made" href="#/words/waiting">${ico("type", "sm")}<span>${esc(tr("as_v.linesn", { n: x.lines }))}</span></a>` : "");
+  const made = (x) => x.made.map((s) => { const row = (overview.reels || []).find((y) => y.slug === s); return `<a class="as-made" href="#/${row || x.job !== "pictures" ? "reel" : "explainer"}/${esc(s)}">${ico("film", "sm")}<span>${esc(row?.title || s)}</span></a>`; }).join("") + (x.lines ? `<a class="as-made" href="#/words/waiting">${ico("type", "sm")}<span>${esc(tr("as_v.linesn", { n: x.lines }))}</span></a>` : "");
   if (r) {
     const min = Math.max(1, Math.round((Date.now() - r.at) / 60000));
     // Finished reels it reads show their covers; library pictures show themselves. The last look decides which.
@@ -148,14 +148,14 @@ document.addEventListener("change", (e) => {
 Object.assign(I18N.en, {
   "nav.assistant": "Assistant", "sub.assistant": "Assistant", "ft.assistant": "Your own Claude Code looks at your footage and makes drafts",
   "as_v.what": "What should it do?", "as_v.whatwhy": "The studio starts the Claude Code on this computer with your own sign-in. It sees your pictures through the studio, so they go to Claude, as when you show it a picture yourself. It uses your plan's usage, or your API key if you have set one.",
-  "as_v.j.reels": "Make reels", "as_v.s.reels": "Looks at a day, tells what happened", "as_v.j.lines": "Write lines", "as_v.s.lines": "New words from your approved ones", "as_v.j.check": "Look at drafts", "as_v.s.check": "Says what to keep, mend or drop",
-  "as_v.n.reels": "Reels", "as_v.n.lines": "Lines", "as_v.n.check": "Drafts", "as_v.day": "Day", "as_v.anyday": "It chooses", "as_v.newn": "{n} new", "as_v.wish": "A wish", "as_v.wish.reels": "Something funny, or only the evening", "as_v.wish.lines": "About winter mornings",
+  "as_v.j.reels": "Make reels", "as_v.s.reels": "Looks at a day, tells what happened", "as_v.j.pictures": "Picture ideas", "as_v.s.pictures": "A small stage, your pictures, new words", "as_v.j.lines": "Write lines", "as_v.s.lines": "New words from your approved ones", "as_v.j.check": "Look at drafts", "as_v.s.check": "Says what to keep, mend or drop",
+  "as_v.n.reels": "Reels", "as_v.n.pictures": "Films", "as_v.n.lines": "Lines", "as_v.n.check": "Drafts", "as_v.day": "Day", "as_v.anyday": "It chooses", "as_v.newn": "{n} new", "as_v.wish": "A wish", "as_v.wish.reels": "Something funny, or only the evening", "as_v.wish.pictures": "Only food, or very dry humour", "as_v.wish.lines": "About winter mornings",
   "as_v.go": "Start", "as_v.safe": "It makes drafts. Only you approve and post.", "as_v.who": "Claude Code", "as_v.whowhy": "The studio never sees your sign-in. When your plan's limit is reached, the job stops and says when it ends.",
   "as_v.again": "Check again", "as_v.ready": "Signed in", "as_v.missing": "Not installed", "as_v.signedout": "Not signed in", "as_v.docker": "Not from a container: connect it in Settings › Claude & API", "as_v.unknown": "Sign-in not known",
   "as_v.install": "Install Claude Code", "as_v.w.sevenday": "This week", "as_v.w.fivehour": "5 hours", "as_v.until": "until {t}", "as_v.set": "Model and account", "as_v.model": "Model", "as_v.own": "Its own choice", "as_v.folder": "Account folder", "as_v.usual": "The usual one",
   "as_v.folderwhy": "Two accounts on one computer? Claude Code keeps each in a folder of its own (CLAUDE_CONFIG_DIR). Write the folder of the one the studio should use.",
   "as_v.min": "{n} min", "as_v.stop": "Stop", "as_v.starting": "Starting", "as_v.last": "Last jobs", "as_v.none": "Nothing yet. A job takes 5 to 20 minutes.", "as_v.linesn": "{n} lines to approve", "as_v.stopped": "Stopped. What was made stays.", "as_v.ended": "The assistant is done.", "as_v.see": "See",
-  "as_v.t.findhappenings": "Went through the days", "as_v.t.lookatpictures": "Looked at pictures", "as_v.t.makehappening": "Planned a reel", "as_v.t.renderreel": "Sent it to render", "as_v.t.reelstoryboard": "Read words beside pictures", "as_v.t.wordbank": "Read your words", "as_v.t.addlines": "Saved lines",
+  "as_v.t.findhappenings": "Went through the days", "as_v.t.lookatpictures": "Looked at pictures", "as_v.t.makehappening": "Planned a reel", "as_v.t.renderreel": "Sent it to render", "as_v.t.reelstoryboard": "Read words beside pictures", "as_v.t.pictureideas": "Looked for picture ideas", "as_v.t.checkscript": "Checked the script", "as_v.t.savescript": "Kept a film as a draft", "as_v.t.wordbank": "Read your words", "as_v.t.addlines": "Saved lines",
   "as_v.t.checkplan": "Checked the plan", "as_v.t.checkwords": "Checked its words", "as_v.t.listreels": "Read the list of reels", "as_v.t.reeldetails": "Read a reel", "as_v.t.studiostatus": "Said hello to the studio",
   "as_v.sees": "What it looks at now", "as_v.chose": "The pictures it chose, in order", "as_v.seesnone": "It opens the studio", "as_v.seeswork": "At work", "as_v.seesreels": "The reels it looks at", "as_v.pics": "{n} pictures",
   "as_v.v.made": "New", "as_v.v.keep": "Keep", "as_v.v.mend": "Mend", "as_v.v.leave out": "Leave out",
@@ -164,14 +164,14 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ja, {
   "nav.assistant": "アシスタント", "sub.assistant": "アシスタント", "ft.assistant": "お使いのClaude Codeが素材を見て、下書きを作ります",
   "as_v.what": "何を頼みますか？", "as_v.whatwhy": "このパソコンのClaude Codeを、あなたのサインインのまま起動します。写真はスタジオを通してClaudeに送られます（ご自分で見せるときと同じです）。プランの利用枠を使います（APIキーを設定している場合はその料金）。",
-  "as_v.j.reels": "リールを作る", "as_v.s.reels": "その日を見て、出来事を伝えます", "as_v.j.lines": "言葉を書く", "as_v.s.lines": "承認済みの文から新しい一行を", "as_v.j.check": "下書きを見る", "as_v.s.check": "残す・直す・やめるを伝えます",
-  "as_v.n.reels": "本数", "as_v.n.lines": "行数", "as_v.n.check": "本数", "as_v.day": "日", "as_v.anyday": "おまかせ", "as_v.newn": "未公開 {n}", "as_v.wish": "希望", "as_v.wish.reels": "楽しい感じ、夜だけ、など", "as_v.wish.lines": "冬の朝について、など",
+  "as_v.j.reels": "リールを作る", "as_v.s.reels": "その日を見て、出来事を伝えます", "as_v.j.pictures": "絵のアイデア", "as_v.s.pictures": "小さな舞台に、あなたの写真と新しい言葉", "as_v.j.lines": "言葉を書く", "as_v.s.lines": "承認済みの文から新しい一行を", "as_v.j.check": "下書きを見る", "as_v.s.check": "残す・直す・やめるを伝えます",
+  "as_v.n.reels": "本数", "as_v.n.pictures": "本数", "as_v.n.lines": "行数", "as_v.n.check": "本数", "as_v.day": "日", "as_v.anyday": "おまかせ", "as_v.newn": "未公開 {n}", "as_v.wish": "希望", "as_v.wish.reels": "楽しい感じ、夜だけ、など", "as_v.wish.pictures": "食べ物だけ、まじめな顔の笑い、など", "as_v.wish.lines": "冬の朝について、など",
   "as_v.go": "始める", "as_v.safe": "作るのは下書きだけです。承認と投稿はあなたがします。", "as_v.who": "Claude Code", "as_v.whowhy": "サインインの情報をスタジオが見ることはありません。プランの上限に達すると止まり、いつ戻るかをお知らせします。",
   "as_v.again": "もう一度確認", "as_v.ready": "サインイン済み", "as_v.missing": "入っていません", "as_v.signedout": "サインインしていません", "as_v.docker": "コンテナからは使えません。設定 › Claude & API でつないでください", "as_v.unknown": "サインインの状態が分かりません",
   "as_v.install": "Claude Codeを入れる", "as_v.w.sevenday": "今週", "as_v.w.fivehour": "5時間", "as_v.until": "{t} まで", "as_v.set": "モデルとアカウント", "as_v.model": "モデル", "as_v.own": "おまかせ", "as_v.folder": "アカウントのフォルダ", "as_v.usual": "いつものフォルダ",
   "as_v.folderwhy": "1台で2つのアカウントを使う場合、Claude Codeはそれぞれを別のフォルダ（CLAUDE_CONFIG_DIR）に保存します。スタジオで使うほうのフォルダを書いてください。",
   "as_v.min": "{n}分", "as_v.stop": "止める", "as_v.starting": "準備中", "as_v.last": "これまでの仕事", "as_v.none": "まだありません。1回に5〜20分かかります。", "as_v.linesn": "承認待ちの言葉 {n}行", "as_v.stopped": "止めました。できた分は残っています。", "as_v.ended": "アシスタントの仕事が終わりました。", "as_v.see": "見る",
-  "as_v.t.findhappenings": "日ごとの素材を確認", "as_v.t.lookatpictures": "写真を見ました", "as_v.t.makehappening": "リールを組み立て", "as_v.t.renderreel": "書き出しへ", "as_v.t.reelstoryboard": "言葉と映像を照合", "as_v.t.wordbank": "言葉を読みました", "as_v.t.addlines": "言葉を保存",
+  "as_v.t.findhappenings": "日ごとの素材を確認", "as_v.t.lookatpictures": "写真を見ました", "as_v.t.makehappening": "リールを組み立て", "as_v.t.renderreel": "書き出しへ", "as_v.t.reelstoryboard": "言葉と映像を照合", "as_v.t.pictureideas": "絵のアイデアを探しました", "as_v.t.checkscript": "台本を点検", "as_v.t.savescript": "動画を下書きに", "as_v.t.wordbank": "言葉を読みました", "as_v.t.addlines": "言葉を保存",
   "as_v.t.checkplan": "構成を点検", "as_v.t.checkwords": "言葉を点検", "as_v.t.listreels": "リール一覧を確認", "as_v.t.reeldetails": "リールを確認", "as_v.t.studiostatus": "スタジオに接続",
   "as_v.sees": "いま見ている写真", "as_v.chose": "選んだ写真（この順に流れます）", "as_v.seesnone": "スタジオを開いています", "as_v.seeswork": "作業中", "as_v.seesreels": "いま見ているリール", "as_v.pics": "{n}枚",
   "as_v.v.made": "新しい", "as_v.v.keep": "このまま", "as_v.v.mend": "直す", "as_v.v.leave out": "使わない",

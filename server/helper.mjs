@@ -105,11 +105,49 @@ const PENDING_MESSAGE = {
   token: "Connecting to your Chrome (no click needed: the token in .env is used).",
 };
 /** Called once by the server with its settings. The token is kept in memory only and never returned. */
-export function configureHelper({ browser, token } = {}) {
+export function configureHelper({ browser, token, own } = {}) {
+  if (own) ownBrowser.urls = own;
   const b = String(browser || "").trim().toLowerCase();
   browserMode.want = b === "own" || b === "extension" ? b : "auto";
   if (typeof token === "string") browserMode.token = token.trim();
 }
+/* A browser of its own for one network: STUDIO_BROWSER_TIKTOK=http://127.0.0.1:9444 is a Chrome opened with a debugging
+   port, on this computer or at the far end of an SSH tunnel. TikTok notes the country a video is uploaded from, so an
+   account for Japan can be served from a computer in Japan while the studio runs elsewhere (docs/helper.md). */
+const ownBrowser = { urls: {}, open: new Map(), contexts: new WeakSet() };
+/** {tiktok: "http://127.0.0.1:9444"} from the settings. Only addresses on this computer: a debugging port gives full
+    control of a signed-in browser and has no password, so it is never read over a network. */
+export function ownBrowsers(read, networks = SCHEDULERS) {
+  const out = {};
+  for (const n of networks) {
+    const v = String(read(`STUDIO_BROWSER_${n.toUpperCase().replace(/-/g, "_")}`) || "").trim();
+    if (/^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/?$/.test(v)) out[n] = v.replace(/\/$/, "");
+  }
+  return out;
+}
+/** The networks whose own browser answers right now. */
+export async function ownBrowsersReady() {
+  const up = await Promise.all(Object.entries(ownBrowser.urls).map(([n, url]) =>
+    fetch(`${url}/json/version`, { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? n : null), () => null)));
+  return up.filter(Boolean);
+}
+/** The browser for this network: its own one when it has one, else the helper's. It never falls back to the other
+    browser: the wrong one would upload from the wrong country without a word. */
+async function contextFor(home, network) {
+  const url = ownBrowser.urls[network];
+  if (!url) return context(home);
+  const known = ownBrowser.open.get(network);
+  if (known?.browser()?.isConnected()) return known;
+  const pw = await loadLib();
+  if (!pw) throw Object.assign(new Error("The browser helper is not installed yet: press Install helper (one time, about 10 MB)."), { status: 400 });
+  const browser = await pw.chromium.connectOverCDP(url, { timeout: 20000 }).catch(() => null);
+  const c = browser?.contexts()[0];
+  if (!c) throw Object.assign(new Error(`${NAMES[network] || network} has a browser of its own, and it does not answer at ${url}. Start that Chrome (and its tunnel). If it is running, close its tabs: one that hangs holds up the rest. Then try again`), { status: 409, plain: true });
+  ownBrowser.contexts.add(c);
+  ownBrowser.open.set(network, c);
+  return c;
+}
+const inOwnBrowser = (page) => { try { return ownBrowser.contexts.has(page.context()); } catch { return false; } };
 /** The Chrome link key, saved from Settings (kept in memory only, never returned). Empty turns auto-connect off. */
 export function setExtensionToken(token) { browserMode.token = String(token || "").trim(); }
 /** With the key saved, connect to Chrome with no click: at studio start and whenever the link drops. */
@@ -127,7 +165,7 @@ export function autoReconnect(delayMs = 4000) {
   }, delayMs);
 }
 /* Where the person signs in, in plain words, for the browser the helper is using. */
-const where = () => (browserMode.using === "extension" ? "in your Chrome (the tab is open)" : "in the helper window once (it remembers you)");
+const where = (network) => (ownBrowser.urls[network] ? "in the browser set aside for it" : browserMode.using === "extension" ? "in your Chrome (the tab is open)" : "in the helper window once (it remembers you)");
 /** Is the Playwright extension usable on this computer? {ok, why, profile, exe}. */
 function extensionAvailable() {
   const exe = chromeExecutable();
@@ -416,8 +454,10 @@ export function filePayload(file, { extension, size }) {
 }
 async function attachFile(target, file) {
   const set = (v, o) => (typeof target.setInputFiles === "function" ? target.setInputFiles(v, o) : target.setFiles(v, o));
-  const extension = browserMode.using === "extension";
+  const own = inOwnBrowser(target.page());  // perhaps another computer: a path on this one means nothing there
+  const extension = own || browserMode.using === "extension";
   const v = filePayload(file, { extension, size: statSync(file).size });
+  if (own && typeof v === "string") throw Object.assign(new Error("The file is over 48 MB, which is too big to hand to a browser on another computer. Export a smaller file"), { plain: true });
   if (typeof v !== "string") return set(v, { timeout: 180000 });
   if (!extension) return set(v);
   try { return await set(v, { timeout: 30000 }); }
@@ -534,11 +574,12 @@ export function audienceTime(at) {
   return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]} ${off === "+09:00" ? "JST" : `UTC${off}`}`;
 }
 /** One clock in a message (30 Nov 2026: "on this computer's clock (… for your audience)" put two clocks in one sentence):
-    the audience's time, and how the site shows it only when this computer's clock differs. */
-export function onSite(at, shown) {
-  const m = AT_RX.exec(String(at)), here = -new Date(Date.parse(String(at))).getTimezoneOffset();
-  const off = m ? (m[6] === "Z" ? 0 : Math.sign(+`${m[6][0]}1`) * (+m[6].slice(1, 3) * 60 + +m[6].slice(4, 6))) : here;
-  return off === here ? audienceTime(at) : `${audienceTime(at)} (the site shows ${shown}, this computer's clock)`;
+    the audience's time, and how the site shows it only when this computer's clock differs. `zone` is the clock of the browser
+    that was used, when that is one on another computer (a network's own browser). */
+export function onSite(at, shown, zone) {
+  const m = AT_RX.exec(String(at)), mins = (o) => (o === "Z" ? 0 : Math.sign(+`${o[0]}1`) * (+o.slice(1, 3) * 60 + +o.slice(4, 6)));
+  const here = zone ? mins(zoneOffset(new Date(String(at)), zone)) : -new Date(Date.parse(String(at))).getTimezoneOffset();
+  return (m ? mins(m[6]) : here) === here ? audienceTime(at) : `${audienceTime(at)} (the site shows ${shown}, ${zone ? "its browser" : "this computer"}'s clock)`;
 }
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -609,6 +650,13 @@ export function splitTags(text) {
   const tags = [];
   while (lines.length && /^\s*(#[^\s#]+\s*)+$/.test(lines[lines.length - 1])) tags.unshift(...lines.pop().trim().split(/\s+/));
   return { body: lines.join("\n").replace(/\s+$/, ""), tags };
+}
+
+/** The lines of a text a site's box does not hold, spaces aside. 30 Dec 2026: TikTok's box was still making the new line
+    and dropped the second one of a caption (its question); only the first line was looked at, so it was booked like that. */
+export function missingLines(typed, body) {
+  const flat = (s) => String(s).replace(/[\s\u200b\ufeff]+/g, ""), all = flat(typed);
+  return String(body).split("\n").map((l) => l.trim()).filter((l) => l && !all.includes(flat(l)));
 }
 
 /** The file, text and extras for one network from a reel's manifest (/api/reel): the music cut, never the
@@ -786,11 +834,13 @@ export function weeklySlots(spec) {
 export const WEEKLY = weeklySlots(SHARED);
 const weekOf = (day) => { const t = Date.parse(`${day}T00:00:00Z`); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10); };
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
-  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, after = {}, perWeek = Infinity, seen = null }) {
+  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, after = {}, perWeek = Infinity, seen = null, gaps = {} }) {
+  // gaps: the person's own fewest days between two posts, per network (plan.tiktokEvery); GAP is the floor.
+  const gapOf = (n) => Math.max(GAP[n] || 0, Math.floor(Number(gaps[n])) || 0);
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
   // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
-  const ownSlot = (n) => explainerSlot && !WEEKLY[n] && !GAP[n] && Math.floor(Number(perDay[n]) || 1) <= 1;
+  const ownSlot = (n) => explainerSlot && !WEEKLY[n] && gapOf(n) < 2 && Math.floor(Number(perDay[n]) || 1) <= 1;
   const exOn = Object.fromEntries(nets.map((n) => [n, new Map()]));
   const inOwnSlot = (r) => ownSlot(r.network) && isExplainerSlug(r.slug);
   const first = start || addDays(dayIn(new Date(now), timeZone), 1);
@@ -945,8 +995,8 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       if (t > now + limits[net] * 86400e3) { skipped.push({ day, network: net, why: `too far ahead for ${net}` }); continue; }
       if (days_[net].has(day)) { skipped.push({ day, network: net, why: "already has a post that day" }); continue; }
       if (full(net, day)) { skipped.push({ day, network: net, why: fullWhy(net, day) }); continue; }
-      if (GAP[net] && [...days_[net].keys()].some((d) => apart(d, day) < GAP[net])) {
-        skipped.push({ day, network: net, why: `${NAMES[net] || net} posts every ${GAP[net] === 2 ? "other day" : `${GAP[net]} days`}` }); continue;
+      if (gapOf(net) > 1 && [...days_[net].keys()].some((d) => apart(d, day) < gapOf(net))) {
+        skipped.push({ day, network: net, why: `${NAMES[net] || net} posts every ${gapOf(net) === 2 ? "other day" : `${gapOf(net)} days`}` }); continue;
       }
       const themeGap = THEME_DAYS[net] ?? themeDays;
       const onNet = [...slugOn[net]];
@@ -1027,13 +1077,14 @@ async function chooseOption(page, sel, wants) {
   if (!hit) throw Object.assign(new Error(`the time picker has no ${wants[0]}`), { plain: true });
   await el.selectOption(hit.value);
 }
-async function typeLines(page, lines, { closeTags = false } = {}) {
+async function typeLines(page, lines, { closeTags = false, rest = 0 } = {}) {
   for (let i = 0; i < lines.length; i++) {
     if (lines[i]) await page.keyboard.insertText(lines[i]);
     if (i < lines.length - 1) {
       // A line ending in #tag has a suggestion list open; a space closes it so Enter is a new line, not a pick.
       if (closeTags && /#[^\s#]+$/.test(lines[i])) await page.keyboard.insertText(" ");
       await page.keyboard.press("Enter");
+      if (rest) await sleep(rest);  // the box makes its new line first
     }
   }
 }
@@ -1188,6 +1239,22 @@ export function missingTags(typed, tags) {
   const words = new Set(String(typed || "").replace(/[​-‍﻿]/g, "").split(/[\s\u3000]+/).filter(Boolean));
   return (tags || []).filter((t) => !words.has(t));
 }
+/** Why this TikTok sign-in may not post for this project, or "" when it may. A person can have several TikTok accounts
+    on one phone, and a sign-in lands on whichever is open there (30 Dec 2026: the old account instead of the new). */
+export function wrongTikTok(wanted, seen) {
+  const clean = (v) => (/^@?([\w.]{2,30})$/.exec(String(v || "").trim()) || [])[1]?.toLowerCase() || "";
+  const want = clean(wanted), is = clean(seen);
+  if (!want || want === is) return "";
+  return is ? `TikTok is signed in as @${is}, and this project posts to @${want}. Switch to @${want} there, then schedule again. Nothing was scheduled.`
+    : `TikTok did not show which account is signed in, so nothing was scheduled (this project posts to @${want}). Try again; if it stays, sign in there again.`;
+}
+/** The account signed in on TikTok, as its own menu says it ("@name"), or "". */
+async function tiktokAccount(page) {
+  await page.goto("https://www.tiktok.com/profile", { waitUntil: "domcontentloaded", timeout: 45000 });
+  const link = page.locator('[data-e2e="nav-profile"][href*="/@"], [data-e2e="nav-profile"] a[href*="/@"]').first();
+  const href = await link.getAttribute("href", { timeout: 20000 }).catch(() => "");
+  return (String(href || new URL(page.url()).pathname).match(/@[\w.]+/) || [""])[0];
+}
 async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }) {
   const p = localParts(at, timeZone);
   const want = tiktokLabels(p);
@@ -1205,7 +1272,7 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
   // Clear the file name TikTok puts in the description. Draft.js keeps its own selection: a DOM range was ignored and
   // Backspace took one letter, so two posts went out as "<prefix>_focus-1109_1080x192山で働く…" (13 Nov). Select all
   // with the keyboard, which the editor follows, and clear until it is empty.
-  for (let i = 0; i < 4; i++) {
+  const clear = async () => { for (let i = 0; i < 4; i++) {
     // 26 Nov: a TikTok pop-up over the description box held this click for 30 s and the job stopped. A short try,
     // then the known pop-ups closed and Escape pressed, then once more.
     if (!(await editor.click({ timeout: 8000 }).then(() => true, () => false))) {
@@ -1216,8 +1283,13 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
     await page.keyboard.press("Backspace");
     await sleep(300);
     if (!(await editor.innerText().catch(() => "")).trim()) break;
+  } };
+  for (let i = 0; i < 3; i++) {  // every line has to be there: cleared and typed again, slower, when one is not
+    await clear();
+    await typeLines(page, body.split("\n"), { rest: 400 * (i + 1) });
+    await sleep(300);
+    if (!missingLines(await editor.innerText().catch(() => ""), body).length) break;
   }
-  await typeLines(page, body.split("\n"));
   if (tags.length) {
     await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
     // 24-26 Nov: the FIRST tag went missing three times (the editor was still making the new line). Wait for it.
@@ -1235,6 +1307,7 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
   const firstLine = body.split("\n").find((l) => l.trim())?.trim().slice(0, 20) || "";
   // It must START with the first line: "includes" passed with the file name left in front of it.
   const missing = missingTags(typed, tags);
+  missing.push(...missingLines(typed, body));
   if ((firstLine && !typed.trim().startsWith(firstLine)) || missing.length) {
     // Say what TikTok holds, so a repeat failure can be read instead of guessed (24 Nov: carstay-1107-3 failed twice).
     const head = typed.trim().replace(/\s+/g, " ").slice(0, 40);
@@ -1294,7 +1367,7 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
   }, 3 * 60e3, 1500);
   step("checking TikTok took it", 7);
   if (!done) return unsure("TikTok: 投稿予約する was pressed but TikTok did not move on to its content list, so it may not have been scheduled. Check the helper window before trying again.");
-  return { state: "scheduled", message: `TikTok: scheduled for ${onSite(at, (want.date) + " " + (want.time))}.`, proof: { url: "https://www.tiktok.com/tiktokstudio/content", shown: `${want.date} ${want.time}`, seen: true } };
+  return { state: "scheduled", message: `TikTok: scheduled for ${onSite(at, (want.date) + " " + (want.time), timeZone)}.`, proof: { url: "https://www.tiktok.com/tiktokstudio/content", shown: `${want.date} ${want.time}`, seen: true } };
 }
 
 /* ---------- Google Maps (Business Profile): business.google.com/posts/l/<location id> ---------- */
@@ -2046,19 +2119,25 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
   if (!file || !existsSync(file)) return fail(`${name}: the file to post is missing; press Prepare files on the reel, then try again.`);
   let reached = 0;
   const step = (label, stage) => { reached = stage; try { onStep(label, stage, 7); } catch { /* progress is a convenience */ } };
-  if (!ctx && wantsExtension()) step("waiting for you to press \"Allow & select\" in the Chrome window titled \"Welcome\"", 1);
-  const c = await context(home);
+  if (!ctx && !ownBrowser.urls[network] && wantsExtension()) step("waiting for you to press \"Allow & select\" in the Chrome window titled \"Welcome\"", 1);
+  const c = await contextFor(home, network);
   step(`opening ${name}`, 1);
   const page = await c.newPage();
   const recipe = RECIPES[network] || {};
   try {
     await page.bringToFront().catch(() => {});
+    if (network === "tiktok" && extra.account) {
+      const seen = await tiktokAccount(page);
+      if (!seen && await signedOut(page, recipe)) { remember(home, network, false); return { state: "signin", message: `Sign in to ${name} ${where(network)}, then schedule again.`, proof: null }; }
+      const wrong = wrongTikTok(extra.account, seen);
+      if (wrong) return fail(wrong);
+    }
     if (network !== "gbp") {
       await page.goto(SCHEDULE_URL[network], { waitUntil: "domcontentloaded", timeout: 45000 });
       await sleep(3500);
       const out = await signedOut(page, recipe);
       remember(home, network, !out);
-      if (out) return { state: "signin", message: `Sign in to ${name} ${where()}, then schedule again.`, proof: null };
+      if (out) return { state: "signin", message: `Sign in to ${name} ${where(network)}, then schedule again.`, proof: null };
     }
     const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => null)
       || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -2069,7 +2148,7 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
     const r = await capped(run, SCHEDULE_LIMIT_MS, `stopped after ${Math.round(SCHEDULE_LIMIT_MS / 60e3)} minutes without finishing`);
     if (r.state === "signin") {
       remember(home, network, false);
-      return { state: "signin", message: `Sign in to ${name} ${where()}, then schedule again.`, proof: null };
+      return { state: "signin", message: `Sign in to ${name} ${where(network)}, then schedule again.`, proof: null };
     }
     if (network === "gbp" && r.state !== "failed") remember(home, network, true);
     if (r.state !== "signin") await keepPictureAndClose(page, home, network, r.state);  // a sign-in page stays for the person
@@ -2140,27 +2219,84 @@ async function unscheduleX(page, { at, timeZone, step }) {
 /* TikTok Studio › 投稿 (tiktokstudio/content): each scheduled post is a row with its time ("11月13日 午後6:00 (GMT+8)
    Singapore", or the Tokyo zone it was booked in) and a menu button whose menu has 削除. The row is the smallest element
    that holds that time, a /video/ link and a button. */
-function tiktokRowLabels(at) {
-  const out = [];
-  for (const [tz, gmt] of [[Intl.DateTimeFormat().resolvedOptions().timeZone, null], ["Asia/Singapore", "GMT+8"], ["Asia/Tokyo", "GMT+9"]]) {
-    const p = localParts(at, tz);
-    out.push(`${p.month}月${p.day}日 ${p.ampm.toUpperCase() === "PM" ? "午後" : "午前"}${p.hour12}:${pad(p.minute)}` + (gmt ? ` (${gmt})` : ""));
+/** Is this row the booking for `at`? A row gives its zone ("(GMT+8)") only when the browser's clock is in another one; without
+    it the time is the browser's own (`zone`). A year stands there only when it is not this year. 31 Dec 2026: read from Japan
+    the zone was missing, every booking looked "gone", and Replace would have booked it a second time. */
+export function tiktokRowAt(text, at, zone, now = new Date()) {
+  const m = /(?:(\d{4})年)?(?<!\d)(\d{1,2})月(\d{1,2})日\s*(午前|午後)\s*(\d{1,2}):(\d{2})(?:\s*\(GMT([+-]\d{1,2})(?::(\d{2}))?\))?/.exec(String(text || "").replace(/\s+/g, " "));
+  if (!m) return false;
+  const [, year, month, day, half, h, min, gmt, gmtMin] = m;
+  const p = gmt ? localParts(new Date(Date.parse(at) + (Number(gmt) * 60 + Math.sign(Number(gmt)) * Number(gmtMin || 0)) * 60e3), "UTC") : localParts(at, zone);
+  const hour = (Number(h) % 12) + (half === "午後" ? 12 : 0);
+  return Number(year || localParts(now, zone).year) === p.year && Number(month) === p.month && Number(day) === p.day && hour === p.hour && Number(min) === p.minute;
+}
+/* One look at the list: the rows that are in the page now, by video number. Runs in the page. `down`: then scroll on. */
+function tiktokLook(down) {
+  const links = [...document.querySelectorAll('a[href*="/video/"]')];
+  const rows = links.flatMap((a) => {
+    const id = /video\/(\d+)/.exec(a.getAttribute("href") || "")?.[1];
+    /** @type {any} */ let e = a;
+    while (e && !(/午[前後]/.test(e.innerText) && e.querySelector("button"))) e = e.parentElement;
+    return id && e ? [{ id, text: e.innerText }] : [];
+  });
+  /** @type {any} */ let box = links[0];
+  while (box && !(box.scrollHeight > box.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  const from = box?.scrollTop ?? 0;
+  if (box && down) box.scrollTop += box.clientHeight * 0.7;
+  return { rows, end: !box || box.scrollTop === from };
+}
+/** What TikTok itself says about its list while the page is open: the number of every post it has named, and whether it has
+    said that no more follow (its answer's has_more, seen 31 Dec 2026). It asks once for the newest post alone (size 1): not the list. */
+export function tiktokHeard(page) {
+  let now = { ended: false, ids: /** @type {Set<string>} */ (new Set()) };
+  page.on("response", async (r) => {
+    if (!/\/creator\/manage\/item_list\//.test(r.url())) return;
+    const mine = now, ask = (() => { try { return JSON.parse(r.request().postData() || "{}"); } catch { return {}; } })();
+    if (!(ask.size > 1)) return;
+    const got = await r.json().catch(() => null);
+    if (!Array.isArray(got?.item_list)) return;
+    for (const x of got.item_list) if (x?.item_id) mine.ids.add(String(x.item_id));
+    if (got.has_more === false) mine.ended = true;
+  });
+  return { heard: () => now, forget: () => { now = { ended: false, ids: new Set() }; } };
+}
+/** Every row of TikTok's list, by video number. It keeps only about ten rows in the page and swaps them as you scroll (31 Dec
+    2026: with 24 posts, two bookings further down looked "gone" and were booked a second time), so this reads down to the
+    end. `until`: stop where that row is in the page. `whole` only when TikTok has said that no more follow and every post it
+    named was seen: on a slow line a short silence at the end looks the same as the end. `patience`: looks at the end.
+    @param {(down: boolean) => Promise<{ rows: { id: string, text: string }[], end: boolean }>} look */
+export async function tiktokRows(look, { until = "", steps = 200, patience = 60, pause = () => sleep(700), heard = () => ({ ended: false, ids: new Set() }) } = {}) {
+  /** @type {Map<string, string>} */ const all = new Map();
+  for (let k = 0, still = 0; k < steps; k++) {
+    const seen = await look(false), before = all.size;
+    for (const r of seen.rows) all.set(r.id, r.text);
+    if (until && seen.rows.some((r) => r.id === until)) return { all, whole: false };
+    still = (await look(true)).end && all.size === before ? still + 1 : 0;
+    const said = heard();
+    if (still >= 2 && said.ended && [...said.ids].every((id) => all.has(id))) return { all, whole: true };
+    if (still >= patience) return { all, whole: false };
+    await pause();
   }
-  return [...new Set(out)];
+  return { all, whole: false };
 }
 async function unscheduleTikTok(page, { at, step }) {
   const list = "https://www.tiktok.com/tiktokstudio/content";
+  const { heard, forget } = tiktokHeard(page);
+  const open = async () => { forget(); await gotoTwice(page, list); await page.locator('a[href*="/video/"]').first().waitFor({ timeout: 30000 }).catch(() => {}); await sleep(2000); };
+  const look = (down) => page.evaluate(tiktokLook, down);
   step("finding the post", 2);
-  await gotoTwice(page, list);
-  await page.locator('a[href*="/video/"]').first().waitFor({ timeout: 30000 }).catch(() => {});
-  await sleep(2000);
-  const labels = tiktokRowLabels(at).filter((l) => /GMT/.test(l));
-  const rowFor = (label) => page.locator(`xpath=//*[contains(normalize-space(.), "${label}") and .//a[contains(@href, "/video/")] and .//button][not(.//*[contains(normalize-space(.), "${label}") and .//a[contains(@href, "/video/")] and .//button])]`);
-  let row = null, hits = 0;
-  for (const l of labels) { const n = await rowFor(l).count(); if (n) { hits += n; row = rowFor(l).first(); } }
-  if (!hits) return { state: "gone", message: `TikTok: nothing is scheduled at ${labels.join(" / ")}; nothing to remove.` };
-  if (hits > 1) return fail(`TikTok: ${hits} posts are scheduled at that time, so none was removed. Remove the right one in TikTok Studio.`);
+  await open();
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => null) || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const at_ = (all) => [...all].filter(([, text]) => tiktokRowAt(text, at, zone)).map(([id]) => id);
+  const first = await tiktokRows(look, { heard }), hits = at_(first.all), when = audienceTime(at);
+  if (!first.all.size || !first.whole) return fail("TikTok: its list of posts could not be read to the end, so nothing was removed. Try again.");
+  if (!hits.length) return { state: "gone", message: `TikTok: nothing is scheduled at ${when}; nothing to remove.` };
+  if (hits.length > 1) return fail(`TikTok: ${hits.length} posts are scheduled at that time, so none was removed. Remove the right one in TikTok Studio.`);
   step("deleting it", 3);
+  await open();
+  await tiktokRows(look, { until: hits[0], heard });
+  const row = page.locator(`xpath=//a[contains(@href, "/video/${hits[0]}")]/ancestor::*[.//button and (contains(., "午前") or contains(., "午後"))][1]`).first();
+  if (!tiktokRowAt(await row.innerText({ timeout: 10000 }).catch(() => ""), at, zone)) return fail("TikTok: the post moved while its list was read, so nothing was removed. Try again.");
   await row.locator("button").last().click();
   const del = page.getByText("削除", { exact: true }).last();
   await del.waitFor({ timeout: 10000 });
@@ -2169,27 +2305,25 @@ async function unscheduleTikTok(page, { at, step }) {
   if (await confirm.waitFor({ timeout: 8000 }).then(() => true, () => false)) await confirm.click();
   step("checking the list", 4);
   await sleep(3000);
-  await gotoTwice(page, list);
-  await page.locator('a[href*="/video/"]').first().waitFor({ timeout: 30000 }).catch(() => {});
-  await sleep(2000);
-  let left = 0;
-  for (const l of labels) left += await rowFor(l).count();
-  if (left) return fail("TikTok: the post is still listed after 削除; check TikTok Studio before booking again.");
-  return { state: "removed", message: `TikTok: removed the post scheduled for ${labels[0]}.`, proof: { url: list } };
+  await open();
+  const after = await tiktokRows(look, { heard });
+  if (after.all.has(hits[0])) return fail("TikTok: the post is still listed after 削除; check TikTok Studio before booking again.");
+  if (!after.whole || (!after.all.size && first.all.size > 1)) return fail("TikTok: 削除 was pressed, but the list could not be read again; check TikTok Studio before booking again.");
+  return { state: "removed", message: `TikTok: removed the post scheduled for ${when}.`, proof: { url: list } };
 }
 export async function unschedule({ home, network, at, onStep = () => {} }) {
   const name = NAMES[network] || network;
   if (!UNSCHEDULERS.includes(network)) return fail(`${name}: taking a booking back is not automated yet. Remove it on ${name}, then book the new version.`);
   if (!AT_RX.test(String(at || ""))) return fail("The time needs a date, a time and a zone.");
   const step = (label, stage) => { try { onStep(label, stage, 5); } catch { /* progress only */ } };
-  const c = await context(home);
+  const c = await contextFor(home, network);
   step(`opening ${name}`, 1);
   const page = await c.newPage();
   try {
     await page.bringToFront().catch(() => {});
     await gotoTwice(page, network === "tiktok" ? "https://www.tiktok.com/tiktokstudio/content" : SCHEDULE_URL[network]);
     await sleep(2500);
-    if (await signedOut(page, RECIPES[network] || {})) return { state: "signin", message: `Sign in to ${name} ${where()}, then try again.`, proof: null };
+    if (await signedOut(page, RECIPES[network] || {})) return { state: "signin", message: `Sign in to ${name} ${where(network)}, then try again.`, proof: null };
     const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => null) || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const r = network === "tiktok" ? await unscheduleTikTok(page, { at, step }) : await unscheduleX(page, { at, timeZone, step });
     await page.close().catch(() => {});

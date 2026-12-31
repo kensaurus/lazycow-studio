@@ -141,7 +141,7 @@ test("a limit that is reached, a sign-in that is gone, and a job that is stopped
 
 test("what cannot work is refused in plain words", async () => {
   const s = studio(), as = s.make();
-  await assert.rejects(as.start({ job: "publish" }), /job: reels, lines, check/);
+  await assert.rejects(as.start({ job: "publish" }), /job: reels, pictures, lines, check/);
   await assert.rejects(as.start({ job: "toString" }), /job:/);
   await assert.rejects(as.start({ job: "reels", n: 99 }), /n: 1 to 5/);
   await assert.rejects(async () => as.save({ folder: "relative/one" }), /full path/);
@@ -197,4 +197,19 @@ test("the MCP server with a list of tools has only those, also when another is c
   const by = Object.fromEntries(out.trim().split("\n").map((l) => JSON.parse(l)).map((m) => [m.id, m]));
   assert.deepEqual(by[2].result.tools.map((t) => t.name).sort(), ["list_reels", "look_at_pictures"]);
   assert.ok(by[3].error || by[3].result?.isError);
+});
+
+test("a picture film: the brief keeps the words honest, and the draft it kept is on the list", () => {
+  const b = brief({ job: "pictures", n: 1, wish: "", lang: "ja" });
+  assert.match(b, /Make 1 draft film,/); assert.match(b, /lang "ja"/); assert.match(b, /Claim nothing the pictures do not show/); assert.match(b, /Keep ask: true/);
+  // Claude Code hands on the tool's data, other programs its sentence; one that was not kept is not on the list.
+  const made = (text) => {
+    const run = { steps: [], made: [], lines: 0, calls: 0 };
+    readEvent(run, { type: "assistant", message: { content: [{ type: "tool_use", id: "1", name: "mcp__lazycow__save_script", input: { script: { slug: "tk-snow" }, render: true } }] } });
+    readEvent(run, { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "1", content: [{ type: "text", text }] }] } });
+    return run.made;
+  };
+  assert.deepEqual(made("Kept as a draft: tk-snow. Its video: queued."), ["tk-snow"]);
+  assert.deepEqual(made(JSON.stringify({ slug: "tk-snow", saved: true, script: { slug: "tk-snow" } })), ["tk-snow"]);
+  assert.deepEqual(made(JSON.stringify({ slug: "tk-snow", saved: false, script: { slug: "tk-snow" } })), []);
 });

@@ -837,6 +837,18 @@ def _english(slug: str) -> str:
         return ""
 
 
+def music_credit(credits: str) -> str:
+    """The music line for the description, with the licence credits.txt names; "" when the video has no music of ours. A
+    bed studio.ai made for this reel is credited as AI-made, never as CC0."""
+    rows = credits.splitlines()
+    line = next((l for l in rows if l.startswith("Music:")), "")
+    if not line or line.startswith("Music: none"):
+        return ""
+    licence = re.sub(r"https?://\S+", "", next((l for l in rows if l.startswith("Licence:")), "").removeprefix("Licence:")).strip()
+    name = "AI-generated music" if "AI-GENERATED" in licence else licence
+    return line.replace(".wav", "").replace(".mp3", "") + (f" ({name})" if name else "")
+
+
 def metadata(slug: str) -> dict:
     """Title and description from the approved post text, plus the reel's hashtags and the music credit; the tags
     fitted to YouTube's cap and the reel's English words as the English version (BL-252)."""
@@ -855,12 +867,7 @@ def metadata(slug: str) -> dict:
     credit = ""
     credits = folder / "credits.txt"
     if credits.exists():
-        rows = credits.read_text(encoding="utf-8").splitlines()
-        line = next((l for l in rows if l.startswith("Music:")), "")
-        licence = next((l for l in rows if l.startswith("Licence:")), "")
-        if line:
-            # A bed studio.ai made for this reel is credited as AI-made, never as CC0.
-            credit = line.replace(".wav", "").replace(".mp3", "") + (" (AI-generated music)" if "AI-GENERATED" in licence else " (CC0)")
+        credit = music_credit(credits.read_text(encoding="utf-8"))
     place = _RANCH.get("placeLine") if RANCH else ""  # the ranch's address line; no other project gets it
     parts = [desc, *([place] if place else [])]
     if credit:

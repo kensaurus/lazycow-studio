@@ -1,0 +1,16 @@
+/* A finished film brought in from another editor (js/75-finished.js). */
+.ff-add { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 3px; }
+.ff-add.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.ff-add > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ff-add input[type="file"], .ff-pick input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ff-add label, .ff-pick { position: relative; cursor: pointer; } .ff-add label:focus-within, .ff-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; } .ff-add label.off, .ff-pick.off { opacity: .6; cursor: default; }
+.ff { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; }
+.ff-side { min-height: 0; } .ff-film { display: block; height: min(100%, 78vh); max-height: 78vh; aspect-ratio: 9 / 16; background: #000; border-radius: 3px; }
+.ff-main { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.ff-h { display: flex; align-items: center; gap: 8px; }
+.ff-line { display: flex; gap: 2px; height: 6px; flex: none; } .ff-line i { background: var(--line); transition: background .15s; } .ff-line i.on { background: var(--accent); }
+.ff-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.ff-parts li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 4px 0 4px 8px; border-left: 3px solid transparent; } .ff-parts li.on { border-left-color: var(--accent); }
+.ff-parts textarea { resize: none; field-sizing: content; min-height: 0; } .ff-t { justify-content: flex-start; font-variant-numeric: tabular-nums; }
+.ff-caps { display: grid; gap: 8px; } .ff-caps label { display: grid; gap: 4px; }
+@media (max-width: 760px) { .ff { grid-template-columns: 1fr; } .ff-film { height: auto; width: min(60vw, 240px); margin: 0 auto; } }

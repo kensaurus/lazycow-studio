@@ -24,11 +24,12 @@ const LOOK = ["studio_status", "list_reels", "reel_details", "look_at_pictures",
    told the same list. test/assistant.test.mjs keeps approving, booking, posting, paying and deleting out of it. */
 export const JOBS = {
   reels: { most: 5, minutes: 60, turns: 120, tools: [...LOOK, "find_happenings", "make_happening", "check_plan", "slow_lines", "render_reel"] },
+  pictures: { most: 3, minutes: 40, turns: 70, tools: ["studio_status", "picture_ideas", "look_at_pictures", "check_words", "check_script", "save_script"] },
   lines: { most: 12, minutes: 20, turns: 30, tools: ["studio_status", "word_bank", "check_words", "add_lines"] },
   check: { most: 8, minutes: 30, turns: 60, tools: LOOK },
 };
 export const MODELS = ["", "haiku", "sonnet", "opus"];
-const MAKES = new Set(["make_happening", "render_reel"]);
+const MAKES = new Set(["make_happening", "render_reel", "save_script"]);
 const KEEP = 20, SAID = 6000;
 
 const COMMON = "You work inside Lazycow Studio, a program on this person's computer that makes short vertical videos from their own footage. Use only the lazycow tools. "
@@ -63,6 +64,13 @@ export function brief({ job, n, where, wish, lang = "en", agreed = false }) {
 5. make_happening with render false, then reel_storyboard and check_plan: every line must fit the pictures under it, and no line may be too fast to read (slow_lines with render false gives them time). When something else is wrong, plan it again: the same slug with replace true.
 6. render_reel. Do not wait for the render: it takes minutes and the person sees it in Review.
 If a day has too little for a good reel, choose another and say so. ${n} good ones, never more.`,
+    pictures: `Make ${n} draft film${n === 1 ? "" : "s"}, each carried by one picture idea and not by a headline.
+1. picture_ideas with lang "${lang}" gives ideas made from this library, the ones people have seen least lately first. turn: another number gives other pictures.
+2. look_at_pictures at the files of an idea before you choose it. The tags are often wrong; only what you see counts. Take an idea only when its pictures carry it: in capsule the first ones must be the same thing again and again and the last a real surprise; in museum each thing must be odd or small; in board the view must be the same; in record the thing must be round and seen from above. You may leave pictures out, change their order, or take one from another turn. Leave out number plates, papers with writing and faces.
+3. Write every word new. The words in the script only name what is seen. Keep a straight face: short, dry, concrete, one thing nobody expects, and the last line the best one. At most 8 Japanese characters or 4 English words on a part, and a small line (note) only when it makes the joke better. Never explain the joke. Claim nothing the pictures do not show: no names, no numbers but the date they were taken, no advertising words. Two films must not make the same joke.
+4. Remove "draft" from the parts you wrote. Write title (what one would tell a friend, not the punch line), yt and ig (two or three plain lines; when and where, and one easy question) and 3 to 5 tags. A new slug that starts with "tk-". Keep ask: true. check_words must find nothing, and check_script no error; read its notes and mend what is true.
+5. save_script with script and render true. Do not wait for the render: the person sees it in Review.
+${n} good ones, never more. If no idea carries a film, make fewer and say why.`,
     lines: `Write ${n} new on-screen lines for the reels.
 1. word_bank with write true gives the approved sentences, the house rules and the lines that exist already, and says which topics are thin. Aim at those.
 2. Each line rests on one approved sentence: put that sentence in "from". No number that is not in it. Short, spoken, concrete; not a reworded copy of a line that exists.
@@ -136,7 +144,7 @@ export function readEvent(run, e) {
       step.done = true;
       if (c.is_error) { step.bad = true; continue; }
       const text = typeof c.content === "string" ? c.content : JSON.stringify(c.content ?? "");
-      const slug = MAKES.has(step.tool) ? /\bev-[a-z0-9-]+/.exec(`${step.about} ${text}`)?.[0] : "";
+      const slug = MAKES.has(step.tool) ? (step.tool === "save_script" ? /(?:\bKept as a draft: |"slug":\s*"(?=[a-z0-9-]+",\s*"saved":\s*true))([a-z0-9-]+)/.exec(text.replace(/\\"/g, '"'))?.[1] : /\bev-[a-z0-9-]+/.exec(`${step.about} ${text}`)?.[0]) : "";
       if (slug && !run.made.includes(slug)) run.made.push(slug);
       if (step.tool === "add_lines") run.lines += Number(/"kept":\s*(\d+)/.exec(text.replace(/\\"/g, '"'))?.[1] || 0);
     }
@@ -232,7 +240,7 @@ export function createAssistant({ dir, command, env = process.env, docker = fals
     const r = now;
     mkdirSync(desk, { recursive: true });
     const config = join(desk, "mcp.json");  // in a file: a command line can be read by every program on the computer
-    writeFileSync(config, JSON.stringify({ mcpServers: { [SERVER]: { command: c.command, args: c.args, env: { ...c.env, LAZYCOW_MCP_TOOLS: J.tools.join(",") } } } }), { mode: 0o600 });
+    writeFileSync(config, JSON.stringify({ mcpServers: { [SERVER]: { command: c.command, args: c.args, env: { ...c.env, LAZYCOW_MCP_TOOLS: J.tools.join(","), LAZYCOW_JOB: job } } } }), { mode: 0o600 });
     let note = "";
     child = start_(bin, programArgs({ job, model: kept.model, config }), { env: programEnv(env, kept.folder), cwd: desk, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     const p = child, clock = setTimeout(() => { r.why = "long"; p.kill(); }, J.minutes * 60_000);

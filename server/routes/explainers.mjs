@@ -37,7 +37,7 @@ export function sheetIsOld(/** @type {string} */ dir, /** @type {string} */ slug
 
 /** @param {Record<string, any>} use */
 export function explainersRoutes(use) {
-  const { DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload } = use;
+  const { DATA, ask, askWorker, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload, diskGuard } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     /* ---------- Explainers (py/studio/explainer.py): a video type that rides the reels' pipeline. A saved script is a
        draft project (kind "explainer"); its render goes through the same one-at-a-time queue (reels --build), so its
@@ -72,6 +72,14 @@ export function explainersRoutes(use) {
         return send(res, 200, { ...r, job });
       } catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
+    /* mix: how this film's type, places and motion are drawn, and what a person can fix (py/studio/mix.py). humanize: the lines
+       that read as machine-written, written again by the connected AI, before and after (py/studio/tells.py). Neither saves. */
+    if (req.method === "POST" && (url.pathname === "/api/explainers/mix" || url.pathname === "/api/explainers/humanize")) {
+      const b = await body(req), cmd = url.pathname.endsWith("/mix") ? "explainer_mix" : "explainer_humanize";
+      if (!b.script || typeof b.script !== "object" || Array.isArray(b.script)) return send(res, 400, { error: "script: the explainer's JSON object" });
+      try { return send(res, 200, await (cmd === "explainer_mix" ? ask : askWorker)({ cmd, script: b.script })); }
+      catch (e) { return send(res, 400, { error: String(e.message).replace(/^ValueError: /, "").replace(/ \([\w.]+:\d+\)$/, "") }); }
+    }
     /* The person's own voice. lines: what a script says, line by line, and which are recorded. voice: the recording's bytes as
        the body, or none to remove it; GET plays one back. A line is known by its words, so it is recorded once for every video. */
     if (req.method === "POST" && url.pathname === "/api/explainers/lines") {
@@ -97,6 +105,36 @@ export function explainersRoutes(use) {
         }, out);
         reply = [200, await ask({ cmd: "explainer_voice", line, ...(got ? { file } : {}) })];
       } catch (e) { reply = [e.status || 400, { error: String(e.message).replace(/^ValueError: /, "").replace(/ \([\w.]+:\d+\)$/, "") }]; }
+      await dropUpload(out, file);
+      return send(res, reply[0], reply[1]);
+    }
+    /* A film finished in another editor (py/studio/finished.py). POST takes it in: its bytes as the body with ?name=, or {path}
+       of one on this computer; the answer holds a script to finish and save. GET plays one that was taken in. */
+    if (url.pathname === "/api/explainers/film" && req.method === "GET") {
+      const file = url.searchParams.get("file") || "";
+      return /^[0-9a-f]{16}\.(mp4|mov|m4v|webm|mkv)$/.test(file) ? sendFile(req, res, join(DATA, "films", file)) : send(res, 400, { error: "file: a film's name from POST /api/explainers/film" });
+    }
+    if (url.pathname === "/api/explainers/film" && req.method === "POST") {
+      const said = (/** @type {any} */ e) => String(e.message).replace(/^ValueError: /, "").replace(/ \([\w.]+:\d+\)$/, "");
+      const name = (url.searchParams.get("name") || "").trim(), ext = (/\.(mp4|mov|m4v|webm|mkv)$/i.exec(name) || [])[0]?.toLowerCase(), words = url.searchParams.get("lang") === "ja" ? "ja" : "en", MAX = 2 * 1024 ** 3;
+      if (!name) {
+        const b = await body(req);
+        if (typeof b.path !== "string" || !b.path.trim()) return send(res, 400, { error: "Send the film as the body with ?name=film.mp4, or {path}: a film on this computer." });
+        try { return send(res, 200, await ask({ cmd: "explainer_film", path: b.path.trim(), lang: b.lang === "ja" ? "ja" : "en" })); } catch (e) { return send(res, 400, { error: said(e) }); }
+      }
+      if (!ext) return send(res, 400, { error: "A film is an MP4, MOV, M4V, WebM or MKV file." });
+      try { diskGuard(); } catch (e) { return send(res, e.status || 507, { error: e.message }); }
+      const inbox = join(DATA, "explainers", "inbox"), file = join(inbox, randomBytes(8).toString("hex") + ext);
+      mkdirSync(inbox, { recursive: true });
+      const out = createWriteStream(file);
+      let reply;
+      try {
+        let got = 0;
+        await pipeline(req, async function* (/** @type {any} */ chunks) {
+          for await (const c of chunks) { got += c.length; if (got > MAX) throw Object.assign(new Error("That film is over 2 GB. Three minutes at 1080 x 1920 are about 300 MB: export it again."), { status: 413 }); yield c; }
+        }, out);
+        reply = [200, await ask({ cmd: "explainer_film", path: file, name, lang: words })];
+      } catch (e) { reply = [e.status || 400, { error: said(e) }]; }
       await dropUpload(out, file);
       return send(res, reply[0], reply[1]);
     }

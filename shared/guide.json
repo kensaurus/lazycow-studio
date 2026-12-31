@@ -47,7 +47,7 @@
     "footage/seen": { "en": "What viewers have already seen, so nothing repeats.", "ja": "もう見せた映像。同じものを二度出さないために。", "next": "reels", "also": ["footage/library", "results"] },
     "reels": { "en": "Make short videos from your clips. All you made is here.", "ja": "素材から短い動画を作ります。作ったものは全部ここに。", "next": "review", "also": ["words", "footage/library"] },
     "making": { "en": "What is being made now, and how long it still takes.", "ja": "いま作っている動画と、残り時間。", "next": "review", "also": ["reels", "log"] },
-    "explainer": { "en": "A drawn video that explains one thing. It needs no footage.", "ja": "ひとつのことを図で説明する動画。素材は要りません。", "next": "review", "also": ["words", "reels"] },
+    "explainer": { "en": "A drawn video that carries one idea. It works with your pictures, or with none.", "ja": "ひとつのことを絵で伝える動画。写真を使っても、使わなくても作れます。", "next": "review", "also": ["words", "reels"] },
     "videos": { "en": "Long videos for YouTube, built from one trip.", "ja": "ひとつの旅から作る、YouTube向けの長い動画。", "next": "youtube", "also": ["footage/days", "results"] },
     "product": { "en": "Paste your app's link and get its store videos, ready for you to upload.", "ja": "アプリのリンクから、ストアに合う形の動画を作ります。アップロードはご自分で。", "next": "explainer", "also": ["photos", "reels"] },
     "photos": { "en": "Turn photos into a post people swipe through, or a Story.", "ja": "写真を、めくって見る投稿やストーリーズにします。", "next": "posting", "also": ["footage/library", "words"] },

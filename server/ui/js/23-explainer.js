@@ -21,7 +21,7 @@ var EXE_KIND = {
   card: ["camera", "#1d5fc2"], route: ["pin", "#00695c"], pair: ["layers", "#5b4bb5"], thermo: ["snow", "#0277bd"], compare: ["flow", "#6a1b9a"],
   clock: ["clock", "#5d4037"], bars: ["wave", "#ad1457"], icons: ["grid", "#37474f"], steps: ["chev-r", "#7a7a10"], quote: ["chat", "#6d4c41"], end: ["film", "#263238"],
   capacity: ["users", "#00838f"], elevation: ["chev-u", "#33691e"], plan: ["globe", "#4e6e2e"], myth: ["alert", "#bf360c"], type: ["type", "#283593"],
-  report: ["clapper", "#455a64"], inout: ["home", "#8d6e63"], screen: ["phone", "#1f6f8b"], draw: ["sparkle", "#c2185b"],
+  report: ["clapper", "#455a64"], inout: ["home", "#8d6e63"], screen: ["phone", "#1f6f8b"], draw: ["sparkle", "#c2185b"], shown: ["film", "#455a64"],
   word: ["type", "#0b7285"], tones: ["wave", "#6741d9"], turn: ["mic", "#d6336c"], quiz: ["check", "#138a4d"], talk: ["chat", "#1864ab"], build: ["layers", "#b35c00"], rank: ["list", "#9c36b5"],
 };
 /* Where a scene's words sit: [em per line, most lines] at the smallest size (py/studio/explainer.py SCENES room). */
@@ -279,7 +279,7 @@ function exHeadHtml(cur, r, doc) {
   const pill = job ? `<span class="spill inline s-making">${esc(job.status === "queued" ? tr("job.queued", { n: job.position }) : tr("exe.rendering", { p: job.pct || 0 }))}</span>`
     : EX.sel === "new" ? `<span class="spill inline s-draft">${esc(tr("exe.s.draft"))}</span>` : `<span class="spill inline s-${st.cls}">${esc(st.text)}</span>`;
   const pos = (s) => Math.max(0, Math.min(100, (s / 70) * 100));
-  const len = `<span class="exlen${total < 15 || total > 60 ? " bad" : ""}" title="${esc(tr("exe.lenband"))}"><span class="track" aria-hidden="true"><i class="band" style="left:${pos(15)}%;width:${pos(60) - pos(15)}%"></i><i class="at" style="left:${pos(total)}%"></i></span><b>${Math.round(total * 10) / 10}s</b><span class="meta">15–60</span></span>`;
+  const len = doc?.film || doc?.trick ? `<span class="exm"><b>${Math.round(total * 10) / 10}s</b></span>` : `<span class="exlen${total < 15 || total > 60 ? " bad" : ""}" title="${esc(tr("exe.lenband"))}"><span class="track" aria-hidden="true"><i class="band" style="left:${pos(15)}%;width:${pos(60) - pos(15)}%"></i><i class="at" style="left:${pos(total)}%"></i></span><b>${Math.round(total * 10) / 10}s</b><span class="meta">15–60</span></span>`;
   const cited = exeCited(doc), fm = exFactMap(), topics = cited.map((id) => fm[id]?.topic).filter(Boolean);
   const topic = doc?.topic || (topics.length ? [...topics].sort((a, b) => topics.filter((x) => x === b).length - topics.filter((x) => x === a).length)[0] : "");
   const reviewable = r && r.rendered && r.status === "rendered" && !job, wait = EX.for !== EX.sel;
@@ -289,7 +289,7 @@ function exHeadHtml(cur, r, doc) {
     <div class="exh-acts">
       ${cur && EX.sel !== "new" && !r?.rendered && !job && !wait ? `<button class="icon" data-exdiscard="${esc(EX.sel)}" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.discard"))}" aria-label="${esc(tr("exe.discard"))}" data-kind="drop">${ico("trash", "sm")}</button>` : ""}
       <button data-excheck="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.checktip"))}" data-kind="do">${ico("check", "sm")}${esc(tr("ex.check"))}</button>
-      <button data-expreview="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>
+      ${doc?.film || doc?.trick ? "" : `<button data-expreview="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>`}
       <button class="${reviewable ? "" : "primary"}" data-exsave="1" ${EX.busy || job || wait ? "disabled" : ""} title="Ctrl+S" data-kind="make">${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
       ${reviewable ? `<button class="primary" data-exreview="${esc(r.slug)}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.reviewgo"))}</button>` : ""}</div></div>`;
 }
@@ -555,7 +555,9 @@ function exSoundHtml(doc) {
     ${pick("effects", tr("pf_a.fx"), ["full", "soft", "off"].map((x) => opt(x, tr(`pf_a.fx.${x}`), x === fx)).join(""))}</div>`;
 }
 function exBoardHtml(doc) {
-  return `${plStripHtml()}${exSkinHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}${lsVoiceHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
+  if (doc?.film) return ffBoardHtml(doc);  // made elsewhere: 75-finished.js
+  if (doc?.trick) return tkBoardHtml(doc);  // carried by one picture idea: 76-tricks.js
+  return `${plStripHtml()}${hzHtml(doc)}${exSkinHtml(doc)}${mxHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}${lsVoiceHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
 }
 function exReadHtml(doc) {
   const lines = exeReadLines(doc, EXE.facts?.available ? exFactMap() : null, (k) => tr(`exe.k.${k}`).toUpperCase());
@@ -655,6 +657,7 @@ function exPaintMarks() {
   const doc = exDoc();
   const meta = document.getElementById("exHeadMeta"); if (meta) { const s = meta.querySelector(".exsum"); if (s) s.outerHTML = exSumHtml(); else meta.insertAdjacentHTML("beforeend", exSumHtml()); }
   const strip = document.getElementById("plStrip"); if (strip) strip.outerHTML = plStripHtml();
+  mxPaint();
   const film = document.getElementById("exFilm"); if (film && doc) film.outerHTML = exFilmHtml(doc);
   const code = document.querySelector(".excode-n"); if (code && EXE.tab === "code" && !document.activeElement?.matches?.("[data-extext]")) renderHome(true);
   document.querySelectorAll("#home [data-exf]").forEach((el) => {
@@ -712,8 +715,17 @@ document.addEventListener("change", (e) => {
     exCommit(doc); return;
   }
   if (t.matches?.("[data-exf][data-sel]")) { const doc = exClone(exDoc()); const v = t.value; exSetPath(doc, t.dataset.exf, v === "" ? undefined : v === "true" ? true : v === "false" ? false : v); if (/\.things\.\d+\.is$/.test(t.dataset.exf)) exSetPath(doc, t.dataset.exf.replace(/is$/, "of"), undefined); exCommit(doc); return; }
-  if (t.matches?.("[data-exf], [data-exclip]") && page === "explainer") renderHome(true);
+  if (t.matches?.("[data-exf], [data-exclip]") && page === "explainer") exSettle();
 });
+/* 30 Dec 2026: "change" comes before the next field has the cursor, and a click begins while the button is still down. Drawing
+   the page right then took both away: words typed into the next field were lost, and Save needed a second press. */
+let exPressed = false;
+document.addEventListener("pointerdown", () => { exPressed = true; }, true);
+for (const k of ["pointerup", "pointercancel"]) document.addEventListener(k, () => { exPressed = false; }, true);
+function exSettle() {
+  const draw = () => setTimeout(() => { if (page === "explainer") renderHome(true); });
+  if (exPressed) document.addEventListener("pointerup", draw, { once: true }); else draw();
+}
 async function exPickSearch() {
   const P = EXE.pick; if (!P) return;
   P.items = null; renderHome(true);
@@ -764,6 +776,7 @@ document.addEventListener("click", (e) => {
     if (!it) return;
     EXE.assets[it.id] = it;
     exSetPath(doc, path, it.kind === "video" ? `lib:${it.id}@0+${Math.min(Math.floor((it.duration || sec) * 2) / 2, sec + 1)}` : `lib:${it.id}`);
+    if (doc.trick) { delete owner.crop; delete owner.spot; }  // they were chosen for the picture before
     EXE.pick = null; EXE.view = "live"; exCommit(doc); return;
   }
   if (d.exicon) { exSetPath(doc, d.exicon, d.v); exCommit(doc); return; }

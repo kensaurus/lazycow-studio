@@ -2,6 +2,41 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.69.0 (2026-12-31)
+
+### Added
+- **Start with a picture.** Six films that one picture idea carries, made from your own pictures: a toy machine, a small museum, torn paper, a turning board,
+  a record, paper cut-outs. They play at once as a rough; change the words, pictures and colours and the rough follows. Ideas your viewers have seen lately come last.
+  *Let the assistant write it* hands the job to Claude Code on your computer: it looks at the pictures, writes new words and leaves a draft for you.
+- **Paper cut-outs.** The studio cuts the main thing out of each picture by itself, on your computer and without a download, and lands it on bold paper, one for each line.
+  What it cannot cut cleanly becomes a round print. Each film gets one of five art styles: paper, comic, pixel art, woodblock or folded paper,
+  each with its own movement and sounds, and a new film does not get the one of the film made before it, unless you choose it.
+- **Every film looks different.** Typeface, title place, side, size, motion and progress mark are drawn for each new film with a seed, from choices that go together,
+  and kept away from what your films around now already use. *Another mix* draws again, *Choose parts* fixes one, *Plain* switches it off.
+- **Say it like a person.** Scripts are read for wording people notice in machine-written text, line by line and over the whole film. Your connected AI writes
+  only those lines again, and one that loses a number or a name it knows is not offered; you see before and after and choose. An AI agent's script comes back to the agent first.
+- **Bring in a film you finished elsewhere.** A video from any editor (upright, up to three minutes) gets the same checks, Review, calendar and
+  results as a film the studio made. Play it and write down the words that stand in it; the studio cannot read those by itself.
+- **A network that went silent is named.** Nothing out for two weeks and nothing booked: *Needs you* says so, why (left out of the daily plan,
+  switched off, posted by hand, or no video for it), and where to press. If you stopped on purpose, dismiss it; the studio asks again after 30 days.
+- **Most posts at 0 views is a warning of its own,** also when one post was seen. And a network whose numbers never come back is named.
+- **Days between TikTok posts** (Posting, *Runs by itself*; `plan.tiktokEvery`, 1 to 14): one good video every few days instead of one a day.
+- **TikTok can have a browser of its own,** for example on your computer in the country your viewers are in (`STUDIO_BROWSER_TIKTOK`, docs/helper.md).
+- **TikTok is only posted to from the account you named.** Signed in to another one, the booking stops and says which.
+- **Results compare the ways your explainers are made**: picture ideas, filmed stories, drawn scenes, facts and numbers, films you brought in, with how many of each are booked.
+  Facebook stands beside YouTube and Instagram, and a number from fewer than five posts says so.
+- For AI agents: `picture_ideas`, `add_film`. For programs: `GET /api/tricks`, `POST /api/explainers/film`. That makes 115 tools.
+
+### Fixed
+- **Replacing a TikTok booking finds it from any country.** Read from Japan, TikTok leaves the time zone out; the booking looked gone and would
+  have been booked twice. TikTok shows about ten posts at a time: the whole list is read now, and one that cannot be read to the end never counts as "gone".
+- The sound of explainers and brought-in films is measured again after the last encode, so no peak goes over the limit. Quiet films with short, sharp
+  sounds kept a peak just over it: they were compressed twice. Every try starts from the uncompressed sound now. “Fix their sound” counts every file it changed.
+- YouTube: a video without music no longer says “Music: none (CC0)”, a brought-in film claims no licence for its music, and other music is credited with the licence it has.
+- TikTok: a line in the middle of a caption could go missing when it was booked. Every line is checked now, typed again when it is not there, and nothing is booked without it.
+- Assistant: the job you chose is marked. Before, no card showed which one *Start* would begin.
+- In the script editor, words typed right after a click into the next field were lost, and *Save* could need a second press.
+
 ## 0.68.0 (2026-12-31)
 
 ### Added

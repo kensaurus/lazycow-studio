@@ -267,6 +267,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `LAZYCOW_DIR` | The studio folder the MCP server and `npx lazycow` read `.env` from. |
 | `LAZYCOW_BACK_MS` | How long an AI tool's call waits for a studio that is restarting, in milliseconds. Default 15000. |
 | `LAZYCOW_BEAT_THIS` | Optional: a local Beat This! checkpoint (`pip install beat-this`), so cuts land on the bar's first beat. Empty: the package downloads its model once, else the loudest of four beats. |
+| `LAZYCOW_JOB` | Set by the console for the assistant's own jobs, so that a job keeps to what it was started for. Leave it empty. |
 | `STUDIO_DROP_PORT` | The Wi-Fi drop box port (default 4319). |
 | `STUDIO_PICKUP_PORT` | The "Send to my phone" port (default 4320): one reel on the Wi-Fi only, for 30 minutes. In Docker, publish it like the drop box port to use it. |
 | `STUDIO_FB_APP_ID` | Your Meta app's ID, for Facebook Page posting. |
@@ -294,6 +295,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `MUSHI_PROJECT_ID` | Optional bug-report button: your Mushi Mushi app id. Off unless `MUSHI_API_KEY` is set too. |
 | `MUSHI_API_KEY` | Optional bug-report button: the app's SDK key from Mushi Mushi's Set up page. |
 | `STUDIO_HELPER_BROWSER` | Which browser the helper drives: `extension` (your Chrome) or `own`. |
+| `STUDIO_BROWSER_TIKTOK` | A Chrome of its own for TikTok, for example on a computer in your viewers' country: `http://127.0.0.1:<port>` ([how](helper.md#a-browser-of-its-own-for-one-network)). |
 | `STUDIO_HELPER_LIMIT_MS` | How long one booking through the helper may take before it is stopped and its page closed (default 1800000, 30 min). |
 | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` | Skips the extension's one "Allow & select" click; a key to your browser. |
 | `STUDIO_WORKSPACE` | The name shown beside the logo. |

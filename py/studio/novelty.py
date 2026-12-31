@@ -273,6 +273,10 @@ def uses(project: dict) -> dict[str, list[str]]:
         # An explainer's visual style (BL-184): the one it was drawn or written with, so the next explainer's draw
         # (studio.explainer.pick_skin) prefers a skin people have not seen lately.
         "skin": [str(skin)] if project.get("kind") == "explainer" and (skin := project.get("skin") or (project.get("explainer") or {}).get("skin")) else [],
+        # The picture idea that carries a film (studio.trick), so the next ideas put another one first.
+        "trick": [str(t)] if (t := (project.get("explainer") or {}).get("trick")) else [],
+        # Its mix of type, places and motion (studio.mix), so the next film is drawn away from it.
+        "mix": [f"{k}={v}" for k, v in (project.get("mix") or {}).items() if isinstance(v, str)] if isinstance(project.get("mix"), dict) else [],
         # How its closing picture is shown (studio.explainer.with_ending), chosen the same way.
         "ending": [str(s["ending"]) for s in ((project.get("explainer") or {}).get("scenes") or [])[-1:] if isinstance(s, dict) and s.get("ending")] if project.get("kind") == "explainer" else [],
         # 7 Dec 2026: the seconds a reel shows (each SEG_S window of each clip, once rendered), its mood and story shape
@@ -294,6 +298,12 @@ def uses(project: dict) -> dict[str, list[str]]:
     return out
 
 
+def made_of(project: dict) -> datetime | None:
+    """When it was made: a reel says made_at, an explainer and a picture film made.at."""
+    made = project.get("made")
+    return _parse(project.get("made_at") or (made.get("at") if isinstance(made, dict) else None))
+
+
 class Ledger:
     """Exposure of everything the reels use, around `now`."""
 
@@ -307,6 +317,7 @@ class Ledger:
         self.exp: dict[tuple[str, str], float] = {}
         self.when: dict[str, datetime] = {}
         self.weight: dict[str, float] = {}
+        self.made: dict[str, datetime] = {}  # when it was made, booked or not
         self.captions: list[tuple[str, float, frozenset]] = []
         self.uses: dict[str, dict] = {}
         self.wins: dict[str, list[tuple[str, float, float]]] = {}  # the source seconds each rendered reel shows
@@ -332,7 +343,7 @@ class Ledger:
                 base = 1.0
                 self.booked.add(slug)
             else:
-                t = _parse(p.get("made_at")) or self.now
+                t = made_of(p) or self.now
                 base = DRAFT_WEIGHT
             # The cap's clock: a booked reel's latest booking (a repost or a future post keeps it in view), an approved
             # reel nobody booked yet its made time. Drafts and rejected reels are not counted.
@@ -343,7 +354,7 @@ class Ledger:
                     self.counted[slug] = t
             days = abs((t - self.now).total_seconds()) / 86400
             w = base * 2 ** (-days / HALF_LIFE_DAYS)
-            self.when[slug], self.weight[slug] = t, w
+            self.when[slug], self.weight[slug], self.made[slug] = t, w, made_of(p) or self.now
             u = uses(p)
             self.uses[slug] = u
             self.wins[slug] = rendered_windows(slug)

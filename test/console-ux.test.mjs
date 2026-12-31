@@ -99,6 +99,8 @@ test("Results by type: each row from the server, honest when a type has nothing,
     { type: "walk", posted: 0, posts: 0, youtube: { n: 0 }, instagram: { n: 0 } }]);
   assert.deepEqual(rows[2], { type: "walk", posted: 0, posts: 0, eng: null, views: null, ytN: 0, kept: null, plays: null, igN: 0 });
   assert.equal(rows[1].plays, null, "no Instagram reading: no number");
+  const [split] = vx.btRows([{ type: "explainer", posted: 1, posts: 1, facebook: { n: 4, plays: 154 }, forms: [{ type: "filmed", posted: 0, posts: 0, next: { n: 17, at: "2027-01-01T19:00+09:00" } }] }]);
+  assert.deepEqual([split.fb, split.fbN, split.forms[0].type, split.forms[0].next.n], [154, 4, "filmed", 17], "explainers carry the ways they are made");
   assert.equal(vx.btBest(rows), null, "one explainer is not the kind people keep watching");
   assert.equal(vx.btBest([rows[0], { ...rows[1], ytN: 12 }]), "explainer");
   assert.equal(vx.btBest(rows.slice(0, 1)), null);

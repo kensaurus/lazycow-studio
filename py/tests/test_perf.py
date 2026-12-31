@@ -671,6 +671,23 @@ def test_reach_says_per_network_whether_anyone_saw_the_posts(monkeypatch):
     assert not any(n["stalled"] for n in r["networks"]), "one zero post three days out is too little to call"
 
 
+def test_reach_says_when_most_posts_are_shown_to_nobody_although_one_was_seen(monkeypatch):
+    """30 Dec 2026: TikTok had five posts at 0 views and one at 23, the newest. Stalled, quiet and unearned all stayed silent."""
+    from datetime import datetime, timedelta, timezone
+
+    from studio import perf, posting
+
+    now = datetime(2026, 12, 30, 12, tzinfo=timezone.utc)
+    nets = [("tiktok", v) for v in (0, 0, 0, 0, 0, 23)] + [("youtube", v) for v in (0, 90, 400, 12)] + [("x", v) for v in (0, 0, 5)] + [("facebook", v) for v in (0, 0, 0, 0)]
+    monkeypatch.setattr(posting, "posts", lambda: [{"id": i, "slug": f"s{i}", "network": n, "status": "posted", "at": (now - timedelta(days=40 - i)).isoformat()} for i, (n, _) in enumerate(nets)])
+    monkeypatch.setattr(perf, "readings", lambda: [{"post_id": i, "views": v} for i, (_, v) in enumerate(nets)])
+    by = {n["network"]: n for n in perf.reach(now=now, since={})["networks"]}
+    assert by["tiktok"]["mostly"] == {"posts": 6, "zero": 5} and not by["tiktok"]["stalled"]
+    assert "mostly" not in by["youtube"] and "mostly" not in by["x"], "one bad post, or only three, is too little to call"
+    assert by["facebook"]["stalled"] and "mostly" not in by["facebook"], "all at nothing has its own word"
+    assert not any("_unseen" in n for n in by.values())
+
+
 def test_reach_calls_a_network_stalled_when_several_posts_days_out_all_have_nothing(monkeypatch):
     """16 Nov: TikTok 15 posts at 0 views and Facebook 6 reels at 0 plays sat in one grey line under a green +1307%."""
     from datetime import datetime, timedelta, timezone
@@ -1136,6 +1153,35 @@ def test_results_by_type_compares_reels_explainers_walks_and_photo_posts_and_say
     out = perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW, types=types, ig_reads=reads)
     assert [r["type"] for r in out["byType"]] == ["reel", "explainer", "walk", "photo"]
     assert "byType" not in perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW)
+
+
+def test_explainers_are_split_by_how_they_are_made_and_facebook_stands_beside_them():
+    """31 Dec 2026: a filmed story had 651 views in a day and the films of facts a median of 73, and the page showed one
+    row for both, so nobody could see which kind to make more of."""
+    shot = lambda n, of, **kw: {"scenes": [{"kind": "cover", **({"src": "lib:1"} if i < n else {})} for i in range(of)], **kw}  # noqa: E731
+    draw = {"scenes": [{"kind": "draw"}, {"kind": "draw"}, {"kind": "end", "src": "lib:1"}, {"kind": "cover", "src": "lib:1"}]}
+    assert perf.film_form(shot(1, 5, trick="capsule")) == "picture" and perf.film_form(shot(5, 5, film="a.mp4")) == "brought"
+    assert perf.film_form(shot(4, 5)) == "filmed" and perf.film_form(shot(3, 5)) == "facts" and perf.film_form(draw) == "drawn"
+    assert perf.film_form(None) is None and perf.film_form({"scenes": []}) is None, "no script: no guess"
+    at = lambda h: (NOW - timedelta(hours=h)).isoformat()  # noqa: E731
+    forms = {"a": "facts", "b": "facts", "c": "filmed", "d": "drawn"}
+    posts = [{"id": 1, "slug": "a", "network": "youtube", "status": "posted", "at": at(72)},
+             {"id": 2, "slug": "a", "network": "facebook", "status": "posted", "at": at(72)},
+             {"id": 3, "slug": "b", "network": "facebook", "status": "posted", "at": at(40 * 24)},  # over 30 days: another Page
+             {"id": 4, "slug": "c", "network": "facebook", "status": "posted", "at": at(3)},  # under a day: too early
+             {"id": 5, "slug": "c", "network": "youtube", "status": "scheduled", "at": at(-48)},
+             {"id": 6, "slug": "c", "network": "tiktok", "status": "scheduled", "at": at(-24)}]
+    reads = {2: {"views": 154}, 3: {"views": 1}, 4: {"views": 9}}
+    shorts = [_short(1, "a", 73, engaged=13, slug="a")]
+    rows = {r["type"]: r for r in perf.by_form(forms, posts, shorts, reads, NOW)}
+    assert list(rows) == ["filmed", "facts"], "a kind neither out nor booked is left out"
+    assert rows["facts"]["facebook"] == {"n": 1, "plays": 154} and rows["facts"]["youtube"]["n"] == 1 and "next" not in rows["facts"]
+    assert rows["filmed"]["next"] == {"n": 1, "at": at(-24)} and "facebook" not in rows["filmed"], "one film booked twice is one film"
+    assert perf.by_form({"a": "facts"}, posts, shorts, reads, NOW) == [], "one kind alone is no comparison"
+    types = dict.fromkeys(forms, "explainer")
+    out = perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW, types=types, ig_reads=reads, forms=forms)
+    by = {r["type"]: r for r in out["byType"]}
+    assert [f["type"] for f in by["explainer"]["forms"]] == ["filmed", "facts"] and "forms" not in by["reel"]
 
 
 def test_a_network_that_reaches_almost_no_one_after_ten_posts_in_a_month_has_to_earn_its_place(monkeypatch):

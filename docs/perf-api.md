@@ -192,6 +192,12 @@ is left out when there is too little to say:
   up at least 60 % of them, else `mixed`. With one kind named, every other number here is about that kind only; `all` counts
   every other upload.
 - **`outsideTypes`**: the same split over 90 days, for the By type table.
+- **`byType`**: each kind of video over 90 days: `posted`, `posts`, and the median per post on `youtube` (`views`,
+  `engaged`, `kept`; `engagedN` says how many Shorts have engaged views), `instagram` (`plays`) and `facebook` (`plays`,
+  the last 30 days only, a day old at least), each with `n`, a count of posts. The
+  `explainer` row has `forms` when films of two or more forms are out or booked: `picture` (one picture idea carries
+  the film), `brought` (finished elsewhere and brought in), `filmed` (four scenes in five on footage), `drawn` (half or more are moving
+  drawings) and `facts`. A form that waits with a booking has `next` (`n` films, and `at`, the first one).
 - **`trend`**: the main network's results (each post against its network's typical result) in order of posting:
   `n`, `rho` (Spearman), `low` and `high` (its 90 % range), `verdict` (`up`, `down` or `flat`: the range must leave
   0), `since`, and `first` and `last` (median of the first and last ten). Needs 10 measured posts.

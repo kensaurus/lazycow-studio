@@ -125,7 +125,7 @@ function cLandsOn(r) {
     const weekly = PLAN_WEEKLY.includes(n), slots = weekly ? slotsOf(n).slice(0, 1) : slotsOf(n), lim = Math.min(60, BOOK_AHEAD[n] ?? 60);
     let hit = null, day = today;
     for (let i = 0; i < lim && !hit; i++, day = nextDay(day)) {
-      if (busy.has(day) || weekFull(held, day, cap) || tooNear(held, day, PLAN_GAP[n]) || offSeason(r.seasonSeen, day)) continue;
+      if (busy.has(day) || weekFull(held, day, cap) || tooNear(held, day, Math.max(PLAN_GAP[n] || 0, n === "tiktok" ? Number(autoView?.settings?.plan?.tiktokEvery) || 0 : 0) || undefined) || offSeason(r.seasonSeen, day)) continue;
       const dow = new Date(day + "T12:00Z").getUTCDay();
       for (const s of slots) {
         if (s.dow >= 0 && s.dow !== dow) continue;

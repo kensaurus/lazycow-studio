@@ -613,13 +613,15 @@ def _measure(path: Path) -> dict:
     return parse_ebur128(err)
 
 
-def trim_loudness(path: Path, target: float, tolerance: float = 0.5) -> float:
+def trim_loudness(path: Path, target: float, tolerance: float = 0.5, lossless: Path | None = None) -> float:
     """One-pass loudnorm lands 1-2 LU off its target, and its true-peak limit is not kept after the AAC encode (the QA
     gate, studio.verify, measured -0.7 dBTP on long films mixed for -2.5). Measure the finished mix; when its level is
     more than `tolerance` off or its true peak is over PEAK_SAFE, make it again from the sound as it was, in one pass:
     the gain onto the level, then a limiter run at 4x the sample rate (so it sees the peaks between samples). Still over
     after the encode: once more from the same sound with a lower limit. Every try starts from the original, never from
     a re-encode (fire crackle went from -1.0 to +0.8 dBTP over three encodes of plain gain). The picture is copied.
+    `lossless`: the same sound before it was encoded at all. Give it when it is there: footsteps in a quiet room stayed at
+    -0.6 dBTP at every limit when they were encoded a second time, and went to -2.8 from the sound itself (31 Dec 2026).
     Returns the gain applied in dB (0.0 when nothing was needed or the mix could not be measured)."""
     import shutil
 
@@ -636,8 +638,9 @@ def trim_loudness(path: Path, target: float, tolerance: float = 0.5) -> float:
             af = (f"volume={gain}dB,aresample=192000,alimiter=limit={10 ** (limit_db / 20):.4f}:attack=1:release=60:level=disabled,"
                   "aresample=48000")
             out = path.with_name(path.stem + "_try" + path.suffix)
-            proc = subprocess.run([str(ffmpeg_bin()), "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), "-map", "0:v:0?", "-map", "0:a:0", "-c:v", "copy",
-                                   "-af", af, "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "256k", "-map_metadata", "-1", str(out)], capture_output=True, timeout=900)
+            proc = subprocess.run([str(ffmpeg_bin()), "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), *(["-i", str(lossless)] if lossless else []),
+                                   "-map", "0:v:0?", "-map", "1:a:0" if lossless else "0:a:0", "-c:v", "copy", "-af", af, "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "256k", "-map_metadata", "-1",
+                                   "-movflags", "+faststart", str(out)], capture_output=True, timeout=900)
             if proc.returncode:
                 out.unlink(missing_ok=True)
                 break
@@ -772,6 +775,8 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
 def credits(audio: dict) -> str:
     """Plain-text record kept beside each delivery, even when CC0 asks for none."""
     lines = ["Sound in this video", ""]
+    if audio.get("own"):  # a film brought in finished: what music it has, and under which licence, only its maker knows
+        return "\n".join([*lines, "The film's own sound, as it was brought in. Its maker answers for the music and its licence."]) + "\n"
     m = audio.get("music")
     if m:
         lines += [f"Music: \"{m['title']}\" by {m['creator']}", f"Licence: {m['license']} {m.get('licenseUrl') or ''}".rstrip(),

@@ -139,6 +139,20 @@ def test_a_hot_mix_on_its_level_is_brought_under_the_peak_limit(tmp_path):
     assert before["lufs"] - after["lufs"] < 3.5, "only the overshoot came off, never more"
 
 
+def test_an_explainers_sound_is_measured_after_the_last_encode(tmp_path):
+    """A brought-in film with sharp hits left loudnorm at -0.5 dBTP and was booked like that (30 Dec): the encode adds to a peak."""
+    from studio.explainer import loudnorm
+    from studio.sound import PEAK_SAFE, _measure
+
+    raw, done = tmp_path / "raw.mp4", tmp_path / "done.mp4"
+    subprocess.run([str(ffmpeg_bin()), "-y", "-f", "lavfi", "-i", "testsrc2=size=320x568:rate=30:duration=8", "-f", "lavfi",
+                    "-i", r"aevalsrc=0.9*sgn(2*random(0)-1)*exp(-20*mod(t\,0.4)):d=8:s=48000",
+                    "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", "-f", "mov", str(raw)], check=True, capture_output=True, timeout=60)
+    loudnorm(raw, done)
+    got = _measure(done)
+    assert got["truePeak"] <= PEAK_SAFE + 0.1, got
+
+
 def test_loudness_is_read_from_a_clip_with_japanese_in_its_name_and_tags(tmp_path):
     """ffmpeg's report quotes the file name and tags; read in the Windows code page it came back as None."""
     from studio.ai import mean_volume
@@ -169,3 +183,18 @@ def test_a_voice_at_its_own_speed_is_not_run_through_the_tempo_filter(tmp_path, 
     # A reel somebody sent keeps its spoken words but not the files: it plays without them (24 Dec).
     mix(tmp_path / "in.mp4", tmp_path / "out.mp4", 4.0, None, [], {"lines": [{"text": "a", "at": 0.5}]}, foley=[{"at": 0.0, "seconds": 1.0}])
     assert "[vl" not in seen[3] and "[fo" not in seen[3]
+
+
+def test_a_second_try_starts_from_the_sound_before_any_encode(tmp_path):
+    """Limiting a sound that was encoded already left it at -0.6 dBTP at every limit (31 Dec 2026)."""
+    from studio.sound import _measure, trim_loudness
+
+    ff, hot, flat = str(ffmpeg_bin()), tmp_path / "hot.mp4", tmp_path / "flat.wav"
+    subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x568:rate=30:duration=5", "-f", "lavfi", "-i", "sine=f=1000:d=5,volume=8",
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(hot)], check=True, timeout=60)
+    subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=200:d=5,volume=0.5", "-ar", "48000", "-c:a", "pcm_s24le", str(flat)], check=True, timeout=60)
+    before, other = _measure(hot), _measure(flat)
+    assert before["truePeak"] > -1.0 and other["lufs"] < before["lufs"] - 6, (before, other)
+    trim_loudness(hot, before["lufs"], lossless=flat)
+    assert abs(_measure(hot)["lufs"] - other["lufs"]) < 0.6, "the sound is the lossless one"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["flat.wav", "hot.mp4"]

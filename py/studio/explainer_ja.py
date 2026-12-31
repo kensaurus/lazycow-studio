@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-AT = re.compile(r"^((?:scene \d+(?: \([a-z]+\))?[^:「]*|title|yt|ig|bsky|x|facts|fact [^:]+): )(.*)$", re.S)
+AT = re.compile(r"^((?:the whole film|scene \d+(?: \([a-z]+\))?[^:「]*|title|yt|ig|bsky|x|facts|fact [^:]+): )(.*)$", re.S)
 SEASON = {"spring": "春", "summer": "夏", "autumn": "秋", "winter": "冬"}
 FREE = r"(?:; x (?P<x>\S+), y (?P<y>\S+) is free)?"
 RULES: tuple[tuple[str, str], ...] = (
@@ -28,6 +28,8 @@ RULES: tuple[tuple[str, str], ...] = (
     (r"the clip is ([\d.]+) s for a ([\d.]+) s scene; its last frame is held", "{2}秒の場面に、動画が{1}秒しかありません。最後のコマで止まります"),
     (r"library id (\S+) may show people .*; check the frame before approving", "素材 {1} に人が映っているかもしれません。承認の前に画面を確かめてください"),
     (r"reads like a children's book: (.*?)\. Use the usual kanji(; how .*)?", "絵本のように読めます：{1}。ふつうの漢字で書いてください（読み方は voice.readings で決められます）"),
+    # studio.tells
+    (r"reads as machine-written \((.*)\)\. (.*)", "機械が書いた文に見えます（{1}）。{2}"),
     # studio.whole
     (r"a plain colour after a film of pictures looks unfinished; .*", "写真や動画が続いた後に無地の画面では、途中で終わったように見えます。写真か動画を付けてください（src）"),
     (r"the words are about (\w+), and library id (\S+) was taken in month (\d+); .*", "言葉は{1}の話ですが、素材 {2} は{3}月の撮影です。季節の合うものを選んでください"),

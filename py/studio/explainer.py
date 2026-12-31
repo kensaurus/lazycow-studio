@@ -39,7 +39,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from studio import breaks, drawn, explainer_ja, kana, lesson, whole
+from studio import breaks, drawn, explainer_ja, finished, kana, lesson, mix, tells, trick, whole
 from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, shelf
 from studio.media import only_footage, taken
 
@@ -233,36 +233,42 @@ def _room(where: str, text: str, per_line: float, lines: int, errors: list[str])
                           "break it with \\n or say it shorter")
 
 
-def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None = None, *, facts: dict | None = None,
-          others: list[dict] | None = None) -> dict:
-    """Everything wrong with a script before anything renders. {ok, errors: [str], warnings: [str], seconds, slug, scenes,
-    media: [{scene, field, id, shape, kind, start, len}], facts: [cited ids], sources: {scene number: auto source line},
-    repeats: {facts, lines, opener}, pull: what makes a viewer stay and press (studio.pull.read), advice only}. lib: library rows by id (read from the catalog when None); music_ids: the audio
-    library's music ids (read when None and the script names one); facts: the fact registry (studio.facts.registry()
-    when None); others: the other recent explainers to count repeats in (studio.facts.recent() when None, [] for none)."""
-    from studio import facts as fx
-    from studio.guard import problems
-
+def head_errors(script: dict) -> list[str]:
+    """What is wrong with a script's name, title, captions and tags."""
     errors: list[str] = []
-    warnings: list[str] = []
-    if not isinstance(script, dict):
-        return {"ok": False, "errors": ["the script is not a JSON object ({ ... })"], "warnings": [], "seconds": 0, "slug": None, "scenes": 0, "media": [],
-                "facts": [], "sources": {}, "repeats": {"facts": [], "lines": [], "opener": []}, "pull": {"parts": [], "good": 0, "of": 0, "opens": "none"}}
-    slug = str(script.get("slug") or "")
-    if not SLUG.match(slug):
+    if not SLUG.match(str(script.get("slug") or "")):
         errors.append('slug: lowercase letters, digits and dashes, starting with a letter or digit (e.g. "winter-cold-101")')
     for k in ("title", "yt", "ig"):
         if not (isinstance(script.get(k), str) and script[k].strip()):
             errors.append(f'{k}: missing ({ {"title": "the video title on YouTube", "yt": "the YouTube description", "ig": "the Instagram and Facebook caption"}[k]})')
     if isinstance(script.get("title"), str) and len(script["title"]) > 100:
         errors.append(f"title: {len(script['title'])} characters; YouTube takes at most 100")
-    if script.get("accent") is not None and not HEX.match(str(script["accent"])):
-        errors.append('accent: a colour like "#c8321f"')
-    if script.get("skin") not in (None, "", "auto") and script.get("skin") not in SKINS:
-        errors.append(f'skin: one of {", ".join(SKINS)}, or leave it out (the studio picks the one seen least lately)')
     tags = script.get("tags", [])
     if not isinstance(tags, list) or not all(isinstance(t, str) and t.strip() for t in tags):
         errors.append('tags: a list of words, e.g. ["冬キャンプ", "群馬"]')
+    return errors
+
+
+def word_errors(script: dict) -> list[str]:
+    """What the fact guard and the project's own rules refuse in any word of a script."""
+    from studio.guard import problems
+
+    errors: list[str] = []
+    for where, text in _texts(script):
+        if text.count("*") % 2:
+            errors.append(f"{where}: an odd number of * (each *marked* part needs one on both sides)")
+        for p in problems(text):
+            errors.append(f"{where}: the fact guard refuses it ({p.replace('banned:', 'a banned word: ')})")
+        low = text.lower()
+        for w in _indoor_words():
+            if w.lower() in low:
+                errors.append(f"{where}: 「{w}」 says people stay indoors; the lounge is for warming up and working, people sleep in their own tent or car")
+    return errors
+
+
+def music_errors(script: dict, music_ids: set[str] | None = None) -> list[str]:
+    """What is wrong with the music a script asks for; [] when it can be played."""
+    errors = []
     music = script.get("music", "auto")
     if not (music in ("auto", "made", "off") or (isinstance(music, dict) and isinstance(music.get("id"), str))):
         errors.append('music: "auto" (a CC0 or public-domain track from the audio library, or one written for it when there is none), "made" (always written for it), "off", or {"id": "<file name in the audio library>"}')
@@ -273,6 +279,35 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             music_ids = {t["id"] for t in library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")}
         if music["id"] not in music_ids:
             errors.append(f"music: {music['id']} is not a CC0 or public-domain track in the audio library (Make › Audio lists them)")
+    return errors
+
+
+def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None = None, *, facts: dict | None = None,
+          others: list[dict] | None = None) -> dict:
+    """Everything wrong with a script before anything renders. {ok, errors: [str], warnings: [str], seconds, slug, scenes,
+    media: [{scene, field, id, shape, kind, start, len}], facts: [cited ids], sources: {scene number: auto source line},
+    repeats: {facts, lines, opener}, pull: what makes a viewer stay and press (studio.pull.read), advice only}. lib: library rows by id (read from the catalog when None); music_ids: the audio
+    library's music ids (read when None and the script names one); facts: the fact registry (studio.facts.registry()
+    when None); others: the other recent explainers to count repeats in (studio.facts.recent() when None, [] for none)."""
+    from studio import facts as fx
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(script, dict):
+        return {"ok": False, "errors": ["the script is not a JSON object ({ ... })"], "warnings": [], "seconds": 0, "slug": None, "scenes": 0, "media": [],
+                "facts": [], "sources": {}, "repeats": {"facts": [], "lines": [], "opener": []}, "pull": {"parts": [], "good": 0, "of": 0, "opens": "none"}}
+    if finished.is_finished(script):  # made elsewhere: studio.finished reads the film itself
+        return finished.check(script, lib, facts=facts, others=others)
+    if trick.is_trick(script):  # carried by one picture idea: studio.trick
+        return trick.check(script, lib, facts=facts, others=others)
+    slug = str(script.get("slug") or "")
+    errors.extend(head_errors(script))
+    if script.get("accent") is not None and not HEX.match(str(script["accent"])):
+        errors.append('accent: a colour like "#c8321f"')
+    if script.get("skin") not in (None, "", "auto") and script.get("skin") not in SKINS:
+        errors.append(f'skin: one of {", ".join(SKINS)}, or leave it out (the studio picks the one seen least lately)')
+    errors.extend(music_errors(script, music_ids))
+    errors.extend(mix.errors(script))
     from studio import explainer_sound
 
     learn = script.get("learn")
@@ -356,15 +391,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             media.append({"scene": i, "field": field, "shape": shape, "sec": float(sec) if isinstance(sec, (int, float)) else 0.0, **got})
     if scenes and not SECONDS[0] <= total <= SECONDS[1]:
         errors.append(f"length {total:g} s; an explainer runs {SECONDS[0]} to {SECONDS[1]} s")
-    for where, text in _texts(script):
-        if text.count("*") % 2:
-            errors.append(f"{where}: an odd number of * (each *marked* part needs one on both sides)")
-        for p in problems(text):
-            errors.append(f"{where}: the fact guard refuses it ({p.replace('banned:', 'a banned word: ')})")
-        low = text.lower()
-        for w in _indoor_words():
-            if w.lower() in low:
-                errors.append(f"{where}: 「{w}」 says people stay indoors; the lounge is for warming up and working, people sleep in their own tent or car")
+    errors.extend(word_errors(script))
     if media:
         rows = lib if lib is not None else lib_rows(m["id"] for m in media)
         for m in media:
@@ -401,10 +428,12 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
     found = fx.lint({**script, "scenes": scenes}, facts=reg, others=others)
     errors.extend(found["errors"])
     warnings.extend(found["warnings"])
+    signs = tells.film(script)
+    warnings.extend(tells.told(signs))
     filled = fx.with_sources({"scenes": [s if isinstance(s, dict) else {} for s in scenes]}, reg)["scenes"]
     sources = {i + 1: f["source"] for i, (s, f) in enumerate(zip(scenes, filled)) if isinstance(s, dict) and f.get("source") != s.get("source")}
     # warningsJa: the same warnings in the same order, for a page read in Japanese (an unknown one stays English).
-    return {"ok": not errors, "errors": errors, "warnings": warnings, "warningsJa": [explainer_ja.ja(w) or w for w in warnings], "seconds": round(total, 2), "slug": slug or None,
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "warningsJa": [explainer_ja.ja(w) or w for w in warnings], "signs": signs, "seconds": round(total, 2), "slug": slug or None,
             "scenes": len(scenes), "media": media, "facts": fx.all_cited(script), "sources": sources, "repeats": found["repeats"],
             "pull": _pull(script, media, others)}
 
@@ -710,18 +739,32 @@ def project_of(script: dict, led=None) -> dict:
     from studio.projects import load
 
     old = load(script["slug"]) or {}
-    skin, drawn = skin_of(script, old if is_explainer(old) else None, led)
+    skin, drawn = (None, False) if finished.is_finished(script) or trick.is_trick(script) else skin_of(script, old if is_explainer(old) else None, led)
     return {
         "slug": script["slug"], "kind": KIND, "theme": KIND, "title_ja": script["title"], "yt_title": script["title"],
         "shots": [], "beats": beats_of(script), "tags": _tags(script), "music": script.get("music", "auto"),
         "posts": {"ja": script["ig"], "en": "", "x": script.get("x") or script["title"]},
         "explainer": script, "made": old.get("made") or {"by": "explainer", "at": datetime.now().astimezone().isoformat(timespec="seconds")},
-        "skin": skin, "skinDrawn": drawn,
+        "skin": skin, "skinDrawn": drawn, "mix": mix.of(script, skin, old if is_explainer(old) else None, led),
     }
 
 
 def is_explainer(reel: dict | None) -> bool:
     return bool(reel) and reel.get("kind") == KIND
+
+
+_TOLD: dict[str, set] = {}  # the signs an agent has been told about, by script: it is sent back once, never for ever
+
+
+def _new_signs(slug: str, signs: list[dict], kept) -> list[dict]:
+    """The signs an agent has not been told about and that were not in the script before it came."""
+    key = lambda s: (s["id"], s["text"] or s["found"])
+    if not signs:
+        return []
+    had = _TOLD.setdefault(slug, set()) | ({key(s) for s in tells.film(kept)} if isinstance(kept, dict) else set())
+    new = [s for s in signs if key(s) not in had]
+    _TOLD[slug] |= {key(s) for s in new}
+    return new
 
 
 def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool = True) -> dict:
@@ -730,7 +773,7 @@ def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool
 
     A person's yes is for the video they saw. An agent never writes over an approved or booked one, and never lifts "ask me
     before it goes out" from a script that has it. When a person changes an approved one, it waits for their yes again.
-    A script saved without `ask` keeps the one it had: only false lifts it. replace=False: a slug in use is refused."""
+    An agent's script with wording that reads as machine-written comes back once with what to change (refused: "wording"). A script saved without `ask` keeps the one it had: only false lifts it. replace=False: a slug in use is refused."""
     from studio.ai import locked
     from studio.db import connect
     from studio.projects import load, save
@@ -751,9 +794,15 @@ def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool
     if agent and locked(script["slug"]):
         out.update(ok=False, refused="locked", errors=[f"{script['slug']} is approved, booked or already out, so it is not written over: give this one another slug"])
         return out
+    if agent and (new := _new_signs(script["slug"], res.get("signs") or [], kept)):
+        # An agent can write the line again at once, so it does, before a person has to read it. One it was told to keep goes in
+        # the second time; a phrase that is right for this trade is switched off in Settings (studio.tells).
+        out.update(ok=False, refused="wording", signs=new, errors=["these lines read as machine-written. Write them again as a person who was there would say them, with every fact kept, and save "
+                                                                   "once more. A line that has to stay as it is goes in the second time: " + " ".join(tells.told(new)[:8])])
+        return out
     if isinstance(kept, dict) and kept.get("ask") and (agent or "ask" not in script):
         script = {**script, "ask": True}
-    script = with_ending(script, kept)
+    script = finished.settle(script) if finished.is_finished(script) else script if trick.is_trick(script) else with_ending(script, kept)
     if isinstance(kept, dict) and fingerprint(kept) != fingerprint(script):
         with connect() as con:
             n = con.execute("UPDATE drafts SET status = 'rendered' WHERE slug = ? AND status = 'approved'", (f"story-{script['slug']}",)).rowcount
@@ -828,6 +877,7 @@ def scripts() -> list[dict]:
                     "kinds": [s.get("kind") for s in data.get("scenes") or [] if isinstance(s, dict)],
                     "made": is_explainer(proj), "status": status.get(f"story-{data.get('slug') or f.stem}") if is_explainer(proj) else None,
                     "skin": (proj or {}).get("skin") if is_explainer(proj) else data.get("skin"), "skinDrawn": bool((proj or {}).get("skinDrawn")),
+                    "mix": {k: v for k, v in ((proj or {}).get("mix") or {}).items() if isinstance(v, str)},
                     "rendered": (DATA / "renders" / f"story-{data.get('slug') or f.stem}" / "manifest.json").exists()})
     return out
 
@@ -1015,6 +1065,8 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
     old = load(slug)
     skin, _ = skin_of(script, old if is_explainer(old) else None)
     props = {"scenes": scenes, "accent": script.get("accent") or "#c8321f", "snow": bool(script.get("snow")), "skin": skin}
+    if mixed := mix.of(script, skin, old if is_explainer(old) else None):
+        props["mix"] = mixed
     if taught := lesson.tongue(script):
         props["learn"] = {"lang": taught}
     audio: dict = {}
@@ -1062,6 +1114,10 @@ def _remotion_still(composition: str, props: Path, out: Path) -> bool:
 
 def sheet(script: dict, out: Path | None = None) -> Path:
     """The preview: one still with every scene's settled frame (Explainer-Sheet). Cuts the pictures it needs first."""
+    if finished.is_finished(script):
+        raise ValueError("this film is finished already: play it instead of a preview")
+    if trick.is_trick(script):
+        raise ValueError("this film has a rough that plays at once: open it in Make › Explainers")
     props, _ = stage(script, sound=False)
     SHEETS.mkdir(parents=True, exist_ok=True)
     out = out or SHEETS / f"{script['slug']}.jpg"
@@ -1233,16 +1289,23 @@ def loudnorm(raw: Path, dest: Path, target: float | None = None) -> None:
     r = subprocess.run([str(ffmpeg_bin()), "-hide_banner", "-nostats", "-i", str(raw), "-af", base + ":print_format=json", "-f", "null", "-"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr or "")
-    if m:
-        got = json.loads(m.group(0))
+    got = json.loads(m.group(0)) if m else {}
+    if got and "inf" not in f"{got['input_i']}{got['input_tp']}":  # a film without a sound has nothing to measure
         base += (f":measured_I={got['input_i']}:measured_TP={got['input_tp']}:measured_LRA={got['input_lra']}"
                  f":measured_thresh={got['input_thresh']}:offset={got['target_offset']}:linear=true")
-    tmp = dest.with_suffix(".part.mp4")
-    subprocess.run([str(ffmpeg_bin()), "-v", "error", "-y", "-i", str(raw), "-af", base + ",aresample=48000", "-map", "0:v", "-map", "0:a",
-                    "-c:v", "copy", "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(tmp)],
-                   check=True, capture_output=True, timeout=900)
+    tmp, flat = dest.with_suffix(".part.mp4"), dest.with_suffix(".part.wav")  # flat: the levelled sound before any encode
     from studio.held import replace
+    from studio.sound import trim_loudness
 
+    try:
+        subprocess.run([str(ffmpeg_bin()), "-v", "error", "-y", "-i", str(raw), "-map", "0:a:0", "-af", base + ",aresample=48000", "-c:a", "pcm_s24le", str(flat)],
+                       check=True, capture_output=True, timeout=900)
+        subprocess.run([str(ffmpeg_bin()), "-v", "error", "-y", "-i", str(raw), "-i", str(flat), "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(tmp)],
+                       check=True, capture_output=True, timeout=900)
+        trim_loudness(tmp, level, lossless=flat)  # the encode adds to a peak: measured again, and brought under when it has to be
+    finally:
+        flat.unlink(missing_ok=True)
     replace(tmp, dest)  # a page playing the earlier film holds it open: that copy is moved aside, never a failed render
 
 
@@ -1293,17 +1356,22 @@ def build(slug: str) -> dict:
         raise ValueError("the script does not pass its checks: " + "; ".join(res["errors"][:5]))
     for w in res["warnings"]:
         print(f"NOTE {w}", flush=True)
-    say(2, "cutting the pictures from the library")
+    own, tricky = finished.is_finished(script), trick.is_trick(script)
+    say(2, "reading the film" if own else "cutting the pictures from the library")
     lib = lib_rows(m["id"] for m in res["media"])
-    props, audio = stage(script, slug, lib=lib)
+    props, audio = ({}, {}) if own else trick.stage(script, slug, lib) if tricky else stage(script, slug, lib=lib)
+    if tricky:
+        res["seconds"] = props["seconds"]  # its parts were put on the beats of its music
     out = DATA / "renders" / f"story-{slug}"
     out.mkdir(parents=True, exist_ok=True)
     changed_at = script_changed_at(out / "manifest.json", fingerprint(script))
     pj = out / "props.json"
     pj.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
-    say(3, "drawing the explainer")
+    say(3, "bringing the film to size" if own else "drawing the explainer")
     raw = out / "raw_9x16.mp4"
-    if not _remotion("Explainer-9x16", pj, raw):
+    if own:
+        audio = finished.make(script, raw)
+    elif not _remotion("Trick-9x16" if tricky else "Explainer-9x16", pj, raw):
         raise RuntimeError(f"remotion failed for {slug}; see {raw.with_suffix('.log')}")
     say(4, "setting the loudness (-14 LUFS)")
     master = out / f"{slug}_9x16.mp4"
@@ -1377,6 +1445,10 @@ def why_not_approve(*, script: dict | None, library: dict | None, manifest: dict
     renders kept their script's fingerprint waits too: a file time cannot tell a render that started before an edit."""
     if not script:
         return "its script is missing"
+    if finished.is_finished(script):
+        return "it was made outside the studio, so nothing here has seen its pictures: watch it in Review"
+    if trick.is_trick(script):
+        return "it waits for your own yes: whether a picture idea works, only a person can say; watch it in Review"
     if script.get("ask") or (library or {}).get("ask"):
         return "it waits for your own yes: watch it in Review"
     if not manifest:

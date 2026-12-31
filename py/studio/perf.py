@@ -1334,6 +1334,7 @@ REACH_DAYS = 60
 FEW, SOME = 20, 200  # views a post: under 20 is very few for a short video, 200 and up is being seen (a rough guide)
 # A network is "stalled" (not showing the posts at all) when at least this many measured posts, the oldest at least
 # this many hours out, all have no views and no reactions. A new post can sit at 0 for its first hours; days cannot.
+MOSTLY_POSTS, MOSTLY = 4, 0.6  # this many posts a day or more out, and this part of them at 0 views: nearly nobody is shown them
 STALL_POSTS, STALL_H = 3, 48
 # A network "went quiet" when its latest posts, each at least QUIET_H old, all have nothing although earlier ones were
 # seen. 27 Nov: Facebook's reel of 10 Nov had 102 plays, so the network was never "stalled", while every reel from
@@ -1392,7 +1393,7 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
     gone = retired(posts)
     fresh = account_since(posts) if since is None else {n: t for n, t in ((n, _when(v) if isinstance(v, str) else v) for n, v in since.items()) if t}
     new = lambda net: {"network": net, "out": 0, "measured": 0, "views": 0, "hasViews": False,  # noqa: E731
-                       "likes": 0, "comments": 0, "shares": 0, "saves": 0, "zero": 0, "best": None, "oldestH": 0.0, "since": None}
+                       "likes": 0, "comments": 0, "shares": 0, "saves": 0, "zero": 0, "best": None, "oldestH": 0.0, "since": None, "_unseen": [0, 0]}
     for p in posts:
         at = _when(p.get("at"))
         if p.get("status") != "posted" or not at or at > now or (now - at).days > days or int(p["id"]) in gone:
@@ -1425,6 +1426,8 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         n.setdefault("_r", []).append(eng)
         if (now - at).total_seconds() >= QUIET_H * 3600:
             n.setdefault("_seq", []).append((at, not v and not eng, p["at"]))
+            n["_unseen"][0] += 1
+            n["_unseen"][1] += not v and not eng
         for k in ("likes", "comments", "shares", "saves"):
             n[k] += int(r.get(k) or 0)
         n["views"] += int(v or 0)
@@ -1450,6 +1453,11 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         # account limit, a new account with no followers, a setting), not a weak reel, and better reels will not fix it.
         # 16 Nov: TikTok 15 posts at 0 views, Facebook 6 reels at 0 plays, while YouTube had 130-1,265 views a Short.
         n["stalled"] = n["verdict"] == "none" and m >= STALL_POSTS and n["oldestH"] >= STALL_H
+        # Mostly unseen (30 Dec 2026): TikTok stood at 5 of 6 posts with 0 views for five weeks and no rule spoke: one post
+        # had 23 views (not stalled), it was the newest (not quiet), and six posts are too few to be unearned.
+        if not n["stalled"] and n["hasViews"] and n["_unseen"][0] >= MOSTLY_POSTS and n["_unseen"][1] >= MOSTLY * n["_unseen"][0]:
+            n["mostly"] = {"posts": n["_unseen"][0], "zero": n["_unseen"][1]}
+        n.pop("_unseen", None)
         e = n.pop("_e", None) or [0, 0, 0, 0]
         # Flat readings (14 Dec 2026): every one of 18 Pinterest Pins read exactly 1 save, which is the account saving
         # its own Pin to its board, not anyone seeing it; that "1 reaction a post" kept Pinterest from being paused. A
@@ -2058,6 +2066,9 @@ def mark_related(req: dict) -> dict:
 # ---------- Learn › By type (console pass, 27 Nov 2026; owner: "Results is not split by type") ----------
 BY_TYPE_ORDER = ("reel", "explainer", "walk", "photo", "long")  # the four the owner compares, then long cuts when any
 BY_TYPE_DAYS = 90
+# How an explainer is made, read from its script (film_form). 31 Dec 2026: every scripted film was one row, so the page
+# could not say that a filmed story had 651 views in a day and the films of facts a median of 73.
+FILM_FORMS = ("picture", "filmed", "drawn", "facts", "brought")
 IG_NETS = ("instagram", "instagram-story", "photo-story")
 _PHOTO_ID = re.compile(r"^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$")  # a photo set's id (its Story's slug)
 
@@ -2071,18 +2082,54 @@ def post_type(slug: str | None, types: dict[str, str]) -> str | None:
     return "photo" if _PHOTO_ID.match(slug) else None
 
 
-def by_type(types: dict[str, str], posts: list[dict], shorts: list[dict], ig_reads: dict[int, dict], now: datetime,
+def film_form(script: dict | None) -> str | None:
+    """How a scripted film is made: "brought" (finished elsewhere and brought in), "picture" (one picture idea carries it), "drawn"
+    (half its scenes or more are moving drawings), "filmed" (four scenes in five stand on footage or photos), else
+    "facts" (numbers, steps, comparisons). None when there is no script to read."""
+    if not isinstance(script, dict):
+        return None
+    if script.get("film"):
+        return "brought"
+    if script.get("trick"):
+        return "picture"
+    scenes = [s for s in script.get("scenes") or [] if isinstance(s, dict)]
+    if not scenes:
+        return None
+    if sum(s.get("kind") == "draw" for s in scenes) * 2 >= len(scenes):
+        return "drawn"
+    return "filmed" if sum(bool(s.get("src")) for s in scenes) * 5 >= len(scenes) * 4 else "facts"
+
+
+def by_form(forms: dict[str, str], posts: list[dict], shorts: list[dict], reads: dict[int, dict], now: datetime,
             days: int = BY_TYPE_DAYS) -> list[dict]:
+    """The explainer row of by_type, split by how the films are made: the same numbers for each form that is out, and for
+    every form how many films wait with a booking (`next`: how many, and the day of the first). A form with neither is
+    left out; [] when fewer than two are left, for then there is nothing to compare."""
+    out = []
+    for row in by_type(forms, posts, shorts, reads, now, days, order=FILM_FORMS):
+        ahead = [p for p in posts if p.get("status") in ("scheduled", "queued") and forms.get(p.get("slug")) == row["type"]
+                 and (_when(p.get("at")) or now) > now]
+        if ahead:
+            row["next"] = {"n": len({p["slug"] for p in ahead}), "at": min((p["at"] for p in ahead), key=lambda a: _when(a))}
+        if ahead or row["posted"]:
+            out.append(row)
+    return out if len(out) >= 2 else []
+
+
+def by_type(types: dict[str, str], posts: list[dict], shorts: list[dict], ig_reads: dict[int, dict], now: datetime,
+            days: int = BY_TYPE_DAYS, order: tuple = BY_TYPE_ORDER) -> list[dict]:
     """Each video type side by side, from what went out in the last `days`: how many of that type went out (distinct
     reels or photo sets) and on how many posts, the median engaged views and the median share kept per YouTube Short
     (engaged ÷ views, kept_share; a day old at least), and the median Instagram plays per post (reels, their Stories
     and photo Stories; each post's latest reading). Pure, so the tests feed it. A type with nothing out still gets a
     row (posted 0) so the page can say "no data yet" instead of leaving it out; long cuts only when any went out.
     types: slug -> type; posts: the posting log; shorts: the channel's public Shorts (slug, views, engaged, at);
-    ig_reads: post id -> latest reading."""
+    ig_reads: post id -> latest reading, of Instagram and Facebook posts; Facebook's median plays stand beside the others
+    once a post of the type has been read there: the last 30 days only, a day old at least. (A page's first weeks can reach
+    nobody, and the kinds made in those weeks would look bad for it.)"""
     since = now - timedelta(days=days)
     out = []
-    for t in BY_TYPE_ORDER:
+    for t in order:
         sent = [p for p in posts if p.get("status") == "posted" and post_type(p.get("slug"), types) == t
                 and (_when(p.get("at")) or now) >= since and (_when(p.get("at")) or now) <= now]
         if t == "long" and not sent:
@@ -2105,6 +2152,11 @@ def by_type(types: dict[str, str], posts: list[dict], shorts: list[dict], ig_rea
                  if p.get("network") in IG_NETS and str(p.get("id", "")).isdigit() and int(p["id"]) in ig_reads
                  and ig_reads[int(p["id"])].get("views") is not None]
         row["instagram"] = {"n": len(plays), **({"plays": round(_median(plays) or 0)} if plays else {})}
+        fb = [int(r["views"]) for p in sent if p.get("network") == "facebook" and str(p.get("id", "")).isdigit()
+              and (r := ig_reads.get(int(p["id"]))) and r.get("views") is not None
+              and now - timedelta(days=30) <= (_when(p.get("at")) or now) <= now - timedelta(hours=24)]
+        if fb:
+            row["facebook"] = {"n": len(fb), "plays": round(_median(fb) or 0)}
         out.append(row)
     return out
 
@@ -2141,7 +2193,7 @@ def outside_kinds(others: list[dict]) -> list[dict]:
 
 def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], story_rows: list[dict], problems: dict,
                   related: dict[str, str], now: datetime, followers=None, types: dict[str, str] | None = None,
-                  ig_reads: dict[int, dict] | None = None) -> dict:
+                  ig_reads: dict[int, dict] | None = None, forms: dict[str, str] | None = None) -> dict:
     """The numbers behind each takeaway; pure, so the tests feed it. chan: channel(); reach_rows: reach()["networks"];
     posts: the posting log; story_rows: the latest reading of each Instagram Story; problems: collect()'s last problem
     per network; related: mark_related's ticks; followers(handle) -> int | None for Bluesky."""
@@ -2241,7 +2293,11 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
     if accts:
         out["accounts"] = accts
     if types is not None:
-        out["byType"] = by_type(types, posts, [v for v in pub if v.get("kind") == "short" and v.get("slug")], ig_reads or {}, now)
+        made = [v for v in pub if v.get("kind") == "short" and v.get("slug")]
+        out["byType"] = by_type(types, posts, made, ig_reads or {}, now)
+        split = by_form(forms or {}, posts, made, ig_reads or {}, now)
+        if split:
+            next(r for r in out["byType"] if r["type"] == "explainer")["forms"] = split
         # The same table's rows for what the studio did not make, over the same days: which kind of video wins is the
         # question, whoever made it.
         out["outsideTypes"] = outside_kinds([v for v in pub if v.get("kind") == "short" and not v.get("slug") and day_old(v)
@@ -2278,13 +2334,14 @@ def insights(req: dict | None = None) -> dict:
     for r in readings():
         if r.get("network") == "instagram-story":
             latest[int(r["post_id"])] = r
-        if r.get("network") in IG_NETS:
+        if r.get("network") in (*IG_NETS, "facebook"):
             ig[int(r["post_id"])] = r  # readings come oldest first: the last one kept is the newest
     from studio import posting
 
+    types, forms = _video_types()
     out = insights_from(chan, reach(now=now)["networks"], posting.posts(), list(latest.values()),
                         _state().get("problems") or {}, related_done(), now, followers=_bsky_followers,
-                        types=_video_types(), ig_reads=ig)
+                        types=types, ig_reads=ig, forms=forms)
     # Is the studio's main network getting better or worse? Each post's comparable result (studio.learn: the reading
     # nearest 7 days on YouTube, against the network median) in posting order. 14 Dec 2026: the ranch's Shorts fell from
     # a median of 581 views to about 150 over four weeks while the page showed only all-time medians.
@@ -2322,15 +2379,18 @@ def outside_now(now: datetime | None = None) -> dict | None:
         return None
 
 
-def _video_types() -> dict[str, str]:
-    """slug -> video type for every reel record (studio.service.video_type); {} when the records cannot be read."""
+def _video_types() -> tuple[dict[str, str], dict[str, str]]:
+    """slug -> video type for every reel record (studio.service.video_type), and slug -> form for the scripted films
+    (film_form); both empty when the records cannot be read."""
     try:
         from studio.reels import all_reels
         from studio.service import video_type
 
-        return {r["slug"]: video_type(r) for r in all_reels() if r.get("slug")}
+        reels = [r for r in all_reels() if r.get("slug")]
+        forms = {r["slug"]: film_form(r.get("explainer")) for r in reels if video_type(r) == "explainer"}
+        return {r["slug"]: video_type(r) for r in reels}, {s: f for s, f in forms.items() if f}
     except Exception:  # noqa: BLE001 - By type is a side panel: the other takeaways still stand
-        return {}
+        return {}, {}
 
 
 # ---------- CLI ----------

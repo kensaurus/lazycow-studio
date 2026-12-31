@@ -951,7 +951,7 @@ def handle(req: dict) -> object:
         return {"items": rows, "events": events}
     if cmd == "asset":
         return _asset(int(req["id"]))
-    if cmd in ("explainer_check", "explainer_save", "explainer_list", "explainer_add", "explainer_script", "explainer_discard", "explainer_lines", "explainer_voice"):
+    if cmd in ("explainer_check", "explainer_save", "explainer_list", "explainer_add", "explainer_script", "explainer_discard", "explainer_lines", "explainer_voice", "explainer_film", "explainer_mix", "explainer_humanize"):
         # Explainers (studio.explainer): check a script, save it as a draft, the script library, a folder of scripts.
         from studio import explainer
 
@@ -965,6 +965,18 @@ def handle(req: dict) -> object:
             from studio import explainer_sound
 
             return explainer_sound.asked_lines(req.get("script")) if cmd == "explainer_lines" else explainer_sound.record(str(req.get("line") or ""), req.get("file"))
+        if cmd == "explainer_film":  # a film made elsewhere, taken in: the script to finish for it
+            from studio import finished
+
+            return finished.start(str(req.get("path") or ""), str(req.get("name") or ""), str(req.get("lang") or "en"))
+        if cmd == "explainer_mix":  # its type, places and motion as drawn, and the choices there are (studio.mix)
+            from studio import mix
+
+            return mix.view(req.get("script") or {})
+        if cmd == "explainer_humanize":  # the lines that read as machine-written, written again to choose from (studio.tells)
+            from studio import tells
+
+            return tells.humanize(req.get("script") or {})
         if cmd == "explainer_discard":
             return explainer.discard(str(req.get("slug") or ""))
         if cmd == "explainer_add":
@@ -977,6 +989,12 @@ def handle(req: dict) -> object:
         from studio import paid_voice
 
         return {"scripts": _explainer_rows(explainer), "voices": voice.voices(), "paid": paid_voice.lists(), "liked": voice.liked(), "music": tracks}
+    if cmd == "tricks":  # films carried by one picture idea (studio.trick)
+        from studio import trick
+
+        if req.get("action") == "rough":
+            return trick.rough(req.get("script") or {})
+        return trick.view(str(req.get("lang") or "en"), max(0, min(40, int(req.get("turn") or 0))), req.get("set") or None)
     if cmd == "pulls":
         # What makes a viewer stay and press (studio.pull): the recipes and people's questions, one question kept or taken
         # off, a whole script from a question (not saved).

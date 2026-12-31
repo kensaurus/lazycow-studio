@@ -36,7 +36,7 @@ import { homedir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { ONLY_FOOTAGE } from "./dropbox.mjs";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
-import { setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, handOver, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { ownBrowsers, ownBrowsersReady, setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, handOver, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { followJob, whenEnded } from "./job-lines.mjs";
 import { shelfPrefix, shelveOld } from "./shelf.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
@@ -64,6 +64,7 @@ import { chromeRoutes } from "./routes/chrome.mjs";
 import { workspacesRoutes } from "./routes/workspaces.mjs";
 import { explainersRoutes } from "./routes/explainers.mjs";
 import { pullsRoutes } from "./routes/pulls.mjs";
+import { tricksRoutes } from "./routes/tricks.mjs";
 import { stillsRoutes } from "./routes/stills.mjs";
 import { footageRoutes } from "./routes/footage.mjs";
 import { wordsRoutes } from "./routes/words.mjs";
@@ -122,7 +123,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 /* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
@@ -221,8 +222,9 @@ for (const f of keepPrivate(ROOT, [DATA, SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.
 // The audience's time zone (IANA name, e.g. Asia/Tokyo). Post times are picked and shown in it; empty = this computer's zone.
 const AUDIENCE_TZ = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(pick("STUDIO_TZ", "")) ? pick("STUDIO_TZ", "") : "";
 setZone(AUDIENCE_TZ);
+const OWN_BROWSERS = ownBrowsers((k) => pick(k, ""));  // a network served from a Chrome of its own (docs/helper.md)
 // The browser helper drives your own Chrome through the Playwright extension (docs/helper.md); the token skips its one click.
-configureHelper({ browser: pick("STUDIO_HELPER_BROWSER", ""), token: pick("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "") });
+configureHelper({ browser: pick("STUDIO_HELPER_BROWSER", ""), token: pick("PLAYWRIGHT_MCP_EXTENSION_TOKEN", ""), own: OWN_BROWSERS });
 setLinkWanted(() => (channelsView().channels || []).some((c) => c.chrome && !c.off));
 if (!QUIET) setTimeout(() => autoReconnect(0), 3000);  // a saved Chrome link key: link to Chrome at start, no click (when a network needs it)
 // Whose studio this is (footage, words, accounts): shown beside the logo. Any short name.
@@ -246,7 +248,7 @@ const PROXIES = join(DATA, "proxies", "lib");
 // The drafts folder too: a project other than the ranch keeps them in DATA/drafts (py/studio/reels.py DRAFTS), and the
 // post panel's video there answered 403, a black player (the ranch's drafts sit under MEDIA).
 const ALLOWED = [RENDERS, join(DATA, "review"), join(DATA, "library"), join(DATA, "keyframes"), join(DATA, "thumbs"), join(DATA, "audio"), PROXIES, join(ROOT, "public", "mezz"), MEDIA,
-  pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "previous"), join(DATA, "stills"), join(DATA, "explainers", "sheets"), join(DATA, "explainers", "voice"),
+  pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "previous"), join(DATA, "stills"), join(DATA, "explainers", "sheets"), join(DATA, "explainers", "voice"), join(DATA, "films"),
   join(DATA, "product")]
   .map(pathKey);  // folded where the file system ignores case (server/trust.mjs)
 const HOUSE = ["view", "fire", "field", "winter"];
@@ -1053,8 +1055,8 @@ setInterval(() => runChecks().catch((e) => console.error(`[checks] ${e.message |
 
 /* Which networks can book right now: the Chrome ones while the helper is linked to your Chrome, the API ones while connected. */
 async function autoReady() {
-  const [conns, yt] = await Promise.all([ask({ cmd: "connections", port: PORT }).catch(() => ({})), ask({ cmd: "yt_status" }).catch(() => ({}))]);
-  return readyMap({ conns, ytConnected: !!yt.connected, chrome: extensionConnected(), chromeNets: chromeNets() });
+  const [conns, yt, ownUp] = await Promise.all([ask({ cmd: "connections", port: PORT }).catch(() => ({})), ask({ cmd: "yt_status" }).catch(() => ({})), ownBrowsersReady()]);
+  return readyMap({ conns, ytConnected: !!yt.connected, chrome: extensionConnected(), chromeNets: chromeNets(), own: OWN_BROWSERS, ownUp });
 }
 /* What the planner ranks and skips by (BL-055): each reel's score (/api/perf/scores) and the networks Learn › Reach
    marks stalled. Either can be missing (no numbers yet, a slow read): the plan then runs as it did. */
@@ -1136,7 +1138,7 @@ async function autoPlan({ confirm = true, why = "timer", days = 0 } = {}) {
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
     const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: (!confirm && days) || st.aheadDays,
       tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unearned: sig.unearned || [], unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
-      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, after, seen, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
+      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, gaps: { tiktok: st.tiktokEvery ?? 1 }, footage, after, seen, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
     if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length, days: days || st.aheadDays };
     for (const s of plan.skipped.filter((x) => x.stalled || x.unearned)) console.log(`[auto-plan] ${s.network} ${s.why}`);
@@ -1418,7 +1420,7 @@ const pythonHere = () => {
 const SHARED_CMDS = new Set(["overview", "posts", "connections", "profiles", "themes", "footage", "moments", "audio_list", "log",
   "yt_status", "footage_places", "review_list", "reject_reasons", "paused_looks", "contents", "library", "ids", "asset", "review", "plugins", "asks", "openings"]);
 const changesNothing = (req) => (SHARED_CMDS.has(req.cmd) && !req.action) || (req.cmd === "storyboard" && req.action !== "swap") || req.cmd === "perf_read"
-  || (req.cmd === "live" && ((req.action === "settings" && !req.set) || req.action === "waiting"));  // the posting page's own reads
+  || (req.cmd === "live" && ((req.action === "settings" && !req.set) || req.action === "waiting")) || req.cmd === "tricks" || req.cmd === "explainer_mix" || req.cmd === "explainer_humanize";  // the posting page's own reads
 /* How long one question may take before the helper counts as hung: a look, and work that writes (.env, in seconds). */
 const askLimit = (req) => (changesNothing(req) ? limitMs(ENV.STUDIO_READ_LIMIT_S, 300) : limitMs(ENV.STUDIO_WORK_LIMIT_S, 600));
 const helper = pythonService({ start: pythonHere, kill: killTree, reads: changesNothing, next: nextAsk, timeoutMs: askLimit, name: "helper",
@@ -2521,7 +2523,7 @@ async function tickProblems() {
     try { readErrs = readErrors(DATA); } catch { /* no numbers read yet */ }
     for (const id of supersededHelperRuns(PROBLEMS.open(), Array.isArray(posts) ? posts : [])) PROBLEMS.clear(id);  // over: the network booked fine since
     const asks = await ask({ cmd: "asks" }).catch(() => null);  // questions a reel still has to answer
-    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
+    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, nets: Object.fromEntries((channelsView().channels || []).map((c) => [c.id, { off: !!c.off, hand: CHROME_NETS.includes(c.id) && !c.chrome }])), plan: st?.plan || null, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
     ALERTS.tick();  // tells the person away from the computer (server/notify.mjs): not waited for, never throws
   })().finally(() => { problemsRunning = null; });
   return problemsRunning;
@@ -2560,7 +2562,7 @@ const streams = new Set();
 let broadcastTimer = null;
 /* Every open page reads the next one ahead (server/ui/js/49-ready.js), so each is told when something was saved,
    whoever saved it: this tab, another one, or an agent over MCP. Many saves at once are one word. */
-const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test", "/api/game", "/api/anywhere/enter"]);
+const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test", "/api/game", "/api/anywhere/enter", "/api/tricks/rough", "/api/explainers/mix", "/api/explainers/humanize"]);
 let changedT = null;
 function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); if (queue.length) sortLineSoon(); }, 100); }
 function broadcast(event, job, now = false) {
@@ -2978,7 +2980,7 @@ async function setupFacts() {
     used: QUIET || places === null || inUseBy(places), ...(QUIET ? { viewOnly: true } : {}),
     now: { ...Object.fromEntries(Object.entries(SETUP_BRAND).map(([id, k]) => [id, k === "banned" || k === "noPrices" ? b.rules[k] : b[k] ?? null])),
       "project.timezone": tz, "page.level": ui.level, networks: nets.filter((c) => !c.off).map((c) => c.id),
-      ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays", "kinds"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
+      ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay", "tiktokEvery"]], ["drafts", ["on", "perDay", "queueDays", "kinds"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
       "goals.on": g.on !== false, ...Object.fromEntries(["film", "make", "post"].map((k) => [`goals.${k}`, g.sizes?.[k] ?? null])), "goals.filmDay": g.plan || null },
     fixed: QUIET ? Object.keys(SETUP_SETTINGS) : [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
     others: otherNames().map((x) => x.name), networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), kinds: VIDEO_KINDS.map((k) => ({ id: k.id, name: k.name, about: k.about, story: k.story, words: k.words })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
@@ -3072,8 +3074,9 @@ const ROUTES = [
     startPerfBrowser, jobView, manifests, manifestOf, reviewRows, send, allowed, body, shareLink }),
   workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
-  explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload }),
+  explainersRoutes({ DATA, ask, askWorker, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload, diskGuard }),
   pullsRoutes({ ask, send, body }),
+  tricksRoutes({ ask, askWorker, send, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
     manifestOf, reviewRows, send, allowed, body }),

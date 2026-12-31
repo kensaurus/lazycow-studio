@@ -1376,6 +1376,7 @@ const PROB_CAUSE = {
   // "Making stopped" it said "press Save & render again" (Needs you, 27 Nov: two TikTok bookings).
   sendjob: ["Posts that could not be booked", "予約できなかった投稿", "Nothing went out. Open Posting and book it again, or post it by hand; the first line says why it stopped.", "投稿はされていません。投稿ページでもう一度予約するか、手で投稿してください。止まった理由は1行目にあります。"],
   missed: ["Posts that did not go out", "出なかった投稿", "Post it now by hand, or book it again on Posting.", "今すぐ手で投稿するか、投稿ページでもう一度予約してください。"],
+  silent: ["Nothing goes out", "投稿が止まっているSNS", "Start it again on Post or Accounts, or dismiss it if you stopped on purpose.", "「投稿」か「アカウント」で再開するか、わざと止めている場合は閉じてください。"],
   unapproved: ["Booked but not approved", "未承認のまま予約", "Watch the reel and approve it, or take it off the plan.", "リールを見て承認するか、予定から外してください。"],
   signin: ["Sign-ins", "サインイン", "Sign in once on Settings › Accounts; the bookings then go out by themselves.", "設定 › アカウントで一度サインインすれば、予約は自動で出ます。"],
   reach: ["Networks not showing your posts", "投稿が表示されていないSNS", "Check the account on the network itself. A better reel will not fix this; the network has to show your posts first.", "SNS側でアカウントを確かめてください。リールを良くしても直りません。まずSNSが投稿を表示する必要があります。"],
@@ -1485,6 +1486,7 @@ const PROB = {
   /** The cause of a problem: the part of its id before ":" ("job:pov-1114" → job). A Chrome sign-in check is a sign-in. */
   cause(id) {
     // a numbers read (helper-perf) is its own cause, also for one recorded before the server said so (`group`)
+    if (/^(reach|mostly|quiet|earn):/.test(String(id || ""))) return "reach";  // the network does not show them: not a read that failed
     if (/^job:(helper-perf|perf)(-|$)/.test(String(id || "")) || this.items.find((i) => i.id === id)?.group === "numbers" && !/^reach:/.test(id)) return "numbers";
     if (/^job:(helper|post|replace)-/.test(String(id || ""))) return "sendjob";
     const c = String(id || "").split(":")[0]; return c === "check" ? "signin" : PROB_CAUSE[c] ? c : "other";

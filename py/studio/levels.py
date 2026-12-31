@@ -142,7 +142,8 @@ def fix(slug: str) -> dict:
             shutil.copy2(m, keep)
     changed = 0
     for p in files_of(slug):
-        if trim_loudness(p, target, tolerance=0.3) != 0.0:
+        was = p.stat().st_mtime_ns  # a peak brought down can leave the level as it was, so the gain alone does not tell
+        if trim_loudness(p, target, tolerance=0.3) != 0.0 or p.stat().st_mtime_ns != was:
             changed += 1
     after = _measure(f)
     noticeable = abs((before.get("lufs") or target) - (after.get("lufs") or target)) >= NOTICEABLE_LU or (before.get("truePeak") or -99) > PEAK_MAX

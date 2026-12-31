@@ -1,0 +1,29 @@
+{
+ "_about": "The mix of a film: which typeface, where the words stand, how they arrive, how pages follow each other. py/studio/mix.py draws one per film with a seed, far from the films people see around it; src/Explainer.tsx and src/trick/ draw it. taste: how often a value is right (1 usual, 0 never). seen: how much of a film's look the axis is, for likeness.",
+ "axes": {
+  "face": {"seen": 0.24, "values": {"klee": 0.8, "zenkaku": 1, "zenmaru": 0.9, "zenold": 0.8, "shippori": 0.9, "kaisei": 0.7, "dela": 0.7, "yuji": 0.45}},
+  "cover": {"seen": 0.2, "values": {"top": 1, "middle": 0.8, "low": 0.9}},
+  "side": {"seen": 0.14, "values": {"left": 1, "center": 0.75, "right": 0.35}},
+  "enter": {"seen": 0.12, "values": {"paper": 1, "glide": 1, "soft": 0.7, "snap": 0.8}},
+  "words": {"seen": 0.12, "values": {"still": 0.5, "rise": 1, "mask": 1, "wipe": 0.8, "grow": 0.7}},
+  "bar": {"seen": 0.07, "values": {"parts": 0.7, "dots": 0.8, "count": 0.8, "edge": 0.8, "none": 0.6}},
+  "kicker": {"seen": 0.06, "values": {"plain": 1, "chip": 0.9, "rule": 0.9}},
+  "size": {"seen": 0.05, "values": {"0.89": 0.7, "1": 1, "1.125": 0.8}}
+ },
+ "enters": {"paper": ["rise", "drop", "tilt"], "glide": ["slide", "wipe", "push"], "soft": ["fade", "zoom", "iris"], "snap": ["stamp", "push", "zoom"]},
+ "skins": {
+  "paper": ["klee", "zenmaru", "kaisei", "yuji", "zenold"], "contour": ["zenkaku", "zenold", "shippori", "kaisei"], "blueprint": ["zenkaku", "dela", "klee"],
+  "chalk": ["klee", "zenmaru", "yuji"], "riso": ["dela", "zenmaru", "zenkaku", "kaisei"], "signboard": ["zenkaku", "zenmaru", "dela"], "cutout": ["zenold", "shippori", "dela", "kaisei", "zenmaru"]
+ },
+ "clash": [["face:dela", "size:1.125"], ["face:yuji", "size:0.89"], ["side:right", "kicker:rule"], ["side:right", "words:wipe"], ["side:center", "bar:edge"]],
+ "loud": {"face:dela": 1, "size:1.125": 1, "enter:snap": 1, "words:grow": 1, "side:right": 1, "face:yuji": 1},
+ "seen": {"craft": 0.6},
+ "tricks": {
+  "capsule": {"face": ["dela", "maru", "kaisei"], "place": ["right", "left"]},
+  "museum": {"face": ["min", "kaisei", "old", "kaku"], "place": ["left", "center", "right"], "frame": ["gilt", "black", "oak"]},
+  "through": {"face": ["kaku", "dela", "maru", "klee"], "place": ["low", "high", "lowright"]},
+  "board": {"face": ["kaku", "dela", "min", "maru"], "place": ["low", "middle", "high"]},
+  "collage": {"craft": ["paper", "comic", "pixel", "print", "fold"], "face": ["dela", "kaku", "maru", "min"], "place": ["high", "low"]},
+  "record": {"face": ["dela", "maru", "kaku", "kaisei"]}
+ }
+}

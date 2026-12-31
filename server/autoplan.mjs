@@ -74,11 +74,12 @@ export const OPTIONAL_NETS = OPTIONAL;  // "optional" in shared/channels.json: M
 /** Which networks the daily plan can book on now: {network: true|false}. conns: the studio's connections (GET
     /api/connections); chrome: the helper is linked to your Chrome; chromeNets: the networks your Chrome posts (chromeOn). An optional network (Instagram) is left out
     altogether while it is not connected, so nothing waits on it and Review does not ask to connect it. */
-export function readyMap({ conns = {}, ytConnected = false, chrome = false, chromeNets = CHROME_NETS } = {}) {
+export function readyMap({ conns = {}, ytConnected = false, chrome = false, chromeNets = CHROME_NETS, own = {}, ownUp = [] } = {}) {
   const out = {};
   for (const n of AUTO_NETS) {
     if (CHROME_NETS.includes(n) && !chromeNets.includes(n)) continue;  // "You post it": nothing books it or waits on it
-    const ok = CHROME_NETS.includes(n) ? !!chrome : n === "youtube" ? !!ytConnected : !!conns?.[n]?.connected;
+    // A network with a browser of its own waits for that one, never for your Chrome (helper.mjs ownBrowsers).
+    const ok = own[n] ? ownUp.includes(n) : CHROME_NETS.includes(n) ? !!chrome : n === "youtube" ? !!ytConnected : !!conns?.[n]?.connected;
     if (ok || !OPTIONAL_NETS.includes(n)) out[n] = ok;
   }
   return out;
@@ -190,7 +191,7 @@ export const asksFirst = (inputs) => Object.fromEntries(Object.entries(inputs ||
     viewers have seen (py/studio/seen.py book()): a reel that repeats too much there, or is out of season, is not booked.
     after: which reel waits for which (asksFirst): a reel that answers a question goes out on a later day than the question. */
 export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZone = "Asia/Tokyo", now = Date.now(),
-  line = {}, aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unearned = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = false, footage = {}, after = {}, perWeek = PER_WEEK, seen = null } = {}) {
+  line = {}, aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unearned = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = false, footage = {}, after = {}, perWeek = PER_WEEK, seen = null, gaps = {} } = {}) {
   const limits = { ...AUTO_LIMITS, tiktok: Math.min(AUTO_LIMITS.tiktok, tiktokAheadDays) };
   const earn = Object.fromEntries((unearned || []).filter((u) => u?.network && !stalled.includes(u.network)).map((u) => [u.network, u]));
   const quiet = new Set([...stalled, ...Object.keys(earn)]);
@@ -201,7 +202,7 @@ export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZo
   const fresh = new Set(unseen.filter((n) => nets.includes(n)));
   const daily = { ...perDay };
   for (const n of fresh) daily[n] = 1;
-  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot, footage, after, perWeek, seen });
+  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot, footage, after, perWeek, seen, gaps });
   let yt = 0;
   // Said the same way as Needs you (server/problems.mjs reachProblems): one rule, one sentence, so the page shows why.
   const plan = [], skipped = [...networks.filter((n) => n in limits && quiet.has(n)).map((n) => earn[n] ? ({ day: start, network: n, unearned: true,

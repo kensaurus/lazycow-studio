@@ -6,6 +6,7 @@ drafts, and leaves everything for you to approve. It uses the Claude plan you ar
 | Job | What you get | At most |
 |:--|:--|:--|
 | **Make reels** | It goes through a day of your footage, looks at the pictures, and makes a draft that tells what happened | 5 at once, 60 minutes |
+| **Picture ideas** | A film that one picture idea carries (a toy machine, a small museum, torn paper), with new words to your pictures | 3 at once, 40 minutes |
 | **Write lines** | New on-screen lines, each resting on a sentence you approved | 12 at once, 20 minutes |
 | **Look at drafts** | For each draft that waits: keep, mend (what exactly) or leave out (why) | 8 at once, 30 minutes |
 
