@@ -10,7 +10,8 @@
  *        cannot see what this sees: a lost "may run" mark after unpacking, a missing system library, a model that does not load.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { accessSync, appendFileSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { accessSync, appendFileSync, constants, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { cpus } from "node:os";
 import { join, resolve } from "node:path";
 
 const arg = (/** @type {string} */ n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : ""; };
@@ -25,17 +26,18 @@ const stop = (/** @type {string} */ why) => { note("STOPPED", why); for (const f
 const sum = () => { if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| After | Step | Result |\n|--:|:--|:--|\n${rows.map((r) => `| ${r.join(" | ")} |`).join("\n")}\n`); };
 const env = { ...process.env, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, "AppData", "Local"), APPDATA: join(home, "AppData", "Roaming"), XDG_DATA_HOME: "", LAZYCOW_LANG: "" };
 for (const k of ["XDG_DATA_HOME", "LAZYCOW_LANG", "CI"]) delete (/** @type {any} */ (env))[k];
+if (cpus().length < 4) Object.assign(env, { LAZYCOW_FORCE: "1" });  // GitHub's Macs have 3 threads, and the check rightly says that is too slow
 const lc = sys === "win32" ? join(env.LOCALAPPDATA, "Lazycow") : sys === "darwin" ? join(home, "Library", "Application Support", "Lazycow") : join(home, ".local", "share", "Lazycow");
 const logs = () => [join(lc, "setup.log"), join(home, ".lazycow", "server.log")].filter((f) => existsSync(f));
 
 // 1. Unpack, with what a double-click on the zip uses.
 if (sys === "darwin") execFileSync("ditto", ["-x", "-k", zip, downloads]);
-else if (sys === "win32") execFileSync(join(process.env.SystemRoot || "C:/Windows", "System32", "tar.exe"), ["-xf", zip, "-C", downloads]);
+else if (sys === "win32") execFileSync("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${downloads.replaceAll("'", "''")}'`]);
 else execFileSync("unzip", ["-q", zip, "-d", downloads]);
-const root = join(downloads, readdirSync(downloads).find((n) => n.startsWith("Lazycow Studio")) || "");
+let root = join(downloads, readdirSync(downloads).find((n) => n.startsWith("Lazycow Studio")) || "");
 note("unpacked", root.slice(work.length + 1));
 if (sys !== "win32") {
-  const start = join(root, "Start Lazycow.command");
+  const start = join(root, sys === "darwin" ? "Start Lazycow.command" : "Start Lazycow.sh");
   try { accessSync(start, constants.X_OK); } catch { stop("the start file lost its mark \"may run\" (execute bit) in the zip"); }
 }
 
@@ -43,7 +45,7 @@ if (sys !== "win32") {
 const run = () => sys === "win32"
   ? spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(root, "scripts", "bootstrap", "windows.ps1"), "-Yes"], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] })
   : sys === "darwin" ? spawnSync(join(root, "Start Lazycow.command"), [], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] })
-    : spawnSync("bash", [join(root, "scripts", "bootstrap", "linux.sh")], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] });
+    : spawnSync(join(root, "Start Lazycow.sh"), [], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] });
 const first = run();
 if (first.status !== 0) stop(`the setup ended with ${first.status ?? first.signal ?? first.error}`);
 note("set up", existsSync(join(lc, "installed.json")) ? "complete" : "no installed.json");
@@ -79,14 +81,15 @@ try {
   else note("first video", `${(statSync(film).size / 1e6).toFixed(1)} MB`);
 
   // 4. The next day: the computer was restarted, and the same file is opened again. This time nothing is installed.
-  const pid = process.platform === "win32"
-    ? execFileSync("powershell", ["-NoProfile", "-Command", `(Get-NetTCPConnection -LocalPort ${at().split(":")[2]} -State Listen).OwningProcess`], { encoding: "utf8" }).trim().split(/\s+/)[0]
-    : execFileSync("lsof", ["-ti", `tcp:${at().split(":")[2]}`, "-sTCP:LISTEN"], { encoding: "utf8" }).trim().split(/\s+/)[0];
-  process.kill(Number(pid)); await wait(4000);
+  //    Before that, the person tidied up: the folder went from Downloads to another place.
+  await ask("/api/stop", {}); for (let i = 0; i < 40 && await ask("/api/health").then(() => true, () => false); i++) await wait(500);
+  note("closed", "with Close Lazycow completely"); await wait(2000);
+  const kept = join(home, "My programs"); mkdirSync(kept); renameSync(root, join(kept, "Lazycow")); root = join(kept, "Lazycow");
   const began = Date.now(), node = join(lc, "node", ...(sys === "win32" ? ["node.exe"] : ["bin", "node"]));
-  const again = sys === "darwin" ? spawnSync(join(root, "Start Lazycow.command"), [], { env, encoding: "utf8", timeout: 180e3, stdio: ["ignore", "pipe", "pipe"] }) : spawnSync(node, [join(root, "scripts", "app.mjs")], { env, encoding: "utf8", timeout: 180e3, stdio: ["ignore", "pipe", "pipe"] });
+  const again = sys !== "win32" ? spawnSync(join(root, sys === "darwin" ? "Start Lazycow.command" : "Start Lazycow.sh"), [], { env, encoding: "utf8", timeout: 180e3, stdio: ["ignore", "pipe", "pipe"] }) : spawnSync(node, [join(root, "scripts", "app.mjs")], { env, encoding: "utf8", timeout: 180e3, stdio: ["ignore", "pipe", "pipe"] });
   if (!await answers(30)) stop(`the second start did not work: ${again.stdout}${again.stderr}`);
-  note("second start", `${Math.round((Date.now() - began) / 1000)} s. ${String(again.stdout).trim().split("\n").pop()}`);
+  if (JSON.parse(readFileSync(join(lc, "installed.json"), "utf8").replace(/^\uFEFF/, "")).root !== root) stop("the shortcut still points at the folder's old place");
+  note("second start, from the folder's new place", `${Math.round((Date.now() - began) / 1000)} s. ${String(again.stdout).trim().split("\n").pop()}`);
   sum(); process.exit(0);
 } catch (e) { stop(String(/** @type {any} */ (e)?.stack || e)); }
 

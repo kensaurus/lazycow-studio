@@ -8,16 +8,25 @@
  * USAGE: npm run app   (or make a desktop shortcut to it: see README › "Open it as an app")
  */
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setupIsOld } from "./bootstrap/installed.mjs";
+import { followMove, setupIsOld } from "./bootstrap/installed.mjs";
 import { show, writeProblem } from "./browser.mjs";
-import { HOME, PORT, holder, movePort, startStudio } from "./launch.mjs";
+import { HOME, PORT, holder, movePort, startStudio, stopStudio, versionAt } from "./launch.mjs";
 
 let port = PORT;
 const up = async () => (await holder(port)) === "studio";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+followMove(ROOT);
+// Another version still runs (it has no window of its own to close): the one that was opened is the one the person wants. At work, or
+// older than 0.72, it cannot be asked to close: then it is shown as it is.
+const mine = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version, running = await versionAt(port);
+if (running && running !== mine && !existsSync(join(ROOT, ".git"))) {
+  console.log(`Lazycow Studio ${running} is open. Closing it, to open ${mine}…`);
+  if (!await stopStudio(port)) console.log(`It could not be closed now. To open ${mine}, restart this computer, then open it again.`);
+}
 if (!(await up())) {
   if (setupIsOld(ROOT)) {
     console.log("These are a new version's files. Setting up what they need first…");
@@ -27,7 +36,8 @@ if (!(await up())) {
         { detached: true, stdio: "ignore", windowsVerbatimArguments: true }).unref();
       process.exit(0);
     }
-    process.exit(spawnSync("bash", [join(boot, process.platform === "darwin" ? "mac.sh" : "linux.sh")], { stdio: "inherit" }).status ?? 1);  // it opens the studio at its end
+    // Start Lazycow.sh opens a terminal window for it: from the applications menu nobody would see the setup at work.
+    process.exit(spawnSync("bash", process.platform === "darwin" ? [join(boot, "mac.sh")] : [join(ROOT, "Start Lazycow.sh"), "--setup"], { stdio: "inherit" }).status ?? 1);  // it opens the studio at its end
   }
   // 4317 is also the usual port of some developers' tools. Only a plain answer from a program that is not the studio moves it: a
   // studio that is busy, or still closing, keeps its port (two of them must never work on the same files).

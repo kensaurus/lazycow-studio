@@ -342,6 +342,7 @@ const sys = {
   },
   render() {
     const h = this.health, v = this.verdict();
+    $("#sysUpdate").hidden = !h?.canUpdate;
     const ja = (c, part) => (lang === "ja" ? SYS_JA[`${c.id}.${part}${part === "fix" ? "." + c.level : ""}`] : null);
     const row = (c) => { const fix = c.fix ? ja(c, "fix") || c.fix : ""; return `<div class="check ${c.level}"><span class="sysdot ${c.level}" style="margin-top:6px"></span><b>${esc(ja(c, "label") || c.label)}</b><span>${esc(c.found)}</span>${fix ? `<span class="fix">${esc(fix)}</span>` : ""}</div>`; };
     const mine = !!h && h.verdict === "ok" && v !== "ok", pc = !h ? "" : `<h3>${ico("film", "sm")} ${tr("sys.thispc")}</h3><div class="checks">${h.checks.map(row).join("")}</div>`, web = `<h3>${ico("globe", "sm")} ${tr("sys.thisbrowser")}</h3><div class="checks">${(this.browser || []).map(row).join("")}</div>`;  // only the browser or the screen: that comes first
@@ -392,6 +393,17 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#aboutClose, [data-aboutx]") || e.target === $("#aboutModal")) { $("#aboutModal").classList.remove("on"); return; }
   const doc = e.target.closest("[data-doc]");
   if (doc) { showDoc(doc.dataset.doc); return; }
+  const upd = e.target.closest("#sysUpdate");
+  if (upd) {
+    upd.disabled = true;
+    try { await post("/api/update", {}); toast(esc(tr("sys.updating")), 20000); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 7000); }
+    upd.disabled = false; return;
+  }
+  if (e.target.closest("#sysStop")) {
+    if (!await askDrop(tr("sys.stopask"), tr("sys.stop"))) return;
+    try { await post("/api/stop", {}); } catch (err) { if (!err.offline) return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 7000); }
+    document.body.innerHTML = `<main class="stopped"><h1>${esc(tr("sys.stopped"))}</h1><p>${esc(tr("sys.stoppedsub"))}</p></main>`; return;
+  }
   if (e.target.closest("#sysRecheck")) { sys.browser = null; sys.health = null; sys.render(); return sys.check(); }
   if (e.target.closest("[data-sysreload]")) { if (!(reel && edit && isDirty()) || (await askDrop(tr("sys.leaveedits"), tr("ask.reload")))) location.reload(); return; }
   if (e.target.closest("[data-sysrestart]")) {

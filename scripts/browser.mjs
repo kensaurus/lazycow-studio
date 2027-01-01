@@ -35,10 +35,11 @@ export async function show(url, list = openers(url)) {
   for (const [cmd, args] of list) {
     const ok = await new Promise((done) => {
       const p = spawn(cmd, args, { detached: true, stdio: "ignore" });
-      p.once("error", () => done(false));
+      const long = setTimeout(() => end(true), 2500);  // not unref'd: with nothing else to wait for, Node would leave in the middle (exit code 13)
+      const end = (/** @type {boolean} */ yes) => { clearTimeout(long); done(yes); };
+      p.once("error", () => end(false));
       // An app window stays open and never "ends" here; a helper that cannot do it (xdg-open without a browser) ends with an error at once.
-      p.once("exit", (code) => done(code === 0));
-      setTimeout(() => done(true), 2500).unref();
+      p.once("exit", (code) => end(code === 0));
       p.unref();
     });
     if (ok) return cmd;

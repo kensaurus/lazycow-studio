@@ -51,6 +51,22 @@ export async function holder(port = PORT, wait = 3000) {
   }
 }
 
+/** Asks the studio on this port to close. True when nobody answers there any more; false when it is at work, or too old to know how. */
+export async function stopStudio(port = PORT) {
+  const at = `http://127.0.0.1:${port}`;
+  try {
+    const r = await fetch(`${at}/api/stop`, { method: "POST", headers: { "content-type": "application/json", origin: at, ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) }, body: '{"by":"start"}', signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return false;
+  } catch { return (await holder(port)) === "nobody"; }
+  for (let i = 0; i < 40; i++) { if ((await holder(port, 1000)) === "nobody") return true; await new Promise((ok) => setTimeout(ok, 250)); }
+  return false;
+}
+
+/** The version of the studio on this port, or "" (none, or it tells it only to its own people). */
+export async function versionAt(port = PORT) {
+  try { return (await (await fetch(`http://127.0.0.1:${port}/api/health`, { headers: TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}, signal: AbortSignal.timeout(3000) })).json()).version || ""; } catch { return ""; }
+}
+
 /** The next port nobody uses, written into .env so that the studio, its shortcuts and the AI apps find it there next time. */
 export async function movePort(from = PORT, file = join(ownDir(ROOT), ".env")) {
   let port = from;

@@ -5,15 +5,18 @@
  * USAGE: node --test test/open-anywhere.test.mjs
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { followMove } from "../scripts/bootstrap/installed.mjs";
 import { openers, problemPage, show, writeProblem } from "../scripts/browser.mjs";
 import { holder, movePort } from "../scripts/launch.mjs";
+import { canUpdate, updateWindow } from "../scripts/self-update.mjs";
 
 const URL_ = "http://127.0.0.1:4317/";
 const listen = (/** @type {any} */ s) => new Promise((ok) => s.listen(0, "127.0.0.1", () => ok(s.address().port)));
@@ -71,4 +74,58 @@ test("a studio that did not start says so in a page: both languages, the log as 
     assert.doesNotMatch(page, /<script|abc123/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.ok(problemPage("x", "ja").indexOf("起動しません") < problemPage("x", "ja").indexOf("did not start"));
+});
+
+test("the program that opens a window may stay open: Node waits for the answer instead of leaving in the middle", () => {
+  // exit code 13 ("unsettled top-level await") on every Linux on 1 Jan 2027, when no Chrome was open yet
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", `import { show } from ${JSON.stringify(new URL("../scripts/browser.mjs", import.meta.url).href)};
+    console.log(Boolean(await show("x", [[process.execPath, ["-e", "setTimeout(() => {}, 6000)"]]]))); process.exit(0);`], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout.trim(), "true");
+});
+
+test("the folder was moved: the shortcut and installed.json follow it, and a folder of the person's own is never touched", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lc-moved-")), home = join(dir, "lc"), root = join(dir, "new O'Brien"), entry = join(dir, ".local", "share", "applications", "lazycow-studio.desktop");
+  try {
+    for (const d of [home, root, join(dir, "Desktop", "Lazycow Studio"), join(entry, "..")]) mkdirSync(d, { recursive: true });
+    const write = (/** @type {string} */ r) => writeFileSync(join(home, "installed.json"), JSON.stringify({ root: r, version: "1.0.0" }));
+    const now = () => JSON.parse(readFileSync(join(home, "installed.json"), "utf8"));
+    write(root); assert.equal(followMove(root, { home, platform: "linux", user: dir, env: {} }), false, "still there");
+    write(join(dir, "old")); writeFileSync(entry, `Exec="node" "${join(dir, "old")}/scripts/app.mjs"\n`);
+    assert.equal(followMove(root, { home, platform: "linux", user: dir, env: {} }), true);
+    assert.deepEqual(now(), { root, version: "1.0.0" }); assert.ok(readFileSync(entry, "utf8").includes(`"${root}/scripts/app.mjs"`));
+    write(join(dir, "old")); assert.equal(followMove(root, { home, platform: "darwin", user: dir, env: {} }), true);
+    assert.ok(existsSync(join(dir, "Desktop", "Lazycow Studio")), "a real folder of that name stays");
+    write(join(dir, "old")); /** @type {any[]} */ const ran = [];
+    assert.equal(followMove(root, { home, platform: "win32", user: dir, env: {}, run: /** @type {any} */ ((/** @type {any[]} */ ...a) => ran.push(a)) }), true);
+    assert.ok(ran[0][1].some((/** @type {string} */ a) => a.endsWith("shortcuts.ps1")) && ran[0][1].includes(root));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Update Lazycow opens a window the person can read, and only for a studio that Start Lazycow installed", () => {
+  const wrote = /** @type {string[]} */ ([]), at = { node: "/a b/it's/node", file: "/r/scripts/self-update.mjs", home: "/h", write: (/** @type {string} */ f, /** @type {string} */ t) => { wrote.push(f, t); } };
+  const win = updateWindow({ ...at, platform: "win32" });
+  assert.deepEqual(win.args.slice(0, 3), ["/d", "/c", "start"]); assert.ok(win.args.includes(`"${at.node}"`)); assert.equal(wrote.length, 0);
+  assert.equal(updateWindow({ ...at, platform: "darwin" }).args[1], "Terminal"); assert.match(wrote[1], /'\/a b\/it'\\''s\/node'/);
+  assert.equal(updateWindow({ ...at, platform: "linux", has: (p) => p === "konsole" }).cmd, "konsole");
+  assert.equal(updateWindow({ ...at, platform: "linux", has: () => false }).cmd, "bash");
+  assert.equal(canUpdate(fileURLToPath(new URL("..", import.meta.url)), "/nowhere"), false);
+});
+
+test("Mac and Linux: the start file works through a link, and a setup that was stopped late carries on", { skip: process.platform === "win32" && !existsSync("C:/Program Files/Git/bin/bash.exe") }, () => {
+  const bash = process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "bash";
+  for (const [file, lc] of [["Start Lazycow.command", "Library/Application Support/Lazycow"], ["Start Lazycow.sh", ".local/share/Lazycow"]]) {
+    const dir = mkdtempSync(join(tmpdir(), "lc-open-")), root = join(dir, "the folder"), setup = join(root, "scripts", "bootstrap");
+    try {
+      mkdirSync(setup, { recursive: true }); mkdirSync(join(dir, lc, "node", "bin"), { recursive: true });
+      cpSync(new URL(`../${file}`, import.meta.url), join(root, file)); writeFileSync(join(root, ".env"), "");
+      for (const s of ["mac.sh", "linux.sh"]) writeFileSync(join(setup, s), "echo SETUP\n");
+      writeFileSync(join(dir, lc, "node", "bin", "node"), "#!/bin/bash\necho OPEN\n", { mode: 0o755 });
+      const posix = (/** @type {string} */ p) => p.replaceAll("\\", "/"), env = { ...process.env, HOME: posix(dir), DISPLAY: "", WAYLAND_DISPLAY: "" }; delete (/** @type {any} */ (env)).XDG_DATA_HOME;
+      const open = (/** @type {string} */ f) => spawnSync(bash, [posix(f)], { env, encoding: "utf8", cwd: tmpdir() }).stdout.trim();
+      assert.equal(open(join(root, file)), "SETUP", `${file}: installed.json is missing, so the setup was not finished`);
+      writeFileSync(join(dir, lc, "installed.json"), "{}");
+      assert.equal(open(join(root, file)), "OPEN", file);
+      if (process.platform !== "win32") { const link = join(dir, "Lazycow Studio"); symlinkSync(join(root, file), link); assert.equal(open(link), "OPEN", `${file} through a link`); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
 });

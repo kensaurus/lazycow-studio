@@ -3,7 +3,7 @@
 # Downloads one pinned copy of Node, uv (which brings Python) and, if you say yes, ffmpeg; checks each against the
 # SHA-256 in versions.json; keeps them in ~/Library/Application Support/Lazycow. No admin password, nothing system-wide.
 # Apple silicon (M1 or newer) and macOS 14 or newer: torch has no builds for Intel Macs any more.
-# Not yet tested on a real Mac (13 Nov 2026): if a step fails, the log says which, and please tell us on GitHub.
+# Tried on clean Macs (macOS 14, 15 and 26) before each release: .github/workflows/first-install.yml.
 # --yes takes every suggestion and asks nothing (npx lazycow install --yes).
 # --force (or LAZYCOW_FORCE=1) carries on when the step 1 check (doctor.sh) says BLOCKED.
 set -u
@@ -40,6 +40,12 @@ fail() {
   exit 1
 }
 ask() { local a; [ "$YES" = 1 ] && { printf '%s' "$2"; return; }; read -r -p "      $1 [$2] " a; printf '%s' "${a:-$2}"; }
+# Why a step that downloads stopped: a full disk says so itself only deep in the log.
+why() {
+  local gb; gb=$(df -Pk "$1" 2>/dev/null | awk 'NR==2 {print int($4 / 1048576)}')
+  if [ "${gb:-9}" -lt 2 ]; then t "The disk is nearly full ($gb GB left). Free at least 6 GB, then open Start Lazycow again." "ディスクの空きがほとんどありません（残り ${gb} GB）。6GB以上空けてから、Start Lazycow をもう一度開いてください。"
+  else t "Check the internet connection, then open Start Lazycow again. It carries on where it stopped." "インターネット接続を確認して、Start Lazycow をもう一度開いてください。続きから始まります。"; fi
+}
 size() { if [ -f "$1" ]; then wc -c < "$1" | tr -d ' '; else echo 0; fi; }
 # The download goes to a .part file named after its fingerprint, so a stopped one carries on where it was: after a dropped line
 # here, or when the setup is opened again. Four tries in a row that bring nothing end it. The finished file is checked; a piece that
@@ -108,6 +114,8 @@ if ! "$UV" --version 2>/dev/null | grep -q "$(val uv.version)"; then
   rm -rf "$LC/uv" "$LC/unpack"; mkdir -p "$LC/unpack"; tar -xzf "$LC/download/uv.tar.gz" -C "$LC/unpack"
   mv "$LC/unpack/$(val uv.darwin-arm64.dir)" "$LC/uv"; rm -rf "$LC/unpack"
 fi
+# A work or school network (and some antivirus) signs the traffic itself: trust what this computer trusts, not only the built-in list.
+export UV_SYSTEM_CERTS=1 NODE_USE_SYSTEM_CA=1
 export UV_PYTHON_INSTALL_DIR="$LC/python" UV_CACHE_DIR="$LC/uv-cache" UV_NO_MODIFY_PATH=1
 PY="$DATA/venv/bin/python"
 if [ ! -x "$PY" ]; then
@@ -115,12 +123,12 @@ if [ ! -x "$PY" ]; then
   "$UV" venv "$DATA/venv" --python "$(val python)" >>"$LOG" 2>&1 || fail "Could not make the Python environment." "See the log."
 fi
 say "      $(t "installing the studio's Python packages ..." "Pythonの部品を入れています（数分かかります）…")"
-"$UV" pip sync --python "$PY" --require-hashes "$ROOT/py/requirements-mac.lock" >>"$LOG" 2>&1 || fail "The Python packages did not install." "Check the internet connection and open it again; it resumes."
+"$UV" pip sync --python "$PY" --require-hashes "$ROOT/py/requirements-mac.lock" >>"$LOG" 2>&1 || fail "The Python packages did not install." "$(why "$DATA")"
 ok "python $("$PY" --version | cut -d' ' -f2), packages checked against their hashes"
 
 step 5 "ffmpeg"
 BIN="$DATA/bin"; mkdir -p "$BIN"
-if [ -x "$BIN/ffmpeg" ]; then ok "ffmpeg already in $BIN"
+if [ -x "$BIN/ffmpeg" ] && [ -x "$BIN/ffprobe" ]; then ok "ffmpeg already in $BIN"
 else
   say "      ffmpeg is free software under the GPL (this build includes x264), built by Martin Riedl."
   a=$(ask "$(t "Download ffmpeg $(val ffmpeg.version)? (Y/n)" "リールを作るのに必要な ffmpeg をダウンロードしますか？（Enter = はい、n = いいえ）")" "Y")
@@ -137,7 +145,7 @@ fi
 
 step 6 "$(t "The studio's packages (npm)" "スタジオの部品（npm）")"
 cd "$ROOT" || exit 1
-npm ci --omit=dev --no-audit --no-fund --loglevel=error >>"$LOG" 2>&1 || fail "npm could not install the studio's packages." "Check the internet connection and try again."
+npm ci --omit=dev --no-audit --no-fund --loglevel=error >>"$LOG" 2>&1 || fail "npm could not install the studio's packages." "$(why "$ROOT")"
 ok "packages installed"
 
 step 7 "$(t "Settings and the picture-quality model" "設定の用意")"
@@ -145,8 +153,8 @@ args=(scripts/setup.mjs --data "$DATA" --music-later); [ -n "$FOOTAGE" ] && args
 STUDIO_PY="$PY" STUDIO_TOOLS="$BIN" node "${args[@]}" 2>&1 | tee -a "$LOG" | sed 's/^/      /'
 
 step 8 "$(t "A shortcut" "ショートカット")"
-ln -sf "$ROOT/Start Lazycow.command" "$HOME/Desktop/Lazycow Studio"
-ok "$(t "Lazycow Studio on your Desktop" "デスクトップに Lazycow Studio を置きました")"
+if ln -sf "$ROOT/Start Lazycow.command" "$HOME/Desktop/Lazycow Studio" 2>>"$LOG"; then ok "$(t "Lazycow Studio on your Desktop" "デスクトップに Lazycow Studio を置きました")"
+else say "      $(t "No shortcut: this Mac does not let Terminal write to the Desktop. Next time, open Start Lazycow in this folder: $ROOT" "ショートカットは作れませんでした（ターミナルがデスクトップに書き込めません）。次からは、このフォルダーの Start Lazycow を開いてください: $ROOT")"; fi
 VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1)
 printf '{"root":"%s","version":"%s","data":"%s","node":"%s","uv":"%s"}\n' "$ROOT" "$VERSION" "$DATA" "$(val node.version)" "$(val uv.version)" > "$LC/installed.json"
 

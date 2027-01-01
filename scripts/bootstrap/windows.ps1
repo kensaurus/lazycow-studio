@@ -193,6 +193,16 @@ $free = (Get-PSDrive -Name ($env:LOCALAPPDATA.Substring(0, 1))).Free / 1GB
 if ($free -lt 6) { Fail ("Only {0:N1} GB free on drive {1}." -f $free, $env:LOCALAPPDATA.Substring(0, 1)) "Free at least 6 GB (20 GB is better for renders), then try again." }
 Ok ("64-bit Windows, {0:N0} GB free" -f $free)
 
+# A work or school network (and some antivirus) signs the traffic itself: trust what Windows trusts, not only the built-in lists. And
+# curl, uv and npm do not read the proxy that Windows is set to; the check above does, so it passed and then every download failed.
+$env:UV_SYSTEM_CERTS = "1"; $env:NODE_USE_SYSTEM_CA = "1"
+if (-not $env:HTTPS_PROXY) {
+  try {
+    $ask = [Uri]"https://github.com/"; $via = [Net.WebRequest]::GetSystemWebProxy().GetProxy($ask)
+    if ($via -and $via.Host -ne $ask.Host) { $env:HTTPS_PROXY = $via.AbsoluteUri; $env:HTTP_PROXY = $via.AbsoluteUri; Say ("      using this computer's proxy: " + $via.Authority) "Gray" }
+  } catch { }
+}
+
 # 2. Where things go ----------------------------------------------------------------------------------------------
 Step 2 "Choosing folders"
 $envFile = Join-Path $Root ".env"
@@ -213,6 +223,11 @@ if (-not $Footage -and -not (Test-Path -LiteralPath $envFile)) {
 $drive = [IO.Path]::GetPathRoot($Data)
 if ($drive -and -not (Test-Path -LiteralPath $drive)) { Fail ("The drive " + $drive + " is not connected. Your videos are kept there.") "Connect the drive, then double-click Start Lazycow again." }
 New-Item -ItemType Directory -Force -Path $Data | Out-Null
+# Python and the videos go to this drive, which may be another one than the one checked above.
+function Left($path) { try { return (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot([IO.Path]::GetFullPath($path)))).AvailableFreeSpace / 1GB } catch { return 99 } }
+if ((Left $Data) -lt 4) { Fail "There is too little free space." "Free some space, then press Try again. It needs 9 GB." }
+# Why a step that downloads stopped: a full disk says so itself only deep in the log.
+function Why { if ((Left $Data) -lt 1.5 -or (Left $LC) -lt 1.5) { return "Free some space, then press Try again. It needs 9 GB." } else { return "Check the internet connection and try again. The setup carries on from where it stopped." } }
 Ok ("data: " + $Data)
 if ($Footage) { Ok ("footage: " + $Footage) }
 
@@ -258,7 +273,7 @@ if (-not (Test-Path -LiteralPath $py)) {
   if (-not (Test-Path -LiteralPath $py)) { Fail "Could not make the Python environment." "Look at the end of the log file, or ask on GitHub with it." }
 }
 Say "      installing the studio's Python packages (the search model alone is ~300 MB) ..." "Gray"
-if ((Run $uvExe @("pip", "sync", "--python", $py, "--torch-backend", "cpu", "--require-hashes", (Join-Path $Root "py\requirements-win.lock"))) -ne 0) { Fail "The Python packages did not install." "Check the internet connection and run it again; it resumes. The log says which package failed." }
+if ((Run $uvExe @("pip", "sync", "--python", $py, "--torch-backend", "cpu", "--require-hashes", (Join-Path $Root "py\requirements-win.lock"))) -ne 0) { Fail "The Python packages did not install." (Why) }
 Ok ("python " + ((& $py --version) -replace "Python ", "") + ", packages checked against their hashes")
 
 # 5. ffmpeg -------------------------------------------------------------------------------------------------------
@@ -293,7 +308,7 @@ else {
 Step 6 "The studio's packages (npm)"
 Push-Location -LiteralPath $Root
 try {
-  if ((Run (Join-Path $nodeDir "npm.cmd") @("ci", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error")) -ne 0) { Fail "npm could not install the studio's packages." "Check the internet connection and try again. The log has npm's own message." }
+  if ((Run (Join-Path $nodeDir "npm.cmd") @("ci", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error")) -ne 0) { Fail "npm could not install the studio's packages." (Why) }
   Ok "packages installed"
 
   # 7. The studio's own setup: .env, folders, the picture-quality model (the music comes later) --------------------------
@@ -308,19 +323,9 @@ try {
 # 8. Shortcuts ----------------------------------------------------------------------------------------------------
 Step 8 "Shortcuts"
 if ($NoShortcuts) { Ok "skipped (-NoShortcuts)" } else {
-$shell = New-Object -ComObject WScript.Shell
-$icon = Join-Path $Root "server\brand\favicon.ico"
-foreach ($where in @([Environment]::GetFolderPath("Desktop"), (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"))) {
-  $lnk = $shell.CreateShortcut((Join-Path $where "Lazycow Studio.lnk"))
-  $lnk.TargetPath = $nodeExe
-  $lnk.Arguments = '"' + (Join-Path $Root "scripts\app.mjs") + '"'
-  $lnk.WorkingDirectory = $Root
-  $lnk.IconLocation = $icon
-  $lnk.WindowStyle = 7
-  $lnk.Description = "Lazycow Studio: your footage, made into short videos"
-  $lnk.Save()
-}
-Ok "Lazycow Studio on your desktop and in the Start menu"
+# A shortcut is a comfort: a setup that came this far never ends because of one (shortcuts.ps1 says why it could).
+$c = Run (Join-Path $PSHOME "powershell.exe") @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "shortcuts.ps1"), "-Node", $nodeExe, "-Root", $Root)
+if ($c -eq 0) { Ok "Lazycow Studio on your desktop and in the Start menu" } else { Say ("      No shortcut could be made. Next time, double-click Start Lazycow in " + $Root) }
 }
 # UTF-8 without a BOM: Set-Content's own encoding wrote "?" for a folder name with Japanese in it.
 [IO.File]::WriteAllText((Join-Path $LC "installed.json"), (@{ root = $Root; version = (Get-Content -LiteralPath (Join-Path $Root "package.json") -Raw | ConvertFrom-Json).version; data = $Data; node = $V.node.version; uv = $V.uv.version; at = (Get-Date -Format s) } | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))

@@ -201,9 +201,15 @@ export async function updateCheck(opts = {}) {
 
 /** Throws while a studio runs from this folder's port. Only a refused connection says it is closed: a busy studio can be slow to answer. */
 async function mustBeClosed(dir, opts) {
-  const { base } = studioTarget({ dir });
-  const closed = await (opts.fetch || fetch)(`${base}/api/health`, { signal: AbortSignal.timeout(4000) }).then(() => false, (e) => e?.cause?.code === "ECONNREFUSED");
-  if (!closed) throw new Error(`Close the studio first (something answers at ${base}), then run this again. Nothing was changed.`);
+  const { base, token } = studioTarget({ dir });
+  const ask = opts.fetch || fetch;
+  const closed = () => ask(`${base}/api/health`, { signal: AbortSignal.timeout(4000) }).then(() => false, (/** @type {any} */ e) => e?.cause?.code === "ECONNREFUSED");
+  if (await closed()) return;
+  // The studio has no window to close: since 0.72 it can be asked to. Work that must not be cut off, and an older one, say no.
+  const said = await ask(`${base}/api/stop`, { method: "POST", headers: { "content-type": "application/json", origin: base, ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: "{}", signal: AbortSignal.timeout(6000) }).then(async (r) => (r.ok ? "" : (await r.json?.().catch(() => null))?.error || "old"), () => "old");
+  if (!said) for (let i = 0; i < 40; i++) { if (await closed()) return; await new Promise((ok) => setTimeout(ok, 250)); }
+  throw new Error(said && said !== "old" ? `${said} Nothing was changed.`
+    : `Close the studio first (it answers at ${base}): restart this computer and do not open Lazycow, then run this again. Nothing was changed.`);
 }
 
 /** package.json last: it says which version this is, so an update that was cut off is not "up to date" the next time. */

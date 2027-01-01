@@ -13,3 +13,7 @@
 @media (max-width: 640px) { .phr { grid-template-columns: minmax(0, 1fr); } .phr > video { width: 130px; } .fj-ways { grid-template-columns: minmax(0, 1fr); } }
 .phr-box > .tr-go { display: none; }  /* its own last step ends it, and the x closes it */
 .phr-box { max-height: calc(100dvh - 24px); overflow: auto !important; }
+
+/* The page that is left when the studio was closed (Settings, This computer). */
+.stopped { min-height: 100vh; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: #ffd23f; color: #111; }
+.stopped h1 { font-size: clamp(28px, 5vw, 56px); margin: 0; }

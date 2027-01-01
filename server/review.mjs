@@ -87,6 +87,7 @@ import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
 import { apiHtml, apiIndex, wantsHtml } from "./api-page.mjs";
 import { sampleMaker } from "./sample.mjs";
+import { canUpdate, openUpdate } from "../scripts/self-update.mjs";
 import { KEPT as QUEUE_KINDS, freeName, holdsLine, openingView, sameName, timeToOpen } from "./opening.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf, inUseBy } from "./contents.mjs";
@@ -2720,6 +2721,7 @@ function healthView() {
   return {
     ok: true, build: BUILD, current, stale: current !== BUILD || (!LIVE_PAGE && pageNow !== PAGE_BUILD), pageBuild: LIVE_PAGE ? pageNow : PAGE_BUILD, version, started: new Date(STARTED).toISOString(), restartPending,
     project: ACTIVE_WS?.id || "main",  // a page left open while another window switched project reloads
+    canUpdate: canUpdate(ROOT),  // "Update Lazycow" is offered only where the double-click setup put the studio
     pinned: PINNED,  // a studio started for one project (STUDIO_PROJECT): the main studio offers "Open its studio" for it
     queue: { running: running ? running.slug : null, queued: queue.length },
     machine: { threads: facts.threads, cpu: facts.cpuModel, ramGb: Math.round(facts.ramGb), platform: facts.platform },
@@ -2752,6 +2754,10 @@ function restartSelf() {
   } catch (e) { console.error(`[restart] server.log: ${e.code || e.message}; the new server starts without it`); }
   const child = spawn(process.execPath, [SELF], { cwd: ROOT, env: SHELL_ENV, detached: true, stdio: ["ignore", fd, fd], windowsHide: true });
   child.unref();
+  leave();
+}
+/** The end of this process: everything it started ends with it. */
+function leave() {
   helper.stop();
   server.close();
   doorSwitch(false);
@@ -3262,6 +3268,28 @@ async function answer(req, res) {
       for (const j of busy) { j.cancelled = true; killTree(j.child); }
       send(res, 200, { restarting: true, from: BUILD });
       return restartSelf();
+    }
+    /* Update Lazycow: a window of its own runs the same command as `npx lazycow@latest update` (scripts/self-update.mjs). */
+    if (req.method === "POST" && url.pathname === "/api/update") {
+      if (req.door) return send(res, 403, { error: "Update Lazycow on the computer it runs on.", code: "here_only" });
+      if (!canUpdate(ROOT)) return send(res, 409, { error: "This studio was not installed with Start Lazycow, so it cannot update itself. From a git clone: git pull && npm ci.", code: "not_installed" });
+      const at = [...jobs.values()].find((j) => j.status === "queued" || j.status === "running");
+      if (at) return send(res, 409, { error: `${at.label || at.slug} is still being made. Update when it is ready.`, code: "busy" });
+      openUpdate();
+      return send(res, 200, { updating: true });
+    }
+    /* Close the studio completely (1 Jan 2027). It runs without a window, so a person who closed every window could not update, move or
+       delete it: "Close the studio first", with nothing to close. Work that must not be cut off is named and refused, as for a restart. */
+    if (req.method === "POST" && url.pathname === "/api/stop") {
+      // Another copy that is being opened asks this too: it never closes a studio that runs from a git clone.
+      if ((await body(req)).by === "start" && existsSync(join(ROOT, ".git"))) return send(res, 409, { error: "This studio runs from a git clone. Close it where you started it.", code: "clone" });
+      const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
+      const other = busy.find((j) => !["build", "remix"].includes(j.kind) && j.slug !== "helper-perf");
+      if (other) return send(res, 409, { error: `${other.slug} is busy (${other.kind}: ${other.label}). Close the studio when it finishes.`, code: "busy" });
+      keepQueue();
+      for (const j of busy) { j.cancelled = true; killTree(j.child); }
+      send(res, 200, { stopping: true });
+      return leave();
     }
     if (req.method === "POST" && url.pathname === "/api/job/cancel") {
       const b = await body(req);
