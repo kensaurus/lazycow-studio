@@ -283,7 +283,7 @@ export async function probeHosts(hosts = HOSTS, { timeoutMs = 5000, retryMs = 10
 
 const quiet = (cmd, args, timeout = 8000) => {
   try {
-    const r = spawnSync(cmd, args, { encoding: "utf8", timeout, windowsHide: true });
+    const r = spawnSync(cmd, args, { encoding: "utf8", timeout, windowsHide: true, env: { ...process.env, PSModulePath: undefined } });  // PowerShell 7's modules do not load in Windows' own
     return r.status === 0 ? `${r.stdout || ""}${r.stderr || ""}`.trim() : "";
   } catch { return ""; }
 };

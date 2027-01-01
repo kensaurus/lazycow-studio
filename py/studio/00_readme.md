@@ -83,6 +83,8 @@
 | mentions | Who talks about the project: recent Bluesky posts and YouTube videos. |
 | moments | Moments: every video read once a second and split into the stretches that show one thing, so Make reels can find a view in the middle of a long clip, not only what its three thumbnails showed (7 Dec 2026). |
 | natural_voice | A natural read-aloud voice that runs on this computer: Supertonic 3 (Supertone Inc.), ten voices, 31 languages. |
+| otio | A finished reel as an OpenTimelineIO file for DaVinci Resolve or Premiere: each clip with its in and out point and speed, the words as markers. |
+| willpost | **Will it post?** One video beside what one network says it takes (`takes` in shared/channels.json, with its page and the day it was read): length, shape, size, title, letters, hashtags, each with a sentence on what to change. The Post panel shows it before a booking. |
 | netcheck | Check every connection before a post needs it: is each sign-in still alive, does it carry every permission the studio uses, and what to press when it does not. |
 | onerow | The rows of a headline as one row of text (titles, captions, lists). |
 | paid_voice | Voices of an AI service for App videos, for a person who chose one: read with the person's own key, each line paid once. |
@@ -105,6 +107,7 @@
 | shotwords | "What to film" in Japanese that still finds footage. |
 | speech | What people say in the footage, as subtitles: speech found and written down on this PC, free. |
 | stills | Photo posts: carousels (and a Story to share them) made from the footage library's photos, in the looks of shared/post-templates.json, with words and captions per network. |
+| story_three | A reel's Instagram Story in three parts, when a person ticks it: its cover, the reel, its last picture, joined into one video so the order is certain. |
 | seen | What each channel's viewers saw: scenes (the same view under another file name is one scene) and facts, in posted and booked videos, explainers too; the share of a reel they had seen before, and what nobody has seen. |
 | look_at | Pictures for an assistant that can see: library files, or the frames of a finished reel, as numbered contact sheets (`GET /api/look`, MCP `look_at_pictures`) |
 | happening | A reel about one thing that happened: `found` lists what was filmed by day, the days with the most never-shown pictures first; `make` turns chosen files into a draft with the maker's words. Photos travel over a real crop path and stay at most 1.5 s. |
@@ -117,6 +120,7 @@
 | trick | Films carried by one picture idea: finds pictures that suit each set in `shared/tricks.json`, checks and stages the script, and hands the page a rough. |
 | scissors | Cuts the main thing out of a picture for the paper cut-outs: finds its edge, says how sure the cut is, or gives a round print. |
 | crafts | Makes such a cut-out again as a comic, pixel art, a woodblock print or folded paper, in the picture's own colours, without a model. |
+| cvio | Reads and writes pictures for OpenCV, and loads its face model, in a folder with any name (OpenCV itself cannot open Japanese or accented paths on Windows). |
 | trick_sound | The sounds of those films (a crank, a click, a page), made here and laid on the moments the drawing has them. |
 | mix | Each film's own typeface, places and motion: a seeded draw from `shared/mix.json`, kept away from the films around it. |
 | typekits | A reel's type pairing, colours, word motion, end card and colour grade (shared/type-kits.json): each new reel draws one of each, so reels stop all looking alike; the person can change any of them in the reel editor. |

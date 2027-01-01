@@ -17,6 +17,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from studio import cvio
 from studio.config import DATA, ffmpeg_bin, ffprobe_bin
 from studio.formats import seek_input
 from studio.media import only_footage
@@ -100,7 +101,7 @@ def picture_fit(src: Path, prompt: str, dur: float, frames=None) -> tuple[list[f
 
 def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | None = None, prompt: str | None = None,
                 fit=None, within: tuple[float, float] | None = None, role: str | None = None, prev: dict | None = None,
-                loop_to: list | None = None) -> dict:
+                loop_to: list | None = None, action: bool = False) -> dict:
     """Start time of the best window of `seconds` output (seconds*speed of source).
     prompt: the shot's picture idea ("a wooden deck with tables"). A long clip can show other things too: MVI_8180 was
     picked for its deck but the busiest stretch was a drive through town, and played under "no buildings outside"
@@ -112,7 +113,9 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
     prev: the shot before's "tail" and "flowOut" (this function's own result): a start whose layout is like the frame
     the cut leaves (MATCH_W) and whose sideways movement runs the same way (FLOW_W) is preferred, so cuts flow.
     loop_to: the reel's first frame ("head" of shot one): the closing shot ends on a frame like it (LOOP_W), so the
-    loop back to the start reads as one move. Every result has "head", "tail", "flowIn" and "flowOut" for the next.
+    loop back to the start reads as one move.
+    action (1 Jan 2027, BL-011): a window whose cut falls on a peak of movement, or ends as it settles, is preferred
+    (ACTION_W). Every result has "head", "tail", "flowIn" and "flowOut" for the next.
     avoid: [(start, end), ...] of the source already shown elsewhere (another video of the same trip). The best window
     that does not overlap them wins; when every window overlaps, the one overlapping least. "free" is the start the
     window would have had without `avoid` (the caller can tell whether the moment moved)."""
@@ -138,7 +141,7 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
     t = np.array(times)
     parts: dict = {}
     extra = _cut_terms(frames, t, need, lo_hi=(0.10 * dur, 0.85 * dur) if long_file else (0.3, dur - 0.3), motion=motion,
-                       role=role, prev=prev, loop_to=loop_to, parts=parts)
+                       role=role, prev=prev, loop_to=loop_to, parts=parts, action=action)
     # Long files are drone flights: the first 10% is the take-off and the last 15% the landing.
     lo, hi = (0.10 * dur, 0.85 * dur) if long_file else (0.3, dur - 0.3)
     if within:
@@ -186,7 +189,7 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
     if best is None and least is not None:  # every window was shown before: the one that repeats least
         best, best_s = least[1], least[2]
     if best is None and lo_w is not None:  # nothing fits in the moment: the whole clip, as without one
-        return best_window(src, seconds, speed, avoid, prompt, fit, None, role, prev, loop_to)
+        return best_window(src, seconds, speed, avoid, prompt, fit, None, role, prev, loop_to, action)
     if best is None:
         best = 0.3
     out = {"start": round(best, 2), "score": round(best_s, 3), "duration": round(dur, 2), "method": "keyframes" if long_file else "4 fps",
@@ -196,7 +199,7 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
     if role:
         out["role"] = role
     chosen = parts.get(_at(t, best)) if len(t) else None
-    if chosen:  # what the cut terms added to the window that won: {"hook"|"match"|"flow"|"loop": score}
+    if chosen:  # what the cut terms added to the window that won: {"hook"|"match"|"flow"|"loop"|"action": score}
         out["cut"] = {k: round(v, 2) for k, v in chosen.items()}
     if fitted:
         out["fit"] = prompt or "given"
@@ -213,12 +216,12 @@ def faces_at(src: Path, start: float, seconds: float) -> int:
     if not model.exists():
         return -1
     if _FACE is None:
-        _FACE = cv2.FaceDetectorYN.create(str(model), "", (320, 320), 0.75)
+        _FACE = cvio.face_detector(model, (320, 320), 0.75)
     most = 0
     from studio.shot import PHOTO_EXT, flat_photo
 
     if src.suffix.lower() in PHOTO_EXT:
-        img = cv2.imread(str(flat_photo(src)))
+        img = cvio.imread(str(flat_photo(src)))
         if img is None:
             return -1
         scale = 640 / max(img.shape[1], 1)
@@ -242,11 +245,29 @@ def faces_at(src: Path, start: float, seconds: float) -> int:
         most = max(most, 0 if found is None else len(found))
     return most
 
+
+def stir_of(clip: Path) -> float:
+    """How much moves in an upright clip: the mean change of a pixel (0 to 255) between small grey frames a quarter
+    second apart (studio.reels.few_pushes). Measured on 36 graded shots on 1 Jan 2027: eight read 0.17 to
+    0.22, the others 5.46 or more, nothing between."""
+    w, h = 90, 160
+    raw = subprocess.run([str(ffmpeg_bin()), "-v", "error", "-i", str(clip), "-vf", f"fps=4,scale={w}:{h},format=gray", "-an", "-f", "rawvideo", "-"],
+                         stdin=subprocess.DEVNULL, capture_output=True, timeout=120).stdout
+    n = len(raw) // (w * h)
+    if n < 2:  # nothing to compare: not known to be still, so it is not given a push for that
+        return 255.0
+    frames = np.frombuffer(raw[: n * w * h], np.uint8).reshape(n, h, w)
+    return round(float(np.abs(np.diff(frames.astype(np.int16), axis=0)).mean()), 2)
+
+
 # --- how the cut reads (7 Dec 2026) ----------------------------------------------------------------------------------------
 HOOK_W = 0.5    # standard deviations of window score for movement in the opening shot's first second
 MATCH_W = 0.35  # for a start laid out like the frame the cut leaves (a soft match cut; most cuts stay free)
 FLOW_W = 0.25   # for sideways movement that carries on the way the shot before moved
 LOOP_W = 0.5    # for a closing shot that ends on a frame like the reel's first
+ACTION_W = 0.3  # for a cut on a peak of movement, or one that leaves as the movement settles
+ACTION_MIN = 1.5  # grey levels (0 to 255) a peak stands over the second around it, before it counts as one
+ACTION_GAP = 0.6  # s between frames at most: a long drone file is read by its keyframes, too far apart to place a peak
 FLOW_MIN = 0.3  # px a frame (160 px wide) of sideways movement that counts as a direction
 
 
@@ -281,8 +302,41 @@ def _z(values: dict) -> dict:
     return {k: ((x - mu) / sd if sd > 1e-6 else 0.0) for k, x in values.items()}
 
 
-def _cut_terms(frames, t, need, lo_hi, motion, role, prev, loop_to, parts: dict | None = None) -> dict:
-    """{frame index: score to add} for every start in reach: HOOK_W, MATCH_W, FLOW_W and LOOP_W (best_window).
+def _peak(motion, i: int, k: int) -> float:
+    """How far frame i's movement stands over the quietest of the k frames either side; 0 when it is not the most of them."""
+    around = motion[max(0, i - k):i + k + 1]
+    return float(motion[i] - around.min()) if motion[i] >= around.max() else 0.0
+
+
+def _settle(motion, j: int, k: int) -> float:
+    """How far the movement has dropped by frame j, against the k frames before it; 0 when it goes on after j."""
+    before, after = motion[max(0, j - k):j], motion[j:j + 2]
+    return max(0.0, float(before.max() - after.max())) if len(before) else 0.0
+
+
+def _action(t, motion, starts, need: float, role, loop_to) -> dict:
+    """{start: 0 to 1}: how well the window's cuts sit on the movement, by the better of its two edges. In: on a peak (the
+    cut hides in the movement). Out: on a peak, or as the movement settles (the gesture is seen to its end). The
+    opening shot's start (HOOK_W) and a looping shot's end (LOOP_W) have rules of their own."""
+    gap = float(np.median(np.diff(t))) if len(t) > 2 else 9.0
+    if gap > ACTION_GAP:
+        return {}
+    k, out = max(1, round(1.0 / gap)), {}
+    for i in starts:
+        j = _at(t, t[i] + need)
+        edges = [0.0]
+        if role != "hook" and i > 0:  # frame 0 has no frame before it to have moved from
+            edges.append(_peak(motion, i, k))
+        if not loop_to:
+            edges += [_peak(motion, j, k), _settle(motion, j, k)]
+        if max(edges) >= ACTION_MIN:
+            out[i] = max(edges)
+    most = max(out.values(), default=1.0)
+    return {i: x / most for i, x in out.items()}  # against the clearest one this clip has
+
+
+def _cut_terms(frames, t, need, lo_hi, motion, role, prev, loop_to, parts: dict | None = None, action: bool = False) -> dict:
+    """{frame index: score to add} for every start in reach: HOOK_W, MATCH_W, FLOW_W, LOOP_W and ACTION_W (best_window).
     parts, when given, gets {frame index: {term: score}} for the record."""
     lo, hi = lo_hi
     starts = [i for i, x in enumerate(t) if lo <= x and x + need <= hi]
@@ -309,6 +363,9 @@ def _cut_terms(frames, t, need, lo_hi, motion, role, prev, loop_to, parts: dict 
         ends = _z({i: _alike(_layout(frames[_at(t, t[i] + need)]), loop_to) for i in starts})
         for i, z in ends.items():
             out.add(i, "loop", LOOP_W * z)
+    if action:
+        for i, x in _action(t, motion, starts, need, role, loop_to).items():
+            out.add(i, "action", ACTION_W * x)
     return out
 
 

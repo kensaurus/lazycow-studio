@@ -274,13 +274,14 @@ function renderPosting() {
   const empty = trayPool().length ? rwNow().soon.length : 0;  // the empty days of the next two weeks, said on the key that fills them
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="grow"></span>
+      ${upcoming.length || CAL ? `<button id="calOpen" data-kind="open">${ico("cal", "sm")}${esc(tr("cal.open"))}</button>` : ""}
       ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}" data-kind="drop">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
       ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${esc(empty === 1 ? tr("rw.fill1") : empty ? tr("rw.fill", { n: empty }) : tr("plan.open"))}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}
     <div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}${p30Health()}</div>
     ${postTab === "schedule" ? byRowHtml() + rwRowHtml() : ""}${body}
-    ${planner ? plannerHtml() : ""}${RW ? rwHtml() : ""}${BY.open ? byHtml() : ""}${stp ? stopHtml() : ""}`;
+    ${planner ? plannerHtml() : ""}${RW ? rwHtml() : ""}${BY.open ? byHtml() : ""}${stp ? stopHtml() : ""}${CAL ? calBoxHtml() : ""}`;
   rwAfter();
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
 }
@@ -347,6 +348,7 @@ function freeSlot(net) {
 async function openDrawer(slug, net) {
   drawer = { slug, net, data: drawerCache.get(slug) || null, error: null };
   paintDrawer();
+  fitLoad(slug, net);
   if (drawer.data) return;
   try {
     const d = await api("/api/reel?slug=" + encodeURIComponent(slug));
@@ -360,6 +362,38 @@ addEventListener("hashchange", () => { if (drawer) closeDrawer(); });  // 29 Dec
 function openFor(net) {
   return overview.reels.filter((r) => !r.house && r.rendered && !busyJob(r) && !isSkipped(r.slug) && !postState(r.slug)[net] && !notForLong(r.slug, net))
     .sort((a, b) => STATE_ORDER.indexOf(reelState(a)) - STATE_ORDER.indexOf(reelState(b)) || a.slug.localeCompare(b.slug));
+}
+/* Will it post? (BL-074) The video beside what the network takes (py/studio/willpost.py), shown above the buttons that book it,
+   with one sentence for each thing to change; a booking that does not fit says so again in its question. */
+Object.assign(I18N.en, { "fit.h": "Will it post?", "fit.tip": "The studio compares this video and its text with the limits on {n}'s own pages. A limit not found there is not compared.", "fit.wait": "Checking…", "fit.p.sec": "{v} s", "fit.p.words": "{v} letters", "fit.p.title": "title {v}", "fit.p.tags": "{v} hashtags",
+  "fit.file": "The file or the text for {n} is not ready yet. Press Prepare files first.", "fit.short": "It runs {v} s and {n} takes videos from {m} s. Add a picture or hold one longer.", "fit.asshort": "It runs {v} s and {n} counts up to {m} s as a Short.", "fit.unread": "The studio has no checked limits for {n}. Look at its own page before you post.", "fit.from": "{n}'s page, read {d}", "fit.long": "It runs {v} s and {n} takes up to {m} s. Take out a part, or send a shorter video there.",
+  "fit.shape": "It is a wide video, and the studio makes upright ones for {n}.", "fit.size": "The file has {v} MB and {n} takes {m} MB. A shorter video is a smaller file.",
+  "fit.title": "The title has {v} letters and {n} takes {m}. Take out {d}.", "fit.words": "The text counts {v} letters and {n} takes {m}. Make it {d} shorter.", "fit.tags": "The text has {v} hashtags and {n} takes {m} at most. Take out {d}.",
+  "fit.goes": "This video, its cover and its text go to {n}.", "fit.where": "Where your files go" });
+Object.assign(I18N.ja, { "fit.h": "このまま投稿できる？", "fit.tip": "この動画と文章を、{n}の公式ページにある上限と比べています。公式ページで見つからない項目は比べていません。", "fit.wait": "確認中…", "fit.p.sec": "{v}秒", "fit.p.words": "{v}文字", "fit.p.title": "タイトル {v}", "fit.p.tags": "ハッシュタグ {v}",
+  "fit.file": "{n}用のファイルか文章がまだできていません。先に「ファイルを準備」を押してください。", "fit.short": "長さは{v}秒です。{n}は{m}秒以上の動画を受け付けます。写真を足すか、1枚を長く見せてください。", "fit.asshort": "長さは{v}秒です。{n}でショートになるのは{m}秒までです。", "fit.unread": "{n}の上限はまだ確認できていません。投稿の前に公式ページを見てください。", "fit.from": "{n}の公式ページ（{d}確認）", "fit.long": "長さは{v}秒です。{n}は{m}秒までです。一部を削るか、短い動画にしてください。",
+  "fit.shape": "横長の動画です。{n}用には縦長の動画を作ります。", "fit.size": "ファイルは{v}MBです。{n}は{m}MBまでです。短くすると小さくなります。",
+  "fit.title": "タイトルは{v}文字です。{n}は{m}文字までです。{d}文字減らしてください。", "fit.words": "文章は{v}文字と数えられます。{n}は{m}文字までです。{d}文字減らしてください。", "fit.tags": "ハッシュタグが{v}個あります。{n}は{m}個までです。{d}個減らしてください。",
+  "fit.goes": "この動画と表紙と文章が{n}に送られます。", "fit.where": "ファイルの行き先" });
+const FIT_ICON = { long: "clock", asshort: "clock", short: "clock", shape: "film", size: "download", title: "list", words: "list", tags: "search", file: "alert" };
+const FIT_P = { long: "fit.p.sec", asshort: "fit.p.sec", short: "fit.p.sec", words: "fit.p.words", title: "fit.p.title", tags: "fit.p.tags" };
+const fitSays = (f) => (f?.checks || []).filter((c) => c.ok !== true).map((c) => tr(`fit.${c.id}`, { n: f.name, v: c.n, m: c.max, d: Math.round((c.n - c.max) * 10) / 10 }));
+function fitHtml(f, net) {
+  const name = esc(NET_NAME[net] || net), at = lang === "ja" ? "#プライバシー" : "";
+  const pill = (c) => { const v = c.max == null ? c.n : `${c.n}/${c.max}`; return mp(FIT_ICON[c.id], esc(FIT_P[c.id] ? tr(FIT_P[c.id], { v }) : c.id === "size" ? `${v} MB` : v), c.ok === false ? "bad" : ""); };
+  return `<div class="row">${f ? ico(f.ok === false ? "alert" : f.ok ? "check" : "info", "sm") : ""}<b>${tr("fit.h")}</b>${why("fit.tip", { n: name })}${f ? "" : `<span class="meta">${tr("fit.wait")}</span>`}</div>
+    ${f ? `<div class="mps">${f.checks.filter((c) => c.n != null).map(pill).join("")}</div>${fitSays(f).map((s) => `<p class="${f.ok === false ? "bad" : "meta"}">${esc(s)}</p>`).join("")}${f.from?.length ? `<div class="row meta">${f.from.map((u) => `<a href="${escUrl(u)}" target="_blank" rel="noopener">${tr("fit.from", { n: name, d: esc(f.read) })} ↗</a>`).join("")}</div>` : ""}` : ""}
+    <p class="meta">${tr("fit.goes", { n: name })} <a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/privacy.md${at}" target="_blank" rel="noopener">${tr("fit.where")} ↗</a></p>`;
+}
+/* Fills its place only: the panel is not drawn again, so a time being typed stays. */
+async function fitLoad(slug, net) {
+  const key = `${slug}|${net}`;
+  let f = null;
+  try { f = await api(`/api/posts/fits?slug=${encodeURIComponent(slug)}&network=${encodeURIComponent(net)}`); } catch { /* no answer: nothing is claimed about it */ }
+  if (!drawer || `${drawer.slug}|${drawer.net}` !== key) return;
+  drawer.fit = f || { failed: true };
+  const at = $("#dFit"); if (!at) return;
+  if (f) at.innerHTML = fitHtml(f, net); else at.remove();
 }
 /* A post as the network will show it: the account, when it goes out, the cover and the text (hashtags and links
    picked out), with its length. Only the limit the studio itself enforces is checked: a network it sends to itself. */
@@ -406,7 +440,7 @@ function paintDrawer() {
   // (ytThumbMiss / ytThumbCheck, server/ui/js/24-ui-fixes.js).
   const ytId = /(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/.exec(p?.url || "")?.[1];
   const sendsHere = p?.here && p.at && Date.parse(p.at) > Date.now();  // the studio itself sends it (BL-216)
-  const liveHtml = sendsHere ? `<p class="note">${ico(handingOver(p) ? "hourglass" : "clock", "sm")} ${esc(handingOver(p) ? tr("p30_ph.handing", { n: NET_NAME[net] || net }) : tr("p30_ph.drawer", { t: whenText(p.at) }))}</p>` : !live ? "" : `<div class="dlive s-${p.status}">
+  const liveHtml = sendsHere ? `<p class="note">${ico(handingOver(p) ? "hourglass" : "clock", "sm")} ${esc(handingOver(p) ? tr("p30_ph.handing", { n: NET_NAME[net] || net }) : tr("p30_ph.drawer", { t: whenText(p.at) }))}${p.parts === 3 ? ` ${esc(tr("pub.three"))}.` : ""}</p>` : !live ? "" : `<div class="dlive s-${p.status}">
       <div class="row">${ico(p.status === "posted" ? "check" : "cal", "sm")}<b>${tr(p.status === "posted" ? "pd.livetitle" : "pd.bookedtitle", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}</span></div>
       ${p.url ? `<a class="dlive-link" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/mqdefault.jpg" data-fallback="${r.hook ? esc(thumb(r.hook, 240)) : ""}" alt="" loading="lazy" data-ytthumb="1">` : netLogo(cid)}<span><b>${tr("pd.view")} ↗</b><span class="meta clamp">${esc(p.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span></a>` : `<p class="note">${tr("pd.nolink")}</p>`}
       <div class="row"><input id="dFix" type="url" value="${esc(p.url || "")}" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button data-dlink="${p.id}" data-kind="do">${ico("check", "sm")}${tr("pd.savelink")}</button></div>
@@ -419,6 +453,7 @@ function paintDrawer() {
       <div class="row"><button class="primary big" data-dpub="now" ${sending ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${sending && !bookingAt.has(`post-${slug}-${net}`) ? tr("pub.sending") : tr("pub.now")}</button>
         <input type="datetime-local" id="dPubAt" value="${esc(p?.at && !["posted", "missing", "failed"].includes(p.status) && Date.parse(p.at) > Date.now() ? wallOf(new Date(p.at).getTime()) : freeSlot(net))}">
         <button data-dpub="at" ${sending ? "disabled" : ""} data-kind="send">${ico("cal", "sm")}${sending && bookingAt.has(`post-${slug}-${net}`) ? tr("pub.booking") : tr("pub.at")}</button></div>
+      ${net === "instagram-story" ? `<div class="row"><label><input type="checkbox" id="dThree" ${threeParts(p, v) ? "checked" : ""} ${v && v.sec > 54 ? "disabled" : ""}> ${esc(tr("pub.three"))}</label> ${why(v && v.sec > 54 ? "pub.three.long" : "pub.three.tip")}</div>` : ""}
       <p class="meta">${tr(conn.canSchedule ? "pub.held" : "pub.studio", { n: esc(NET_NAME[net] || net) })}${conn.cost ? " " + esc(xPrice(conn, xWords(ch.post, conn.links))) : ""}</p>
       ${["failed", "missing"].includes(p?.status) ? `<p class="bad">${ico("alert", "sm")} ${esc(p.note || p.status)}</p>` : ""}</div>`
     : conn && !handUntil(net) ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
@@ -452,12 +487,15 @@ function paintDrawer() {
       <div style="flex:1;min-width:0"><b class="clamp">${esc(r.title || slug)}</b><div class="meta">${esc(slug)}</div><div class="mps">${status}</div></div>
       <a class="chip" href="#/reel/${esc(slug)}" title="${tr("pd.edit")}">${ico("eye", "sm")}${tr("pd.edit")}</a></div>
     ${spec?.blocker ? `<p class="dblock">${ico("alert", "sm")} ${esc(spec.blocker)}</p>` : ""}
-    <div class="dbody">${liveHtml}${mayBeOut(p) ? doubtHtml(p, upload, !!ch) : ""}${pubHtml}${body}</div>
+    <div class="dbody">${liveHtml}${mayBeOut(p) ? doubtHtml(p, upload, !!ch) : ""}${ch && !live && !drawer.fit?.failed ? `<section class="dfit" id="dFit">${fitHtml(drawer.fit, net)}</section>` : ""}${pubHtml}${body}</div>
     <div class="dfoot"><span class="meta">${tr("pd.left", { n: rest.length, c: esc(NET_NAME[net] || net) })}</span><span class="grow"></span>
       ${rest.length ? `<button data-dnext="${esc(rest[0].slug)}" data-kind="open">${tr("pd.next")}</button>` : ""}</div>
   </aside>`;
   host.querySelector(".drawer button, .drawer a")?.focus({ preventScroll: true });
 }
+/** A Story in three parts (py/studio/story_three.py): as ticked here, else as its last booking was; never with a file that is too long for it. */
+const threeParts = (p, v) => !(v?.sec > 54) && (drawer.three ?? p?.parts === 3);
+document.addEventListener("change", (e) => { if (drawer && e.target.id === "dThree") drawer.three = e.target.checked; });
 /** The network may have it already: look there, and say so when it is not (when it is, "Mark posted" or "Scheduled on"). */
 const doubtHtml = (p, look, steps) => `<div class="dpub doubt"><p class="bad">${ico("alert", "sm")} ${esc(tr("stp.maybe"))}</p>
   <div class="row wrap">${look ? `<a class="btn primary" href="${escUrl(look)}" target="_blank" rel="noopener" data-kind="open">${esc(tr("dbt.look", { n: NET_NAME[p.network] || p.network }))} ↗</a>` : ""}${steps ? `<button data-dbtgo="1" data-kind="do">${ico("check", "sm")}${esc(tr("dbt.yes"))}</button>` : ""}<button data-notthere="${p.id}" data-kind="do">${ico("x", "sm")}${esc(tr("dbt.no"))}</button></div></div>`;
@@ -473,6 +511,8 @@ document.addEventListener("click", async (e) => {
    Chrome posting is on (Settings › Accounts; never X: docs/network-rules.md). */
 const helperMay = (net) => HELPER_NETS.includes(net) && chanOf(net)?.chrome !== false;
 const helping = new Set();
+/* "Bluesky (@cafekumo)": a question before a post names the account it goes to, not only the network (BL-074). */
+const netAs = (net, account) => `${NET_NAME[net] || net}${account ? ` (${account})` : ""}`;
 async function drawerAct(e) {
   if (!drawer) return false;
   const t = e.target;
@@ -514,11 +554,12 @@ async function drawerAct(e) {
   if (pb) {
     const when = pb.dataset.dpub === "at" ? zonedIso($("#dPubAt")?.value || "") : null;
     if (pb.dataset.dpub === "at" && !$("#dPubAt")?.value) { toast(tr("pd.picktime")); return true; }
-    if (!(await askYes(when ? tr("pub.askat", { s: slug, n: NET_NAME[net] || net, t: whenText(when) }) : tr("pub.asknow", { s: slug, n: NET_NAME[net] || net })))) return true;
+    const n = netAs(net, connections[chOf(net)]?.account);
+    if (!(await askYes([when ? tr("pub.askat", { s: slug, n, t: whenText(when) }) : tr("pub.asknow", { s: slug, n }), ...(drawer.fit?.ok === false ? fitSays(drawer.fit) : [])].join("\n")))) return true;
     try {
-      const p = postState(slug)[net];
+      const p = postState(slug)[net], three = net === "instagram-story" ? $("#dThree")?.checked ?? threeParts(p) : undefined;
       publishing.add(`post-${slug}-${net}`); if (when) bookingAt.add(`post-${slug}-${net}`); else bookingAt.delete(`post-${slug}-${net}`); paintDrawer();
-      await post("/api/publish", { slug, network: net, at: when || undefined, id: p && ["planned", "failed", "missing"].includes(p.status) ? p.id : undefined });
+      await post("/api/publish", { slug, network: net, at: when || undefined, id: p && ["planned", "failed", "missing"].includes(p.status) ? p.id : undefined, three });
       toast(`${ico(when ? "cal" : "send", "sm")} ${when ? tr("pub.bookstarted", { n: NET_NAME[net] || net, t: whenText(when) }) : tr("pub.started", { n: NET_NAME[net] || net })}`, 5000);
     } catch (err) { publishing.delete(`post-${slug}-${net}`); bookingAt.delete(`post-${slug}-${net}`); paintDrawer(); toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return true;
@@ -531,7 +572,7 @@ async function drawerAct(e) {
     }
     if (t.closest("[data-dyt]")) {
       const when = at();  // read before the question: the drawer may be drawn again while it waits
-      if (!(await askYes(tr("pd.ytask", { s: slug, t: whenText(when) })))) return true;
+      if (!(await askYes([tr("pd.ytask", { s: slug, n: netAs(net, yt.channel?.title), t: whenText(when) }), ...(drawer.fit?.ok === false ? fitSays(drawer.fit) : [])].join("\n")))) return true;
       await post("/api/youtube/upload", { slug, at: when, privacy: "private" });
       toast(`${ico("send", "sm")} ${tr("pd.ytgo", { s: slug })}`, 4000); await loadOverview(); return true;
     }
@@ -905,6 +946,56 @@ document.addEventListener("click", (e) => {
   if (net) return stpMarkDone(stpRows().filter((r) => r.how === "by-hand" && r.network === net.dataset.stpdonenet).map((r) => r.id));
 }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && stp && page === "posting") { stp = null; renderHome(true); } });
+
+/* ---------- The bookings in your own calendar (server/calendar.mjs) ----------
+   An address a calendar app reads by itself. It is shown once: the studio keeps only its hash, so "New address" gives another. */
+let CAL = null;
+Object.assign(I18N.en, { "cal.open": "In my calendar", "cal.make": "Make an address", "cal.again": "New address", "cal.end": "End it", "cal.file": "Save as a file",
+  "cal.what": "Your calendar app reads this address by itself, so new times appear there.", "cal.made": "An address is in use since {t}.",
+  "cal.put": "Copy it now: it is shown once. Add it in your calendar app as a subscription.", "cal.copy": "Copy", "cal.copied": "Address copied", "cal.ended": "The address is ended. Calendars stop updating.",
+  "cal.askagain": "Make a new address? The one in use stops working.",
+  "cal.why": "Whoever has the address can read your titles, networks and times, and nothing else. It belongs to this project, and answers while this project is open.\n\nOn this computer: Apple Calendar, Thunderbird. On a phone: open the studio there (Settings › Anywhere) and make the address on the phone.\n\nGoogle Calendar and Outlook on the web read addresses from their own computers, which cannot reach this one. Save the file and import it there. It does not update." });
+Object.assign(I18N.ja, { "cal.open": "カレンダーで見る", "cal.make": "アドレスを作る", "cal.again": "新しいアドレス", "cal.end": "使うのをやめる", "cal.file": "ファイルに保存",
+  "cal.what": "カレンダーアプリがこのアドレスを自動で読みます。予定を変えると、カレンダーも変わります。", "cal.made": "{t}に作ったアドレスを使用中です。",
+  "cal.put": "表示は今回だけです。コピーして、カレンダーアプリの「照会」や「購読」に追加してください。", "cal.copy": "コピー", "cal.copied": "アドレスをコピーしました", "cal.ended": "アドレスを無効にしました。カレンダーは更新されなくなります。",
+  "cal.askagain": "新しいアドレスを作りますか？今のアドレスは使えなくなります。",
+  "cal.why": "アドレスを知っている人は、タイトル、投稿先、日時だけを見られます。このプロジェクト専用のアドレスで、このプロジェクトを開いている間だけ更新されます。\n\nこのパソコンでは、AppleカレンダーやThunderbirdで使えます。スマホでは、スマホでスタジオを開き（設定 › どこでも）、そこでアドレスを作ってください。\n\nGoogleカレンダーとWeb版のOutlookは、外のサーバーから読みに来るため、このパソコンには届きません。ファイルに保存して読み込んでください。その場合は自動で更新されません。" });
+function calBoxHtml() {
+  const C = CAL, wait = C.busy || !C.v && !C.error ? "disabled" : "";
+  return `<div class="lightbox" data-calclose="1"><div class="lb-card planner" role="dialog" aria-modal="true" aria-label="${esc(tr("cal.open"))}">
+    <div class="pk-head"><h3>${ico("cal")} ${esc(tr("cal.open"))}${why("cal.why")}</h3><span class="grow"></span><button data-calclose="1" data-kind="quiet">${ico("x", "sm")}${esc(tr("src.close"))}</button></div>
+    ${C.url ? `<div class="row"><input id="calUrl" class="grow" readonly lang="en" value="${esc(C.url)}" aria-label="${esc(tr("cal.open"))}"><button class="primary" data-cal="copy" data-kind="do">${ico("copy", "sm")}${esc(tr("cal.copy"))}</button></div><p>${esc(tr("cal.put"))}</p>`
+      : `<p class="note">${esc(C.v?.on ? tr("cal.made", { t: whenText(C.v.made) }) : tr("cal.what"))}</p>`}
+    ${C.error ? `<p class="bad" role="alert">${ico("alert", "sm")} ${esc(C.error)}</p>` : ""}
+    <div class="row wrap">${C.url ? "" : `<button class="${C.v?.on ? "" : "primary"}" data-cal="make" ${wait} data-kind="do">${ico("link", "sm")}${esc(tr(C.v?.on ? "cal.again" : "cal.make"))}</button>`}
+      ${C.v?.on ? `<button data-cal="end" ${wait} data-kind="drop">${ico("x", "sm")}${esc(tr("cal.end"))}</button>` : ""}<span class="grow"></span>
+      <a class="btn" href="/api/posts/ics?all=1&lang=${lang}" download data-kind="open">${ico("download", "sm")}${esc(tr("cal.file"))}</a></div>
+  </div></div>`;
+}
+async function calDo(what) {
+  const mine = CAL;
+  if (what === "copy") {
+    try { await navigator.clipboard.writeText(mine.url); toast(`${ico("copy", "sm")} ${esc(tr("cal.copied"))}`, 3000); } catch { $("#calUrl")?.select(); }
+    return;
+  }
+  if (what === "make" && mine.v?.on && !(await askYes(tr("cal.askagain")))) return;
+  mine.busy = true; mine.error = ""; renderHome(true);
+  try {
+    const { url = "", ...v } = what === "look" ? await api("/api/posts/calendar") : await post("/api/posts/calendar", { on: what === "make", lang });
+    Object.assign(mine, { v, url });
+    if (what === "end") toast(`${ico("check", "sm")} ${esc(tr("cal.ended"))}`, 5000);
+  } catch (err) { mine.error = err.message; }
+  mine.busy = false;
+  if (CAL === mine) renderHome(true);
+}
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#calOpen")) { CAL = { v: null, url: "", error: "", busy: false }; return calDo("look"); }
+  if (!CAL) return;
+  if (e.target.matches("[data-calclose]") || e.target.closest("button[data-calclose]")) { CAL = null; return renderHome(true); }
+  const b = e.target.closest("[data-cal]");
+  if (b && !CAL.busy) calDo(b.dataset.cal);
+}, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && CAL && page === "posting") { CAL = null; renderHome(true); } });
 
 /* YouTube: the channel at a glance, playlists, every video with its state. */
 let ytLists = null;

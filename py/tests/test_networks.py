@@ -129,6 +129,7 @@ WAS_CHECK_NAMES = {"youtube": "YouTube", "facebook": "Facebook", "instagram-stor
                    "bluesky": "Bluesky", "tiktok": "TikTok", "x": "X", "linkedin": "LinkedIn", "gbp": "Google Maps", "line-oa": "LINE", "pinterest": "Pinterest",
                    "threads": "Threads", "instagram": "Instagram"}
 NEW = {"mastodon", "webhook"}
+PHOTO = {"photo-facebook", "photo-bluesky"}  # a photo post as one post with every slide (1 Jan 2027): rows in the posting log, no channel of their own
 
 
 def test_the_lists_that_come_out_of_the_channel_list_are_the_ones_from_before():
@@ -137,7 +138,7 @@ def test_the_lists_that_come_out_of_the_channel_list_are_the_ones_from_before():
 
     here = {c.get("net") or c["id"] for c in networks.SHARED["channels"] + networks.SHARED["also"]}
     was = {n for n in WAS_NETWORKS if n in here or n not in OWNER_ONLY}  # a public clone has no article drafts
-    assert set(posting.NETWORKS) - NEW == was
+    assert set(posting.NETWORKS) - NEW - PHOTO == was
     assert {n: netcheck.NAMES[n] for n in WAS_CHECK_NAMES} == WAS_CHECK_NAMES
     assert netcheck.HAND_UNTIL == ("x",), "sent through its paid API since 31 Dec 2026, or by hand: never by Chrome"
     assert set(netcheck.CHROME_POSTS) == {"tiktok", "gbp", "line-oa", "linkedin", "pinterest", "threads", "line-voom"}

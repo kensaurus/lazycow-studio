@@ -228,6 +228,18 @@ test("a booked photo-post Story is not a reel: never 'booked but not approved' (
   assert.deepEqual(findProblems({ posts, reviews: [], now: NOW }).map((f) => f.id), ["unapproved:focus-1107"]);
 });
 
+test("a photo post on Facebook or Bluesky is no reel either; one that may be out says where to look, and a dead sign-in counts it", () => {
+  const at = new Date(NOW + 3 * 86400e3).toISOString(), slug = "0101-090000-01-pano-views";
+  const posts = [{ id: 1, slug, network: "photo-facebook", status: "queued", at }, { id: 2, slug, network: "photo-bluesky", status: "queued", at }];
+  assert.deepEqual(findProblems({ posts, reviews: [], now: NOW }), []);
+  const maybe = findProblems({ posts: [{ ...posts[1], status: "failed", at: new Date(NOW - 3600e3).toISOString(), note: "maybe out: It did not say." }], now: NOW }).find((x) => x.id === "missed:2");
+  assert.match(maybe.detail, /Mark posted" on Photo posts/); assert.equal(maybe.fix.href, `#/reel/${slug}`); assert.match(maybe.also.href, /bsky\.app/);
+  for (const n of ["facebook", "bluesky"]) {
+    const dead = findProblems({ posts, readErrors: { [n]: { error: `${n} 401: token expired`, code: "auth" } }, now: NOW }).find((x) => x.detail.includes("sign-in stopped"));
+    assert.match(JSON.stringify(dead), /\b1 booked post waiting/, n);
+  }
+});
+
 test("YouTube's dead sign-in (invalid_grant) is red with the Testing-mode cause; booked Shorts on YouTube still publish (24 Nov)", () => {
   const readErrors = { youtube: { error: "YouTube: Google 400: invalid_grant Token has been expired or revoked.", code: "auth", at: "2026-11-13T08:10:42+08:00" },
     bluesky: { error: "Bluesky 502: getPosts failed", code: "bluesky", at: "2026-11-13T08:10:42+08:00" } };  // not a sign-in: no problem

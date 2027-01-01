@@ -14,6 +14,9 @@ The third way drives a website with a script. Several networks forbid that in th
 | Facebook Page | The studio posts it at its time (Graph API, your own Meta app), so this computer must be on then: reels uploaded days ahead with Facebook's own schedule reached almost no one in our test. | Posting through the Graph API is allowed for Pages you manage. | On, once you connect. |
 | Instagram | Stories: the studio posts them through the Facebook connection (Graph API, `media_type=STORIES`). Reels to the feed: off until you switch them on, because many accounts are run by someone else. | Stories expire after 24 hours ([Meta](https://developers.facebook.com/docs/instagram-platform/content-publishing)). Instagram recommends only the original when it finds identical content ([Instagram](https://creators.instagram.com/recommendations-and-originality)). | Stories on once connected; feed Reels off. |
 | Bluesky | The studio posts it (AT Protocol, an app password). | Automated accounts should not reply to people who did not ask; the studio never replies by itself on Bluesky. | On, once connected. |
+| Mastodon | The studio posts it at its time, with a token from your own server. | Each server sets its own rules: read them on its About page. | On, once connected. |
+| Threads | You post it. | | You post it. |
+| Webhook | The studio hands the video to an address of yours. | The rules of whatever you connect behind it apply. | Off until you give an address. |
 | X | **You post it**, or the studio posts it through X's paid API once you [connect it](integrations.md#x). | X's automation rules forbid "non-API-based forms of automation, such as scripting the X website" and warn this may lead to permanent suspension ([X automation rules](https://help.x.com/en/rules-and-policies/x-automation)). | You post it. Chrome posting is never offered. |
 | TikTok | You post it, or your Chrome posts it if you turn that on. | TikTok's terms forbid using automated scripts to collect information from or otherwise interact with the service ([TikTok terms](https://www.tiktok.com/legal/page/row/terms-of-service/en)). TikTok's Content Posting API needs an audited app. | You post it. |
 | LinkedIn | You post it, or your Chrome posts it if you turn that on. | LinkedIn's User Agreement forbids "bots or other unauthorized automated methods" ([LinkedIn](https://www.linkedin.com/legal/user-agreement), section 8.2). | You post it. |
@@ -24,7 +27,7 @@ The third way drives a website with a script. Several networks forbid that in th
 
 ## What the studio does to keep an account in good standing
 
-- **One post per network per day at most**, and three to five a week by default (Settings › General › Everyday).
+- **One post per network per day at most**, and five a week (Monday to Sunday).
 - **A clip in no more than three posted reels in 90 days**, and no headline twice on one network within 30 days. YouTube does not pay for videos it calls mass-produced or repetitive ([YouTube](https://support.google.com/youtube/answer/1311392)).
 - **A network has to earn its place.** A network with ten or more posts in 30 days and almost no views is paused, with one line saying why. It is booked again when a post there is seen.
 - **Faces are blurred** in footage of people who have not agreed to be filmed, and a reel with people waits for your consent tick before it can be approved.

@@ -68,6 +68,17 @@ test("the new networks are off, wait for nobody and are never planned until swit
   }
 });
 
+test("the self-host page names every network under who can post it: the server itself, or your Chrome or a hand", () => {
+  const doc = readFileSync(new URL("../docs/self-host.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const [, needs, server] = /\*\*Posting to ([^*]+?)\.\*\*.*?approved files\. (.+?) post from the server as usual\./.exec(doc);
+  const videoNets = SHARED.channels.filter((c) => c.helper || c.send === "studio");  // the rest are a person's own writing, or a phone app
+  for (const c of videoNets) {
+    const name = { gbp: "Google Maps", "line-oa": "LINE", "line-voom": "LINE", webhook: "webhook" }[c.id] || c.short, here = c.send === "studio";
+    assert.ok((here ? server : needs).includes(name), `${name} posts ${here ? "from the server" : "through Chrome or by hand"}`);
+    assert.ok(!new RegExp(`\\b${name}\\b`).test(here ? needs : server), `${name} is named on the wrong side`);
+  }
+});
+
 test("every network says who sends it, and one the studio books says how far ahead", () => {
   for (const c of all()) {
     assert.ok(["studio", "chrome", "hand"].includes(c.send), c.id); assert.ok(c.short, c.id);

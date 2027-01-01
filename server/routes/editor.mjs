@@ -188,6 +188,10 @@ export function editorRoutes(use) {
     if (req.method === "POST" && url.pathname === "/api/remix") {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "bad slug" });
+      // The quiet bed of the clips' own sound under the cuts (BL-010, py/studio/sound.py ambience): left out, as the reel has it.
+      if (b.ambience !== undefined && typeof b.ambience !== "boolean") return send(res, 400, { error: "ambience: true or false" });
+      if (b.ambience !== undefined) diskGuard();  // no room: said before anything is changed
+      if (b.ambience !== undefined) await ask({ cmd: "place_sound", slug: b.slug, on: b.ambience });
       return send(res, 200, jobView(startRender(b.slug, "remix")));
     }
     if (req.method === "POST" && url.pathname === "/api/veto") {

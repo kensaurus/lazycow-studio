@@ -27,7 +27,7 @@ const HOLDS = new Set(["scheduled", "queued", "posted"]);  // a booking made aga
 const netName = (n) => (n === "instagram-story" || n === "photo-story" ? "Instagram Stories" : shortName(n));
 // Where a person checks a post with their own eyes, per network (the post's own link wins when the studio has one).
 const IG = "https://www.instagram.com/";
-const LOOK = { instagram: IG, "instagram-story": IG, "photo-story": IG, pinterest: "https://www.pinterest.com/", bluesky: "https://bsky.app/profile/me", gbp: "https://business.google.com/locations", x: "https://x.com/compose/post/unsent/scheduled",
+const LOOK = { instagram: IG, "instagram-story": IG, "photo-story": IG, "photo-facebook": "https://www.facebook.com/", "photo-bluesky": "https://bsky.app/profile/me", pinterest: "https://www.pinterest.com/", bluesky: "https://bsky.app/profile/me", gbp: "https://business.google.com/locations", x: "https://x.com/compose/post/unsent/scheduled",
   tiktok: "https://www.tiktok.com/tiktokstudio/content", linkedin: "https://www.linkedin.com/feed/", "line-oa": "https://manager.line.biz/",
   facebook: "https://business.facebook.com/latest/content_calendar", youtube: "https://studio.youtube.com/" };
 // Where to see why a network shows nobody the posts.
@@ -67,14 +67,14 @@ function statusOf(reviews, slug) {
  * Booked, but the reel is not approved. A post the studio sends itself waits (`waits`); one that is booked on the network
  * goes out there with the video it was booked with (`old`: a reel that was changed since shows its old version); a reminder
  * is the person's own (`hand`). The soonest first. late: its time has passed and it still waits (up to 14 days). Long
- * videos and photo-post Stories have no such review: a Story's gate is the face check at booking (py/studio/stills.py).
+ * videos and photo posts have no such review: a photo post's gate is the face check at booking (py/studio/stills.py).
  * @returns {{slug: string, status: string|null, days: number, late: boolean, posts: {id: number, network: string, at: string, what: string}[]}[]}
  */
 export function bookedUnapproved(posts = [], reviews = [], now = Date.now()) {
   const bySlug = new Map();
   for (const p of posts) {
     const t = Date.parse(p.at), what = { scheduled: "old", queued: "waits", planned: "hand" }[p.status];
-    if (!what || !(t > (what === "waits" ? now - 14 * DAY : now)) || /^vlog-/.test(p.slug || "") || p.network === "photo-story" || p.network === "all") continue;
+    if (!what || !(t > (what === "waits" ? now - 14 * DAY : now)) || /^vlog-/.test(p.slug || "") || /^photo-/.test(p.network) || p.network === "all") continue;
     const slug = String(p.slug || "").replace(/^story-/, "");
     (bySlug.get(slug) || bySlug.set(slug, []).get(slug)).push({ id: p.id, network: p.network, at: p.at, what });
   }
@@ -153,7 +153,7 @@ const QUIET_HINT = {
     ja: "TikTokは、投稿した場所の近くの人に先に見せます。自分の国でスマホのTikTokアプリから1本投稿して比べてください。" },
 };
 
-const FAMILY = { "instagram-story": "instagram", "photo-story": "instagram" };
+const FAMILY = { "instagram-story": "instagram", "photo-story": "instagram", "photo-facebook": "facebook", "photo-bluesky": "bluesky" };
 const SILENT_DAYS = 14, BLIND_POSTS = 5;
 /**
  * A network that posts went to and where nothing has gone out for two weeks, with nothing booked: why, and what to press.
@@ -387,7 +387,7 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
     // A booking the network already refused ("failed" before its day: live.refused) shows now, while it can be booked again.
     if (!MISSED.has(p.status) || !(t > now - 14 * DAY) || (t > now && p.status !== "failed")) continue;
     if (posts.some((o) => rebooked(p, o))) continue;
-    const maybe = maybeOut(p), photo = p.network === "photo-story", long = /^vlog-\d+$/.test(p.slug), ahead = t > now, missing = maybe || p.status === "missing", look = /^https?:\/\//.test(p.url || "") ? p.url : LOOK[p.network];
+    const maybe = maybeOut(p), photo = /^photo-/.test(p.network), long = /^vlog-\d+$/.test(p.slug), ahead = t > now, missing = maybe || p.status === "missing", look = /^https?:\/\//.test(p.url || "") ? p.url : LOOK[p.network];
     out.push({
       id: `missed:${p.id ?? `${p.slug}:${p.network}:${p.at}`}`, level: "red",
       alert: { event: p.status === "failed" ? "post.failed" : "post.missed", reel: p.slug, network: p.network, at: p.at },
@@ -573,7 +573,7 @@ export function signedOut(connections = {}, readErrors = {}, posts = [], now = D
   if (dead.has("google-tools")) { out.push(toolsSignedOut(dead.get("google-tools"))); dead.delete("google-tools"); }
   for (const [n, e] of dead) {
     const yt = n === "youtube", name = netName(n), grant = /invalid_grant/i.test(e.error);
-    const nets = n === "facebook" ? ["facebook", "instagram-story"] : [n];
+    const nets = n === "facebook" ? ["facebook", "instagram-story", "photo-story", "photo-facebook"] : n === "bluesky" ? ["bluesky", "photo-bluesky"] : [n];
     const ahead = posts.filter((p) => nets.includes(p.network) && Date.parse(p.at) > now);
     const onNet = ahead.filter((p) => p.status === "scheduled").length;  // already handed to the network's own scheduler
     const waiting = ahead.filter((p) => p.status === "queued").length;   // the studio sends these itself, at their time

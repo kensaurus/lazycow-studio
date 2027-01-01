@@ -1,5 +1,7 @@
 {
   "_note": "Picture looks and word recipes for Story (src/looks.tsx). A project's `look` / `recipe` / `kicker` / `loop` choose them; a theme in py/studio/assemble.py sets the defaults. Research: docs/research/2026-11-08-reel-effects.md. Motion is transform and opacity only.",
+  "_overlap": "Frames (30 a second) two shots overlap at a cut: the next clip, and its sound, starts this much before the cut. `other` is for every look not named here.",
+  "overlap": { "other": 8, "punch": 0, "jump": 0, "pulse": 0, "steps": 0, "hold": 0, "impact": 0, "whip": 9, "zoom": 10, "ridge": 13, "slats": 12, "iris": 12, "mix": 11, "spin": 10, "cube": 12, "glitch": 8, "burn": 13, "bars": 12, "window": 12, "print": 12, "letters": 11 },
   "looks": {
     "film": {
       "label": "Film",

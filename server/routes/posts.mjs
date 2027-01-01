@@ -17,7 +17,7 @@ import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 
 /** @param {Record<string, any>} use */
 export function postsRoutes(use) {
-  const { QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs,
+  const { QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, calendar, calendarIcs, openedAt, ask, jobs,
     startTask, AUTO_DRAFTS_ENV, draftsPerDay, draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, unapprovedView, unusedView, swapping,
     tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send, body, questionGone, state } = use;
   const noPost = (/** @type {number} */ id) => `There is no post with the number ${id}. It may have been taken off: read the list again (GET /api/posts), then choose one.`;
@@ -39,6 +39,8 @@ export function postsRoutes(use) {
       const args = ["publish", b.slug, b.network];
       if (b.at) args.push("--at", theirTime(b.at, AUDIENCE_TZ));
       if (Number.isInteger(b.id)) args.push("--id", String(b.id));
+      if (b.three === true && b.network !== "instagram-story") return send(res, 400, { error: "three: only for an Instagram Story (network instagram-story)" });
+      if (typeof b.three === "boolean" && b.network === "instagram-story") args.push("--three", b.three ? "on" : "off");
       return send(res, 200, jobView(startTask(`post-${b.slug}-${b.network}`, "post", args)));
     }
     /* Bookings holding older words, grouped by why; the switch that swaps them by itself. */
@@ -201,7 +203,30 @@ export function postsRoutes(use) {
       try { return send(res, 200, await ask({ cmd: "posts", action, id: b.id, url: String(b.url || "").slice(0, 500), at: b.at || null })); }
       catch (/** @type {any} */ e) { if (/^KeyError\b/.test(String(e.message))) return send(res, 404, { error: noPost(b.id), code: "not_found" }); throw e; }
     }
+    /* Will it post? One video beside what one network takes (without network: every one it has files for): length, shape, words, hashtags (py/studio/willpost.py). Reads only. */
+    if (req.method === "GET" && url.pathname === "/api/posts/fits") {
+      const slug = url.searchParams.get("slug") || "", network = url.searchParams.get("network") || "";
+      if (!SLUG_RX.test(slug)) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (network && !NET_RX.test(network)) return send(res, 400, { error: "network", code: "bad_input" });
+      return send(res, 200, await ask({ cmd: "posts", action: "fits", slug, network }));
+    }
+    /* The bookings in a calendar app (server/calendar.mjs). The address is shown once, when it is made: only its hash is kept. */
+    if (url.pathname === "/api/posts/calendar" && ["GET", "POST"].includes(req.method)) {
+      const b = req.method === "POST" ? await body(req) : null;
+      if (b && typeof b.on !== "boolean") return send(res, 400, { error: "on: true (a new address) or false (none)" });
+      try {
+        if (!b) return send(res, 200, calendar.view(req));
+        if (!b.on) return send(res, 200, calendar.drop(req));
+        const { path, ...made } = calendar.make(req, b.lang === "ja");
+        return send(res, 200, { ...made, url: openedAt(req) + path });
+      } catch (/** @type {any} */ e) { if (!e.status) throw e; return send(res, e.status, { error: e.message, code: e.code }); }
+    }
     if (req.method === "GET" && url.pathname === "/api/posts/ics") {
+      if (url.searchParams.get("all") === "1") {
+        const text = await calendarIcs(url.searchParams.get("lang") === "ja");
+        res.writeHead(200, { "content-type": "text/calendar; charset=utf-8", "content-disposition": `attachment; filename="${ICS_PREFIX}-all.ics"`, "cache-control": "no-store" });
+        return res.end(text);
+      }
       const id = Number(url.searchParams.get("id"));
       if (!Number.isInteger(id)) return send(res, 400, "id", "text/plain");
       const r = await py(["posts", "ics", String(id)]);

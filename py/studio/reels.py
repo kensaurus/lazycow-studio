@@ -25,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, own_dir, ranch_data, shelf
+from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, SOURCE, ffmpeg_bin, on_network, own_dir, ranch_data, shelf
 from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.opening import SNAP as OPEN_SNAP
@@ -36,7 +36,8 @@ from studio.sphere import move_for
 from studio.typekits import grade_filter, grade_lut, grade_natural
 from studio.verify import verify_master
 
-DRAFTS = Path(os.environ.get("STUDIO_DRAFTS") or str(RANCH_DRIVE / "drafts" / RANCH_BRAND.get("draftsDay", "") if RANCH_DRIVE else DATA / "drafts"))
+# Beside the renders, where the copies for each network are links and take no space; never on Google Drive (_place).
+DRAFTS = Path(os.environ.get("STUDIO_DRAFTS") or str(DATA / "drafts"))
 # Apps where the poster usually adds trending audio: they also get the picture with clip sound only.
 NO_MUSIC_COPY = ("instagram", "tiktok")
 # The ranch's house posts (shared/ranch/copy.json "reels", part of the ranch overlay): per house reel its post, prices,
@@ -408,6 +409,33 @@ def picked(slug: str, shot: dict) -> float | None:
     return float(at)
 
 
+STILL_MAX = 3.0  # studio.pick.stir_of at or under this: nothing much moves in the picture
+
+
+def few_pushes(shots: list[dict]) -> list[float | None]:
+    """The push-in of each shot of a reel planned with "pushes": "few" (BL-073: every shot creeping in is what a
+    slideshow tool does): at most one moving camera in any three shots in a row, and one shot in three of the reel,
+    given to the pictures that are still themselves, the stillest first. A 360 move, a travelling photo and a shot's own
+    push (a punch-in) count as that camera. shots: [{"photo", "moving", "own": the shot's own push or None, "stir"}].
+    None: the shot is left without one."""
+    taken = [i for i, s in enumerate(shots) if s.get("moving") or (s.get("own") or 0) > 0]
+    out: list[float | None] = [s["own"] if s.get("own") is not None else 0.0 if s.get("moving") else None for s in shots]
+    for i in sorted((i for i, v in enumerate(out) if v is None and shots[i]["stir"] <= STILL_MAX), key=lambda i: (shots[i]["stir"], i)):
+        if len(taken) < max(1, len(shots) // 3) and all(abs(i - j) >= 3 for j in taken):
+            out[i] = 0.09 if shots[i].get("photo") else 0.04
+            taken.append(i)
+    return out
+
+
+def _stir(pick: dict, mark: str, clip: Path) -> float:
+    """How much moves in a shot as it is shown (its graded upright clip), measured once for each cut of it."""
+    if (pick.get("stir") or [None])[0] != mark:
+        from studio.pick import stir_of
+
+        pick["stir"] = [mark, stir_of(clip)]
+    return pick["stir"][1]
+
+
 def _clip_step(n: int, done: int, label: str) -> None:
     """Stage 1 counts each clip three times: its best moment is found, then it is coloured upright and wide."""
     print(f"PROGRESS {done}/{n * 3} {label}", flush=True)
@@ -460,7 +488,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                 pick = best_window(src, shot["sec"], shot.get("speed", 1.0), avoid=avoid, prompt=prompt, fit=fit,
                                    within=tuple(shot["moment"]) if shot.get("moment") else None,
                                    role="hook" if i == 0 else None, prev=None if shot.get("reverse") else chain["prev"],
-                                   loop_to=chain["head"] if looping and not shot.get("reverse") else None)
+                                   loop_to=chain["head"] if looping and not shot.get("reverse") else None,
+                                   action=reel.get("pushes") == "few" and not shot.get("reverse"))  # a reel planned since 1 Jan 2027
                 if fit:
                     pick["fitBy"] = "moments"
                 if avoid:
@@ -489,6 +518,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
     natural = grade_natural(reel.get("grade"))
     grade = grade_filter(reel.get("grade"))  # the reel's grade, laid with its colour match before the house look
     lut_name, lut_strength = grade_lut(reel.get("grade")) or (None, 1.0)  # or a colour preset (studio.lut), laid after it
+    few = reel.get("pushes") == "few"  # planned since 1 Jan 2027; an older reel keeps a push on every shot, as it was approved
+    cams: list[dict] = []
     for plan, (color, trf, color_meta, stab_meta) in zip(plans, looks):
         color = ",".join(x for x in (color, grade) if x)
         i, shot, src, key, pick, move, enh, is_photo = (plan[k] for k in ("i", "shot", "src", "key", "pick", "move", "enh", "photo"))
@@ -540,8 +571,19 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             if not move and shot.get("push") is not None:  # a treatment's own push-in (studio.arcs: "punch")
                 push = float(shot["push"])
             bucket.append({"src": f"mezz/{shelf(reel['slug'])}/{out.name}", "durationSec": shot["sec"], "push": push})
+            if few and tag == "t":
+                moving, own = bool(move or glide), shot.get("push")
+                cams.append({"photo": is_photo and not enh, "moving": moving, "own": None if move or own is None else float(own),
+                             "stir": 0.0 if moving or own is not None or (is_photo and not enh) else _stir(pick, mark, out)})
         meta.append({"i": i, "src": src, "rel": shot["src"], "sec": shot["sec"], "role": shot.get("role", ""), **pick, "color": color_meta, "stab": stab_meta,
                      "speed": float(shot.get("speed", 1.0) or 1.0), "treat": shot.get("treat")})
+    if few:
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")  # with what was measured (_stir)
+        for k, push in enumerate(few_pushes(cams)):
+            for bucket in (tall, wide):
+                bucket[k]["push"] = push or 0.0
+                if push is None:  # the looks tell a video left still from a photo by this (src/looks.tsx)
+                    bucket[k]["plain"] = "photo" if cams[k]["photo"] else "video"
     drop_stale_shots(mezz, len(reel["shots"]))
     return tall, wide, meta
 
@@ -977,7 +1019,9 @@ def set_cover(slug: str, t: float) -> dict:
     for channel, spec in CHANNELS.items():
         folder = DRAFTS / slug / channel
         src = masters.get(spec["files"][0]["aspect"])
-        if not folder.is_dir() or src is None or not src.exists():
+        if src is None or not src.exists():  # an explainer is made tall only, and posts that file everywhere (explainer.package)
+            src = masters["9x16"]
+        if not folder.is_dir() or not src.exists():
             continue
         cw, ch = spec["cover"]
         for old in folder.glob("cover*.jpg"):
@@ -1264,17 +1308,53 @@ def _qa(masters: dict[str, Path], audio: dict | None, shots: list[dict] | None =
     return gate
 
 
+def _even_sound(reel: dict, clean: Path) -> list[dict]:
+    """The clips' own sounds brought nearer to each other (studio.sound.even_levels), in a reel that asks for the place's
+    sound."""
+    if reel.get("ambience") is not True or staging(reel).get("look") == "split":  # split: two clips sound at once
+        return []
+    from studio.sound import even_levels
+    from studio.staging import overlap_sec
+
+    return even_levels(clean, [float(s["sec"]) for s in reel["shots"]], overlap_sec(staging(reel).get("look")))
+
+
+def _place_sound(reel: dict, out: Path, total: float, clean: Path, music: bool, even: list[dict] | None = None) -> dict | None:
+    """The quiet bed of the footage's own sound under a reel that asks for one ("ambience": true; studio.sound.ambience).
+    Only clips that play as filmed are listened to, never one whose sound is left out because somebody talks in it.
+    None when the reel has one picture only, or nothing worth hearing."""
+    if reel.get("ambience") is not True or len(reel["shots"]) < 2:
+        return None
+    from studio.sound import ambience
+
+    clips = []
+    for s in reel["shots"]:
+        if s.get("quiet") or s.get("reverse") or s.get("ramp") or s.get("ai_clip") or float(s.get("speed") or 1) != 1 or Path(str(s["src"])).suffix.lower() in PHOTO_EXT:
+            continue
+        at = s["start"] if s.get("start") is not None else picked(reel["slug"], s)
+        if at is not None:
+            clips.append({"src": resolve(s["src"]), "start": at, "sec": s["sec"]})
+    try:
+        return ambience(clips, total, clean, out, music, **({"even": even} if even else {}))
+    except Exception as err:  # noqa: BLE001 - a reel without the bed is the reel as it always was
+        print(f"NOTE the place's own sound was left out: {str(err)[-200:]}", flush=True)
+        return None
+
+
 def _score(reel: dict, out: Path, total: float, sizes: tuple = ("9x16", "4x5", "16x9")) -> tuple[dict[str, Path], dict]:
     """Scored masters (clip sound + music + effects) from the clean ones; records what was used."""
     from studio.sound import choose_music, made_music, mix, sfx_plan
 
     music = choose_music(reel, total) or made_music(reel, total, out)
     sfx = sfx_plan(reel)
+    first = out / f"{reel['slug']}_{sizes[0]}_clean.mp4"
+    even = _even_sound(reel, first)
+    place = _place_sound(reel, out, total, first, bool(music), even)
     masters, audio = {}, {}
     for aspect in sizes:
         clean = out / f"{reel['slug']}_{aspect}_clean.mp4"
         final = out / f"{reel['slug']}_{aspect}.mp4"
-        audio = mix(clean, final, total, music, sfx, voice=reel.get("voice"), foley=foley_track(reel))
+        audio = mix(clean, final, total, music, sfx, voice=reel.get("voice"), foley=foley_track(reel), ambience=place, even=even)
         masters[aspect] = final
     audio["clean"] = {a: str(out / f"{reel['slug']}_{a}_clean.mp4") for a in sizes}
     (out / "audio.json").write_text(json.dumps(audio, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -5,6 +5,8 @@
 # NOTES: Needs Windows PowerShell 5.1 (powershell.exe): PowerShell 7 cannot load these Windows types.
 param([string]$List, [string]$Out)
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7 through another program (npx), its modules come first, and Get-FileHash and Add-Type are "not recognized" here.
+$env:PSModulePath = (Join-Path $PSHOME "Modules") + ";" + $env:PSModulePath
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
 $null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType = WindowsRuntime]

@@ -1,6 +1,7 @@
 """
 FILE: py/studio/connectors/facebook.py
-PURPOSE: Publish or schedule a finished reel as a Facebook Page Reel through the Graph API.
+PURPOSE: Publish or schedule a finished reel as a Facebook Page Reel through the Graph API, and a photo post as one Page
+         post with several photos.
 OVERVIEW: Two ways in. "Connect with Facebook": the owner's own Meta app (App ID in the project's
           data folder, App secret encrypted, both entered once) and Facebook's login window;
           the code that comes back is traded for a user token, made long-lived with the secret,
@@ -35,6 +36,11 @@ TECHNICAL DETAILS (read 2026-11-08):
   (video_status upload_failed / error / expired); processing continues on Facebook's side.
   Limits: a schedule must be more than 10 minutes and at most 29 days ahead; 30 API-published
   reels per Page per rolling 24 hours; reels are 3-90 s, 9:16, 540x960 minimum.
+  Photos (read 2027-01-01, https://developers.facebook.com/docs/graph-api/reference/page/photos/), same permissions:
+  1. POST graph.facebook.com/v27.0/{page-id}/photos for each, multipart/form-data: source=<the file>, published=false,
+       alt_text_custom, access_token  -> {id}. Nobody sees it; Facebook deletes one that is not used within about 24 hours.
+  2. POST graph.facebook.com/v27.0/{page-id}/feed  message, attached_media[0]={"media_fbid": id}, ...  -> {id: <post id>}
+  jpeg, bmp, png, gif or tiff, 10 MB each at most. The page names no largest number of photos; the studio sends 10 at most.
 NOTES: The token travels in the POST body or an Authorization header and never in an error
        message. When `at` is under 10 minutes ahead (or past) the reel is published now.
 """
@@ -556,18 +562,88 @@ def ig_out(ig_id: str, container: str, token: str, edge: str) -> tuple[int, dict
     return 200, {"id": media, "out": True}, b""
 
 
-def post(video: Path, text: str, at: datetime | None = None) -> dict:
-    video = Path(video)
-    if not video.exists():
-        raise RuntimeError(f"the video {video.name} is missing; render the reel first")
-    _when(at)  # refuse a far-off time before sending any bytes
+# ---------- a post with several photos (studio.stills) ----------
+
+MAX_PHOTOS = 10             # the studio's own limit: a photo post has 3 to 10 slides
+MAX_PHOTO = 10_000_000      # bytes
+
+
+def _credentials() -> tuple[str, str]:
     try:
         creds = _load()
     except Exception as err:
         raise RuntimeError(f"the stored Facebook token could not be read ({err}); connect again") from err
     if not creds:
         raise RuntimeError("Facebook is not connected")
-    page_id, token = creds["page_id"], creds["token"]
+    return str(creds["page_id"]), creds["token"]
+
+
+def _photos_out(page_id: str, token: str, text: str, since: float) -> tuple[int, dict, bytes] | None:
+    """The answer the publishing step would have given: a post on the Page with these very words, made since that step began
+    (another set can have the same words; a few seconds are left for a clock that is a little off)."""
+    same = lambda s: " ".join(str(s or "").split())  # noqa: E731
+    code, rows, _ = _get(f"{page_id}/published_posts", token, fields="id,message,created_time", limit="5")
+    for p in rows.get("data") or [] if code == 200 else []:
+        try:
+            made = datetime.fromisoformat(str(p.get("created_time"))).timestamp()
+        except ValueError:
+            continue
+        if made >= since - 20 and p.get("id") and same(p.get("message")) == same(text):
+            return 200, {"id": p["id"]}, b""
+    return None
+
+
+def post_photos(photos: list[dict], text: str) -> dict:
+    """One Page post with these photos ({path, alt}), now: the files go straight to Facebook, each with its alt text."""
+    if not 1 <= len(photos) <= MAX_PHOTOS:
+        raise RuntimeError(f"a Facebook photo post has 1 to {MAX_PHOTOS} photos at most; this one has {len(photos)}")
+    for p in photos:
+        kit.photo_ready(p, MAX_PHOTO)
+    page_id, token = _credentials()
+    ids = []
+    for i, p in enumerate(photos, 1):
+        print(f"STAGE 1/2 sending photo {i} of {len(photos)} to Facebook", flush=True)
+        path = Path(p["path"])
+        form = kit.Form({"published": "false", "alt_text_custom": p["alt"], "access_token": token}, {"source": (path.read_bytes(), path.name, "image/jpeg")})
+        status_, _, body = _http("POST", f"{GRAPH}/{page_id}/photos", data=b"".join(form), timeout=300, headers={k.lower(): v for k, v in form.headers.items()})
+        pid = str(_json(body).get("id") or "")
+        if status_ != 200 or not pid:
+            raise RuntimeError(_fb_error(status_, body) + f" (photo {i} was not taken; nothing was posted)")
+        ids.append(pid)
+
+    print("STAGE 2/2 publishing the post", flush=True)
+    began = time.time()
+    form = {"message": text, **{f"attached_media[{i}]": json.dumps({"media_fbid": pid}) for i, pid in enumerate(ids)}}
+    status_, done, body = kit.last_step(NAME, lambda: _post_form(f"{page_id}/feed", token, form), lambda: _photos_out(page_id, token, text, began))
+    post_id = str(done.get("id") or "")
+    if status_ != 200 or not post_id:
+        raise RuntimeError(_fb_error(status_, body) + " (the photos were sent but not published)")
+    return {"url": f"https://www.facebook.com/{post_id}", "remote_id": post_id, "scheduled": False}  # its own link: photos_state
+
+
+def photos_state(post_id: str) -> tuple[str, str]:
+    """("there", its link), ("gone", why) or ("unknown", why) for a photo post the studio sent."""
+    page_id, token = _credentials()
+    code, got, body = _get(post_id, token, fields="permalink_url,is_published")
+    if code == 200 and got.get("is_published") is not False:
+        link = str(got.get("permalink_url") or "")
+        return "there", link if link.startswith("https://") else ""
+    err = got.get("error") or {}
+    if code == 200:
+        return "gone", "Facebook does not show this post"
+    if err.get("code") == 100 and err.get("error_subcode") == 33:  # "does not exist", or "you may not read it": the Page's own list tells which
+        listed, rows, _ = _get(f"{page_id}/published_posts", token, fields="id", limit="50")
+        if listed == 200 and rows.get("data") and not any(p.get("id") == post_id for p in rows["data"]):
+            return "gone", "Facebook does not show this post"
+    return "unknown", _fb_error(code, body)
+
+
+def post(video: Path, text: str, at: datetime | None = None) -> dict:
+    video = Path(video)
+    if not video.exists():
+        raise RuntimeError(f"the video {video.name} is missing; render the reel first")
+    _when(at)  # refuse a far-off time before sending any bytes
+    page_id, token = _credentials()
 
     print("STAGE 1/3 asking Facebook for an upload slot", flush=True)
     status_, start, body = _post_form(f"{page_id}/video_reels", token, {"upload_phase": "start"})

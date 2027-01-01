@@ -38,7 +38,7 @@ import { lineBox, rowFont, seriesBox, storyLayout, uprightUnits } from "../share
 import { endingOf, enFont, kitOf, motionOf, paletteOf, useKitFonts, type Ending, type Kit, type Motion, type Palette } from "./typekit";
 import { spokenStates } from "../shared/spoken.mjs";
 import {
-  EmberOverlay, FilmOverlay, HoldShot, ImpactShot, JumpShot, KickerLine, LettersOpen, LoopTail, Meter, MirrorShot, MonoShot, MoveShot, Numeral, OVERLAP, PrintShot, PulseShot, StepShot, PunchFlash, PunchShot, Rail, SplitShots, TypedHook, Weave,
+  EmberOverlay, FADE, FilmOverlay, HoldShot, ImpactShot, JumpShot, KickerLine, LettersOpen, LoopTail, Meter, MirrorShot, MonoShot, MoveShot, Numeral, OVERLAP, PrintShot, PulseShot, StepShot, PunchFlash, PunchShot, Rail, SplitShots, TypedHook, Weave,
   Checklist, DateStamp, QuizMarks, RouteLine,
   LoopTailCtx, cutFrames, isMoveLook, parseMeter, strikeAt, type Kicker, type Look, type Recipe,
 } from "./looks";
@@ -65,7 +65,6 @@ const SpokenText: React.FC<{ text: string; spoken?: { from: number; to: number }
 /* Myth: the strike-through's red, drawn across the headline as a transform (scale) only. */
 const STRIKE = "#e0483e";
 const SHADOW = "0 2px 22px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.5)";
-const FADE = 8;
 
 const fontHandle = delayRender("fonts");
 Promise.all([
@@ -84,6 +83,8 @@ export type StoryShot = {
   src: string;
   durationSec: number;
   push?: number;
+  /** Left without a push-in, and what it is (py/studio/reels.py few_pushes). */
+  plain?: "video" | "photo";
   /** A time-of-day or season mark read from the clip's capture data (朝 昼 夕 夜 / 春 夏 秋 冬). */
   label?: string;
   labelEn?: string;

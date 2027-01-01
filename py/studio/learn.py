@@ -18,6 +18,9 @@ OVERVIEW: 1. Features: each reel's theme, text layout, look, recipe, loop, lengt
           6. steer_draw(): what service.vary_look uses when steering is on (the `learned` flag on
              autopilot; when a run does not say, steer_on(): the Settings › AI switch or STUDIO_PERF_STEER).
              Below MIN_POSTS the old uniform random choice stands; an explore turn takes the least-measured look.
+             Before the clips and words are picked, explore_turn() decides whether this reel tries something, and what:
+             a look, a headline pattern or a length (1 Jan 2027; it was always a look). MIN_POSTS is counted on the
+             network that steers (steered_net), not over all of them together.
              steer_draw also says why, in plain words, for the reel's made.steer. A look sent back in review
              PAUSE_AFTER times within PAUSE_DAYS days (paused_looks) is left out of learned picks.
 DEPENDENCIES: numpy, studio.perf, studio.posting, studio.projects, studio.staging, studio.assemble (theme defaults)
@@ -25,6 +28,9 @@ USAGE: summary(network=None); suggest(network=None, n=3, explore=0.3, seed=None)
 NOTES: Research and reasoning: docs/research/2026-11-09-reel-learning.md. The model is additive (no
        interactions) on purpose: with about one post a day per network there is not enough data for more.
        Suggestions only steer how drafts are made; a person still approves every reel and nothing posts.
+       No reward mix per network (BL-075, 1 Jan 2027): with log sd 1.12 (see STEER_SURE), 130 posts split 65/65 can only
+       tell 1.7x apart, and a third of them (43 on one network, 21 a side) only 2.6x; 1.3x takes posts_needed() = 287 a
+       side. Look again when one network has about 120 posts a side: posts_needed() for 1.5x.
 """
 from __future__ import annotations
 
@@ -36,7 +42,7 @@ from datetime import datetime
 
 import numpy as np
 
-MIN_POSTS = 15          # measured posts before the learned choice steers anything
+MIN_POSTS = 15          # measured posts, on the network that steers, before the learned choice steers anything
 # 30 Nov 2026: an outside review found lessons resting on 1-4 posts (a look chosen from 1 post, a best hour from 4).
 # A finding is shown as a multiple, listed under what worked or did not, or used to steer only with at least this many
 # posts on each side: posts with the choice, and posts without it. Below it, the count is said instead ("4 of 10").
@@ -156,6 +162,33 @@ def explore_share() -> float:
         return EXPLORE
 
 
+def _usable_net(data: dict, network: str | None) -> bool:
+    """A network the model learns from: it shows its posts to somebody (not silent) and to enough people (not thin)."""
+    info = data["networks"].get(network) if network else None
+    return bool(info) and not info.get("silent") and not info.get("thin")
+
+
+def measured_on(data: dict, network: str | None) -> int:
+    return sum(network is None or u["network"] == network for u in data["units"])
+
+
+def steered_net(data: dict, network: str | None = None) -> str | None:
+    """The network whose own posts steer: `network` where there is something to learn from, else the one with the most
+    measured posts (a project without YouTube still learns). None: no network was named, or nothing is measured.
+    1 Jan 2027 (BL-190): MIN_POSTS was counted over all networks (29 Nov 2026 review: 77 posts in all, 16-18 on YouTube)."""
+    if network is None or _usable_net(data, network):
+        return network
+    nets = sorted({u["network"] for u in data["units"]}, key=lambda n: (-measured_on(data, n), n))
+    return nets[0] if nets else None
+
+
+def steering(data: dict | None = None, network: str = "youtube") -> dict:
+    """{network, name, measured, needed}: whose numbers steer new reels, and how many posts it has of how many."""
+    data = data or comparable()
+    net = steered_net(data, network)
+    return {"network": net, "name": NET_NAMES.get(net, net) if net else None, "measured": measured_on(data, net) if net else 0, "needed": MIN_POSTS}
+
+
 def levels(feature: str) -> tuple[str, ...]:
     """Every choice the maker can steer to, including ones never posted yet."""
     from studio.service import TEXT_STYLES
@@ -197,13 +230,13 @@ def pick_level(feature: str, choices, rng, network: str | None = None, data: dic
     no finding yet. studio.arcs adds a bonus to it, so novelty still decides between near choices."""
     try:
         data = data or comparable()
-        if len(data["units"]) < MIN_POSTS:
+        net = steered_net(data, network)
+        if measured_on(data, net) < MIN_POSTS:
             return None
         nrng = np.random.default_rng(rng.getrandbits(32))
         if nrng.random() < explore_share():
             return None
         model = fit(data["units"])
-        net = network if network in data["networks"] and not data["networks"][network].get("silent") else None
         found = [c for c in choices if model.count(feature, c, net) > 0 and model.enough(feature, c, net)
                  and p_better(model, feature, c, net) >= STEER_SURE]
         if not found:
@@ -316,10 +349,11 @@ def _value(r: dict, metric: str) -> float | None:
 def comparable(now: datetime | None = None, posts: list[dict] | None = None, rows: list[dict] | None = None) -> dict:
     """{units, byPost, networks, tooNew}: one unit per live post with a reading at least MIN_AGE_H old."""
     from studio import perf
+    from studio.networks import photo_of
     from studio.projects import look
 
     posts = perf.live_posts(now) if posts is None else posts
-    posts = [p for p in posts if p["network"] != "photo-story"]  # photo posts are not reels (studio.stills.look_results)
+    posts = [p for p in posts if not photo_of(p["network"])]  # photo posts are not reels (studio.stills.look_results)
     rows = perf.readings() if rows is None else rows
     by_post: dict[int, list[dict]] = {}
     for r in rows:
@@ -679,6 +713,7 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
                                   f"so telling a {TELL_APART}x difference apart takes about {need} posts a side. Small choices "
                                   "(a look, a layout) rarely get there; bigger changes (the kind of video, the footage) do.")}}
     if network is None:
+        out["steer"] = steering(data)
         zero = [n for n, i in data["networks"].items() if not i.get("silent") and i.get("median") == 0]
         if zero:
             out["zeroMedian"] = zero
@@ -736,9 +771,10 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
     seed = int(seed) if isinstance(seed, (int, float)) or (isinstance(seed, str) and seed.isdigit()) else None
     data = data or comparable()
     units = data["units"]
-    ready = len(units) >= MIN_POSTS
+    n_posts = measured_on(data, network)  # of the network asked about, when one is
+    ready = n_posts >= MIN_POSTS
     model = fit(units)
-    net = network if network in data["networks"] and not data["networks"][network].get("silent") and not data["networks"][network].get("thin") else None
+    net = network if _usable_net(data, network) else None
     metric = _metric_for(data, net)
     rng = np.random.default_rng(seed)
     out = []
@@ -776,12 +812,13 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
                 pick[f] = lv
                 why[f] = f"exploring: {label(f, lv)} has {c} measured post{'s' if c != 1 else ''} so far"
         out.append({"mode": "learned" if learned and followed else "explore", **pick, "why": why})
-    note = (f"Learned from {len(units)} measured posts; about {round(explore * 100)} % of suggestions explore on purpose."
-            if ready else f"Exploring only: {len(units)} of {MIN_POSTS} measured posts so far. Suggestions try the least-tested "
+    on = f" on {NET_NAMES.get(network, network)}" if network else ""
+    note = (f"Learned from {n_posts} measured posts{on}; about {round(explore * 100)} % of suggestions explore on purpose."
+            if ready else f"Exploring only: {n_posts} of {MIN_POSTS} measured posts{on} so far. Suggestions try the least-tested "
                           "choices until there is enough to learn from.")
     if said := plan_hours(network):
         note += f" {said} Move it only if another hour keeps winning."
-    return {"ready": ready, "measured": len(units), "needed": MIN_POSTS, "explore": explore, "network": network, "metric": metric,
+    return {"ready": ready, "measured": n_posts, "needed": MIN_POSTS, "explore": explore, "network": network, "metric": metric,
             "zone": zone_name(), "suggestions": out, "distribution": best_shares(model, net, np.random.default_rng(seed)), "note": note}
 
 
@@ -840,27 +877,79 @@ def _look_words(look: str | None) -> tuple[str, str]:
     return f"the {look.capitalize()} look", f"{look.capitalize()} の見た目"
 
 
+# What an explore turn may try besides a look, and the seconds such a length aims for. Under 12 s is left out (the headline
+# and its lines need reading time), and so is the posting hour: the plan picks that (test hours, server/autoplan.mjs).
+TRY_SECONDS = {"12-16 s": 14.0, "16-22 s": 18.5, "22-35 s": 23.5}
+HOOK_WORDS = {"koso": ("that says “that is exactly why”", "「〜からこそ」"), "nai-kara": ("that says what is missing, and so", "「〜がないから」"),
+              "myth": ("that corrects a belief", "思い込みを正す"), "question": ("that asks a question", "問いかける"), "pov": ("that speaks to you", "見る人に語りかける"),
+              "number": ("that opens on a number", "数字で始まる"), "checklist": ("that is a checklist", "持ちもの・チェックリストの"), "list": ("that promises a list", "「〜選」の"),
+              "warning": ("that says what to know first", "「〜する前に」の"), "confession": ("that admits something", "打ち明ける"), "absence": ("that says what there is not", "「〜なし」の"),
+              "contrast": ("that sets two things against each other", "対比の"), "time": ("that opens on a time of day", "時間帯で始まる"), "imperative": ("that invites", "誘いかける"),
+              "definition": ("that says what something is", "「〜とは」の"), "statement": ("that states a fact", "言い切りの")}
+
+
+def explore_turn(rng, hooks=(), lengths=(), network: str | None = None, data: dict | None = None) -> dict:
+    """Decided before a steered reel's clips and words are picked: {} when it follows what worked (or there are too few
+    posts to), else what it tries: {feature: "look"} (steer_draw names which), or {feature: "hook" | "length", level,
+    posts}, the least measured of the patterns (`hooks`: those the word bank can fill) or lengths offered. One thing per
+    turn, each kind as likely: in the 29 Nov 2026 review the look showed no effect (p = 0.72), while 14 of 18 YouTube
+    Shorts opened with the same headline pattern, so nothing could be said about the others. No quota: the word bank and the footage decide what is
+    offered, and nothing here says the new one is better."""
+    data = data or comparable()
+    net = steered_net(data, network)
+    if measured_on(data, net) < MIN_POSTS or rng.random() >= explore_share():
+        return {}
+    offers = {"look": None, "hook": [h for h in hooks if h != "none"], "length": [lv for lv in lengths if lv in TRY_SECONDS]}
+    feature = rng.choice([f for f, lv in offers.items() if lv is None or len(lv) > 1])
+    if feature == "look":
+        return {"feature": "look"}
+    counts = {lv: sum(u["features"].get(feature) == lv and (net is None or u["network"] == net) for u in data["units"]) for lv in offers[feature]}
+    low = min(counts.values())
+    return {"feature": feature, "level": rng.choice(sorted(lv for lv, c in counts.items() if c == low)), "posts": low}
+
+
+def tried(project: dict, turn: dict | None) -> dict | None:
+    """What an explore turn says on the reel (steer_draw's shape), once the reel is made: None when it was about the look,
+    or when the reel did not get it (no approved headline of that pattern suits the shots, clips too short)."""
+    if not turn or turn.get("feature") not in ("hook", "length"):
+        return None
+    f, level, posts = turn["feature"], turn["level"], turn["posts"]
+    got = reel_features(project, None)
+    if got[f] != level or (f == "length" and got["cut"] != "short"):
+        return None
+    if f == "hook":
+        en, ja = HOOK_WORDS.get(level, (f"of the kind {level}", level))
+        en, ja = f"a headline {en}", f"{ja}見出し"
+    else:
+        en, ja = f"a length of {level.replace(' s', '')} seconds", f"{level.replace(' s', '').replace('-', '〜')}秒の長さ"
+    seen = f"has {posts} measured post{'s' if posts != 1 else ''} so far" if posts else "is not tried yet"
+    return {"mode": "explore", "style": None, "look": None, "picks": {f: level},
+            "why": f"Trying something new: {en} {seen}.", "whyJa": f"新しく試す：{ja}は{'まだ未計測' if not posts else f'計測{posts}件だけ'}。"}
+
+
 def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = None, network: str | None = None,
-               data: dict | None = None) -> dict:
+               data: dict | None = None, explore: bool | None = None) -> dict:
     """For service.vary_look when steering is on: what was decided, with why, for the reel's `made.steer` (Track A, 24 Nov: "why does this reel look like
     this?"). mode "learned": style and look drawn from what worked (Thompson sampling); "explore": an explore turn,
-    which takes the least-measured look (style stays random); "random": fewer than MIN_POSTS measured posts.
+    which takes the least-measured look (style stays random); "random": fewer than MIN_POSTS measured posts on the
+    network that steers. explore: whether this is an explore turn, when explore_turn() settled it already.
     `why` is one plain sentence (EN), `whyJa` the same in Japanese; `look` None means the plain picture.
     `rng` is the caller's random.Random, so a seed gives the same reel again."""
     from studio.service import TEXT_STYLES
     from studio.staging import LOOKS
 
     data = data or comparable()
-    n = len(data["units"])
+    net = steered_net(data, network)
+    n = measured_on(data, net)
     if n < MIN_POSTS:
+        on, on_ja = (f" on {NET_NAMES.get(net, net)}", f"{NET_NAMES.get(net, net)}で") if net else ("", "")
         return {"mode": "random", "style": None, "look": None,
-                "why": f"Picked at random: {n} of {MIN_POSTS} posts measured so far, too few to learn from.",
-                "whyJa": f"ランダム：計測済みの投稿は{n}件（{MIN_POSTS}件から学びます）。"}
+                "why": f"Picked at random: {n} of {MIN_POSTS} posts measured{on} so far, too few to learn from.",
+                "whyJa": f"ランダム：{on_ja}計測済みの投稿は{n}件（{MIN_POSTS}件から学びます）。"}
     nrng = np.random.default_rng(rng.getrandbits(32))
     model = fit(data["units"])
-    net = network if network in data["networks"] and not data["networks"][network].get("silent") and not data["networks"][network].get("thin") else None
     allowed = [lv for lv in (looks if looks is not None else LOOKS) if lv and (night or lv != "ember")] + ["plain"]
-    if nrng.random() < explore_share():
+    if nrng.random() < explore_share() if explore is None else explore:
         counts = {lv: model.count("look", lv, net) for lv in allowed}
         low = min(counts.values())
         pool = [lv for lv in allowed if counts[lv] == low]

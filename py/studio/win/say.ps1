@@ -4,6 +4,8 @@
 #        lines.txt: a WAV path, a tab, the words, one a line (UTF-8). Without it, out.json gets [{id, name, lang, gender}].
 param([string]$Out, [string]$Lines = '', [string]$Voice = '', [double]$Speed = 1.0)
 $ErrorActionPreference = 'Stop'
+# Started from PowerShell 7 through another program (npx), its modules come first, and Get-FileHash and Add-Type are "not recognized" here.
+$env:PSModulePath = (Join-Path $PSHOME "Modules") + ";" + $env:PSModulePath
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $null = [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType = WindowsRuntime]
 $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]

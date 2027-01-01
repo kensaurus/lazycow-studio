@@ -12,6 +12,8 @@
   No param() block, so the one-line `irm | iex` form works; flags are read from $args when run as a file.
 #>
 $ErrorActionPreference = "Continue"
+# Started from PowerShell 7 through another program (npx), its modules come first, and Get-FileHash and Add-Type are "not recognized" here.
+$env:PSModulePath = (Join-Path $PSHOME "Modules") + ";" + $env:PSModulePath
 $LcArgs = @($args)
 $LcJson = $LcArgs -contains "-Json"
 $LcDir = $env:LOCALAPPDATA

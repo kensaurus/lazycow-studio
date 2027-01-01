@@ -87,7 +87,8 @@ Short films with a voice and subtitles. Press a picture. [All of them on one pag
    - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. Windows has not seen this file before. [Read every line of it](scripts/bootstrap/windows.ps1).
    - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
    - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
-3. A window full of writing opens. That is normal. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
+3. Press **Set it up**, and leave it. It asks nothing. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then the studio opens by itself.
+   - Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question.
 4. A blank page asks what you do. Say it in one sentence, and [your studio builds itself](#say-it-in-one-sentence-and-it-sets-itself-up). Or press **Skip**.
 
 If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
@@ -169,6 +170,8 @@ See what goes out each day, at what time and on which network.<br/><br/>
 | n8n, Make, Zapier, or a program of your own ([how](docs/integrations.md)) | The studio hands the video over at its time |
 | Another network, through a [plugin](docs/plugins.md) | The studio, once you have turned the plugin on |
 | TikTok, LinkedIn, Pinterest, Google Maps, LINE | You: the file and the words are ready. Your own Chrome can fill in the form instead. That is off until you turn it on, because those sites' terms forbid scripts. |
+| Instagram Reels in the feed | The studio, once you switch it on. Off at first, because many accounts are run by someone else. |
+| Threads | You: the file and the words are ready. |
 | X | You, or the studio through [X's paid service](docs/integrations.md#x) (about $0.015 a post, paid to X) |
 
 At most one post a day on each network, and five a week. Leave the computer on at posting times. Why some are yours to post: [how each network is posted](docs/network-rules.md).
@@ -206,6 +209,7 @@ then `/plugin install lazycow@lazycow-studio`.
 | [Architecture](docs/architecture.md) | how it works, which AI models run where, how to run it fully local |
 | [Connected services](docs/integrations.md), [plugins](docs/plugins.md), [Chrome link](docs/helper.md) | each outside service and why it is used |
 | [AI tools](docs/ai-api.md), [results](docs/perf-api.md), [research](docs/research-api.md) | those parts of the API |
+| [Beside Postiz and OpusClip](docs/compare.md) | which of the three fits which job |
 | [Roadmap](docs/ROADMAP.md), [changes](CHANGELOG.md) | what is next and what changed |
 
 ## Support Lazycow

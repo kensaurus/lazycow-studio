@@ -389,8 +389,8 @@ test("a beginner's walk: Reject is a row of its own, help closes with the page, 
   assert.deepEqual(box, { under: true, wide: true, key: true });
   await page.evaluate(() => { palOpen("help"); location.hash = "#/accounts"; });
   await page.waitForFunction(() => page === "accounts" && !document.querySelector("#pal .palbox"), null, { timeout: 10_000 });
-  await page.evaluate(() => { yt = { app: false, connected: false }; renderHome(true); });
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll("#home a[href='/api/youtube/connect']")].filter((a) => a.closest(".acr-row, .acr, li, article")).length), 0);
+  // Drawn and counted in one go: an answer of the studio in between puts its own sign-in state back.
+  assert.equal(await page.evaluate(() => { yt = { app: false, connected: false }; renderHome(true); return [...document.querySelectorAll("#home a[href='/api/youtube/connect']")].filter((a) => a.closest(".acr-row, .acr, li, article")).length; }), 0);
   assert.equal(await page.evaluate(async () => { await document.fonts.load("800 20px 'Dela Gothic One'", "確認"); return [...document.fonts].find((f) => f.family.includes("Dela")).weight; }), "100 900", "one weight for all: no smeared second one");
   assert.deepEqual(errors, []);
   await ctx.close();

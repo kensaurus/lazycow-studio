@@ -28,7 +28,7 @@ function vxTypeOf(slug) {
 }
 /** One post's type: "photo" for a photo post (its Story, or a photo set's id), else its reel's (unknown: "reel"). */
 function postType(p, typeOf = vxTypeOf) {
-  if (p?.network === "photo-story" || /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/.test(p?.slug || "")) return "photo";
+  if (/^photo-/.test(p?.network || "") || /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/.test(p?.slug || "")) return "photo";
   return typeOf(p?.slug) || "reel";
 }
 /** How many of each type a list of posts holds, most first: [[type, n], …]. */

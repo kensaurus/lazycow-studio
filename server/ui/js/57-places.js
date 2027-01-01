@@ -59,7 +59,9 @@ function ctPill(id) {
   return `<b class="ctn${wait ? " wait" : n ? "" : " none"}" data-ct="${id}" title="${esc(ctSay(id))}" ${n == null ? "hidden" : ""}>${n == null ? "" : ctNum(n)}</b>`;
 }
 function ctPaint() {
-  for (const el of document.querySelectorAll(":is(#home, #guide) [data-ct]")) { const t = ctPill(el.dataset.ct); if (el.outerHTML !== t) el.outerHTML = t; }
+  let wider = false;  // a count that was not there before
+  for (const el of document.querySelectorAll(":is(#home, #guide) [data-ct]")) { const t = ctPill(el.dataset.ct), was = el.hidden; if (el.outerHTML !== t) { el.outerHTML = t; wider ||= was; } }
+  if (wider) { tabsInView(); navFades(); }
 }
 
 /* ---------- The one thing to do next ---------- */

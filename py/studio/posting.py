@@ -5,7 +5,7 @@ OVERVIEW: One `posts` table in the catalog. YouTube rows are written by studio.y
           when it uploads. Every other network is posted by a person: the studio keeps a
           planned time (the reminder), and "Mark posted" stores the live link.
           `skip(slug)` marks a reel "not to be posted" (network "all", status "skipped").
-          `ics()` turns a plan into a calendar reminder file. `requeue` / `retry_of`: a studio-sent post that failed on
+          `ics()` turns a plan into a calendar reminder file, `calendar()` every booking into one (server/calendar.mjs). `requeue` / `retry_of`: a studio-sent post that failed on
           a passing error waits in the queue for another try (studio.publish BL-156).
           `stop_from(day)`: every booking from a day on taken back (dry run first), `stopped(id, day)` for one
           taken back on the network by hand or by the Chrome helper.
@@ -108,6 +108,24 @@ def record(slug: str, network: str, status: str, at: str | None = None, remote_i
         cur = con.execute("INSERT INTO posts (slug, network, status, at, remote_id, url, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (slug, network, status, at, remote_id, url, note))
         return int(cur.lastrowid)
+
+
+def record_once(slug: str, network: str, status: str, at: str) -> int | None:
+    """Like record, for something that goes out once: None when a row of it still counts (booked, out, or maybe out). The
+    look and the writing are one step, so two presses at the same moment make one row."""
+    at = with_offset(at)
+    with connect() as con:
+        con.execute("BEGIN IMMEDIATE")
+        for r in con.execute("SELECT * FROM posts WHERE slug = ? AND network = ?", (slug, network)):
+            if r["status"] in ("queued", "posted") or in_doubt(r):
+                return None
+        return int(con.execute("INSERT INTO posts (slug, network, status, at, note) VALUES (?, ?, ?, ?, '')", (slug, network, status, at)).lastrowid)
+
+
+def set_parts(post_id: int, three: bool) -> None:
+    """Does this Story go out in three parts (studio.story_three)? Kept on the row, so a restart, a move or another try knows."""
+    with connect() as con:
+        con.execute("UPDATE posts SET parts = ? WHERE id = ?", (3 if three else None, post_id))
 
 
 def posts() -> list[dict]:
@@ -428,7 +446,7 @@ def leave_to_person() -> list[dict]:
     posted again. Returns those rows, each with `why`."""
     gone = interrupted()
     for r in gone:
-        where = "Instagram" if r["network"] == "photo-story" else known_nets.name(r["network"])
+        where = "Instagram" if r["network"] == "photo-story" else known_nets.name(known_nets.photo_of(r["network"]) or r["network"])
         r["why"] = f"The studio stopped while it handed this post over. Look on {where} before you post it again."
         settle(int(r["id"]), "failed", note=MAYBE + r["why"])
     return gone
@@ -494,7 +512,8 @@ def _stop_place(network: str) -> tuple[str, str]:
     """(link, steps) where a person removes a booking on `network` by hand."""
     import os
 
-    url, steps = STOP_BY_HAND.get(network, ("", f"Remove it on {network} itself"))
+    network = known_nets.photo_of(network) or network
+    url, steps = STOP_BY_HAND.get(network, ("", f"Remove it on {known_nets.name(network)} itself"))
     li = re.sub(r"\D", "", os.environ.get("STUDIO_LINKEDIN_PAGE", ""))
     gbp = re.sub(r"\D", "", os.environ.get("STUDIO_GBP_LOCATION", ""))
     if "{linkedin}" in url and not li:
@@ -718,29 +737,96 @@ def _esc(text: str) -> str:
     return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
 
 
+def _stamp(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _fold(line: str) -> str:
+    """A calendar line is 75 bytes at most; the rest goes on in the next one, after a space (RFC 5545, 3.1)."""
+    out, size = [], 0
+    for ch in line:
+        n = len(ch.encode("utf-8"))
+        if size + n > 75:
+            out.append("\r\n ")
+            size = 1
+        out.append(ch)
+        size += n
+    return "".join(out)
+
+
+def _event(row: dict, title: str, body: str, alarm: bool) -> list[str]:
+    from hashlib import sha1
+
+    from studio.config import DATA, RANCH, RANCH_BRAND
+
+    start = aware(row["at"])
+    # Every project counts its posts from 1, and a calendar takes two events of one id for the same event: the project's folder is in it.
+    uid = (RANCH and RANCH_BRAND.get("calendarUid")) or f"lazycow-post-{sha1(str(DATA).lower().encode('utf-8')).hexdigest()[:8]}"
+    return ["BEGIN:VEVENT", f"UID:{uid}-{row['id']}@studio.local", f"DTSTAMP:{_stamp(datetime.now(timezone.utc))}",
+            f"DTSTART:{_stamp(start)}", f"DTEND:{_stamp(start + timedelta(minutes=15))}", f"SUMMARY:{_esc(title)}",
+            *([f"DESCRIPTION:{_esc(body)}"] if body else []),
+            *(["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(title)}", "TRIGGER:-PT10M", "END:VALARM"] if alarm else []), "END:VEVENT"]
+
+
+def _calendar(events: list[list[str]], head: list[str] | None = None) -> str:
+    from studio.config import STUDIO_NAME
+
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//{STUDIO_NAME}//posting plan//EN", *(head or []), *[x for e in events for x in e], "END:VCALENDAR", ""]
+    return "\r\n".join(_fold(x) for x in lines)
+
+
+def _files_at(row: dict) -> str:
+    from studio.config import RANCH, RANCH_BRAND, READY
+
+    drive = RANCH_BRAND.get("driveFolder") if RANCH else None
+    where = f"Drive {drive} › ready" if drive else str(READY)
+    return f"Video: {where} › {row['slug']}. Cover and post text: its folder {row['network']}. Then press Mark posted in Lazycow Studio."
+
+
 def ics(post_id: int) -> str:
     """A calendar reminder for one planned post (Outlook, Google Calendar import, phone)."""
     row = next((p for p in posts() if p["id"] == post_id), None)
     if not row or not row["at"]:
         raise KeyError(post_id)
-    start = datetime.fromisoformat(row["at"])
-    if start.tzinfo is None:
-        start = start.astimezone()
-    start = start.astimezone(timezone.utc)
-    end = start + timedelta(minutes=15)
-    fmt = "%Y%m%dT%H%M%SZ"
-    stamp = datetime.now(timezone.utc).strftime(fmt)
-    title = f"Post {row['slug']} on {row['network']}"
-    from studio.config import RANCH, RANCH_BRAND, READY, STUDIO_NAME
+    return _calendar([_event(row, f"Post {row['slug']} on {row['network']}", _files_at(row), alarm=True)])
 
-    drive = RANCH_BRAND.get("driveFolder") if RANCH else None
-    where = f"Drive {drive} › ready" if drive else str(READY)
-    uid = (RANCH and RANCH_BRAND.get("calendarUid")) or "lazycow-post"
-    body = f"Files and post text: {where} › {row['slug']} › {row['network']}. Then press Mark posted in Lazycow Studio."
-    return "\r\n".join([
-        "BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//{STUDIO_NAME}//posting plan//EN", "BEGIN:VEVENT",
-        f"UID:{uid}-{row['id']}@studio.local", f"DTSTAMP:{stamp}", f"DTSTART:{start.strftime(fmt)}", f"DTEND:{end.strftime(fmt)}",
-        f"SUMMARY:{_esc(title)}", f"DESCRIPTION:{_esc(body)}",
-        "BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{_esc(title)}", "TRIGGER:-PT10M", "END:VALARM",
-        "END:VEVENT", "END:VCALENDAR", "",
-    ])
+
+CALENDAR_BACK = timedelta(days=60)  # how long a post that went out stays in the calendar
+
+
+def _headline(slug: str, photos: bool = False) -> str:
+    """A video by its headline, as the pages name it (server/review.mjs reelTitle); its slug when there is no plan. photos: a
+    photo post's subject (studio.stills)."""
+    import json
+
+    from studio.config import PROJECTS
+
+    try:
+        if photos:
+            from studio.stills import _meta
+
+            return str(_meta(slug).get("themeJa") or slug)
+        p = json.loads((PROJECTS / f"{slug.removeprefix('story-')}.json").read_text(encoding="utf-8"))
+        hook = next((b.get("ja") for b in p.get("beats") or [] if b.get("kind") == "hook"), "")
+        return " ".join(str(hook or p.get("title_ja") or slug).split())
+    except (OSError, ValueError, AttributeError, TypeError):
+        return slug
+
+
+def calendar(name: str = "", ja: bool = False, now: datetime | None = None) -> str:
+    """Every booking of this project as one calendar: what is planned, booked, and out in the last weeks. Only the title,
+    the network and the time, since a calendar is often shared. One to post by hand rings ten minutes before."""
+    since = (now or datetime.now(timezone.utc)) - CALENDAR_BACK
+    rows = [r for r in posts() if r["status"] in HELD and r["network"] != "all" and (t := aware(r["at"])) and t >= since]
+    rows.sort(key=lambda r: (aware(r["at"]), r["id"]))
+    titles = {r["slug"]: _headline(str(r["slug"]), bool(known_nets.photo_of(r["network"]))) for r in rows}
+
+    def one(r: dict) -> list[str]:
+        c = known_nets.facts().get(r["network"]) or {}
+        net = (ja and c.get("shortJa")) or c.get("short") or r["network"]
+        hand = r["status"] == "planned"
+        said = ("自分で投稿：" if ja else "Post by hand: ") if hand else ""
+        return _event(r, f"{said}{titles[r['slug']]} · {net}", "", alarm=hand)
+
+    title = _esc(name or ("投稿の予定" if ja else "Posts"))
+    return _calendar([one(r) for r in rows], ["METHOD:PUBLISH", f"NAME:{title}", f"X-WR-CALNAME:{title}", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"])

@@ -31,6 +31,14 @@ export function reelsRoutes(use) {
       m.shots.forEach((s) => { s.assetId = ids[s.path]; });
       return send(res, 200, m);
     }
+    /* A finished reel as an OpenTimelineIO file for DaVinci Resolve, Premiere and others (py/studio/otio.py): clips, in and out, words as markers. */
+    if (req.method === "GET" && url.pathname === "/api/reel/otio") {
+      const slug = url.searchParams.get("slug") || "";
+      if (!SLUG_RX.test(slug)) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      const made = await ask({ cmd: "otio", slug });
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="${slug}.otio"`, "cache-control": "no-store" });
+      return res.end(JSON.stringify(made, null, 1));
+    }
     /* Why reels were sent back in the last `days` (1-365, default 30): counts per one-tap reason, per look, and the
        newest five. Read only; the review queue shows it, and Results can (py/studio/review_actions.py reasons). */
     if (req.method === "GET" && url.pathname === "/api/review/reasons") {

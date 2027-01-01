@@ -79,7 +79,7 @@ Object.assign(I18N.en, {
   "et.chosen": "Music chosen. Apply sound to hear it in the render.", "et.searching": "searching Openverse (CC0 only)…", "et.got": "{n} new for “{q}”",
   "et.alsochanged": "You also changed clips or words: use Save & render (it includes the sound).", "et.colormatch": "Shots are matched in colour. Save & render to apply.",
   "et.wstill": "Words stay still while the voice reads. Save & render to apply.", "et.wlight": "Words light up as the voice reads them. Save & render to apply.",
-  "et.fshow": "Faces show. Save & render to redraw.", "et.fblur": "Faces will be blurred. Save & render to apply.", "et.fxon": "Effects on", "et.fxoff": "Effects off", "et.automusic": "Auto music",
+  "et.fshow": "Faces show. Save & render to redraw.", "et.fblur": "Faces will be blurred. Save & render to apply.", "et.fxon": "Effects on", "et.fxoff": "Effects off", "et.ambon": "Place sound on", "et.amboff": "Place sound off", "et.amb.d": "The clips' own quiet sound goes on under the whole reel, so the sound jumps less at each cut", "et.automusic": "Auto music",
   "et.sndnew": "changed: apply to hear it in the player", "et.sndsame": "the player has this sound", "et.already": "{f} is already in this reel, each file is used once",
   "et.added": "Added {f}. The best 1.5 s is picked when you render.", "et.r.twice": "a file is used twice", "et.r.photos": "too many photos ({n}/{m})",
   "et.r.length": "length {t} s (keep {lo}–{hi} s)", "et.r.long": "a shot over {n} s", "et.r.hook": "no hook in the first 0.5 s",
@@ -112,7 +112,7 @@ Object.assign(I18N.ja, {
   "et.apply": "音を反映", "et.notracks": "まだ曲がありません。下で探せます。", "et.audq": "CC0の曲を英語で探す：calm piano、folk guitar…", "et.findm": "曲を探す", "et.findfx": "効果音を探す", "et.chosen": "曲を選びました。「音を反映」で聴けます。",
   "et.searching": "Openverseを検索中（CC0のみ）…", "et.got": "「{q}」で新しく{n}件", "et.alsochanged": "クリップや文字も変わっています。「保存して書き出し」を使ってください（音も入ります）。", "et.colormatch": "カットの色をそろえます。「保存して書き出し」で反映します。",
   "et.wstill": "読み上げ中も文字は動きません。「保存して書き出し」で反映します。", "et.wlight": "読み上げに合わせて文字が光ります。「保存して書き出し」で反映します。", "et.fshow": "顔をそのまま出します。「保存して書き出し」で描き直します。", "et.fblur": "顔をぼかします。「保存して書き出し」で反映します。",
-  "et.fxon": "効果音あり", "et.fxoff": "効果音なし", "et.automusic": "音楽は自動", "et.sndnew": "変更あり：反映すると聴けます", "et.sndsame": "この音で再生中", "et.already": "{f} はもう入っています（同じファイルは一度だけ）",
+  "et.fxon": "効果音あり", "et.fxoff": "効果音なし", "et.ambon": "現場の音あり", "et.amboff": "現場の音なし", "et.amb.d": "映像に入っている静かな音を、リール全体の下に小さく流します。場面が変わるときに、音が途切れにくくなります", "et.automusic": "音楽は自動", "et.sndnew": "変更あり：反映すると聴けます", "et.sndsame": "この音で再生中", "et.already": "{f} はもう入っています（同じファイルは一度だけ）",
   "et.added": "{f} を入れました。いちばん良い1.5秒は書き出しのときに選びます。", "et.r.twice": "同じファイルを2回使っています", "et.r.photos": "写真が多すぎます（{n}/{m}）", "et.r.length": "長さ{t}秒（{lo}〜{hi}秒に）", "et.r.long": "{n}秒を超えるカットがあります",
   "et.r.hook": "最初の0.5秒に見出しがありません", "et.tiletip": "タイムラインへドラッグ、またはダブルクリックで再生位置に追加", "et.faces": "{n}人写っています：同意が必要", "et.photo": "写真", "et.search": "言葉で探す：夕焼け、料理、人、畑の空撮…", "et.anyseason": "どの季節も",
   "et.event": "イベント（フォルダ）", "et.anyevent": "どのイベントも", "et.shown": "表示中", "et.once": "1回使用", "et.more": "2回以上", "et.nomatch": "当てはまるものがありません。", "et.clips": "{n}クリップ。クリックで移動、並べ替えはタイムラインでドラッグ。",
@@ -546,9 +546,12 @@ document.addEventListener("click", async (e) => {
   } catch (err) { aiTab.err = err.message; }
   aiTab.busy = false; if (ltab === "ai") renderLeft();
 });
+Object.assign(I18N.en, { "otio.get": "For another editor (.otio)", "otio.tip": "The cut list for DaVinci Resolve, Premiere or another editor: your own clips with their in and out points, and the words as markers. Colours, text and sound are not in it." });
+Object.assign(I18N.ja, { "otio.get": "ほかの編集ソフト用（.otio）", "otio.tip": "DaVinci ResolveやPremiereなどで開けるカット表です。元のクリップ、使った範囲、言葉の位置（マーカー）が入ります。色、文字の見た目、音は入りません。" });
 function renderExports() {
   const files = Object.fromEntries((reel.channels || []).map((c) => [c.name, c]));
-  return `<p class="note">${ico("info", "sm")} ${tr("ux2.exp.note")} ${(reel.channels || [])[0]?.dir ? `${tr("ux2.exp.files")} <span class="meta" title="${esc(reel.channels[0].dir)}">${esc(String(reel.channels[0].dir).split(/[\\/]/).filter(Boolean).slice(-2).join(" › "))}</span>` : ""}</p>` +
+  const cut = reel.shots?.[0]?.timelineStart == null ? "" : `<p class="row"><a class="btn" href="/api/reel/otio?slug=${encodeURIComponent(reel.slug)}" download="${esc(reel.slug)}.otio" data-kind="send">${ico("download", "sm")}${tr("otio.get")}</a>${why("otio.tip")}</p>`;
+  return cut + `<p class="note">${ico("info", "sm")} ${tr("ux2.exp.note")} ${(reel.channels || [])[0]?.dir ? `${tr("ux2.exp.files")} <span class="meta" title="${esc(reel.channels[0].dir)}">${esc(String(reel.channels[0].dir).split(/[\\/]/).filter(Boolean).slice(-2).join(" › "))}</span>` : ""}</p>` +
     channelsSpec.channels.map((c) => {
       const got = files[c.id];
       const over = reel.durationSec > c.maxSec;

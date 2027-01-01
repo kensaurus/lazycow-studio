@@ -473,7 +473,7 @@ paths:
                     recipe: { type: [string, "null"] }
                     genre: { type: string, description: "The genre preset an own theme was made from (POST /api/themes/presets/apply); its look and recipe are then the genre's." }
                     music: { type: string, enum: ["off"], description: "A genre that plays the clips' own sound only (just the sound)." }
-                    cut: { type: string, enum: [take, walk, long], description: "The cut the genre makes when Make reels asks for the default short one (one take)." }
+                    cut: { type: string, enum: [take, walk, long], description: "The cut the genre makes when Make reels asks for the default short one (one take; slow shots for the owner's note)." }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Reels and render queue]
@@ -628,9 +628,9 @@ paths:
       description: |
         Reel shapes beyond a headline and two lines, in words true of any small business: myth (a common myth about
         us), before (before you come: a countdown of three things to know), which (which one? two pictures side by
-        side), sound (just the sound: no music, the clips' own sound only), take (one take: two long held shots). Each is a
-        starter theme in English and Japanese plus `make`, what the genre sets on every reel made from it (cut, music,
-        look, recipe, kicker). Saving one is `POST /api/themes/presets/apply`.
+        side), sound (just the sound: no music, the clips' own sound only), take (one take: two long held shots), note (the
+        owner's note: a few first-person words in handwriting over slow shots). Each is a starter theme in English and Japanese plus `make`, what the genre sets on every reel made from it (cut, music,
+        look, recipe, letters, kicker). Saving one is `POST /api/themes/presets/apply`.
       responses:
         "200":
           description: The presets, in the order they are shown.
@@ -644,7 +644,7 @@ paths:
                     items:
                       type: object
                       properties:
-                        id: { type: string, enum: [myth, before, which, sound, take] }
+                        id: { type: string, enum: [myth, before, which, sound, take, note] }
                         kind: { type: object, properties: { en: { type: string }, ja: { type: string } } }
                         about: { type: object, properties: { en: { type: string }, ja: { type: string } } }
                         icon: { type: string }
@@ -655,6 +655,10 @@ paths:
                             music: { type: string, enum: ["off"] }
                             look: { type: string, description: "A picture look of shared/looks.json (which: split)." }
                             recipe: { type: string, description: "A word recipe (before: countdown)." }
+                            typeKit: { type: string, description: "The letters, of shared/type-kits.json (note: journal, handwriting)." }
+                            palette: { type: string, description: "Their colours (note: paper)." }
+                            motion: { type: string, description: "How they arrive (note: type, letter by letter)." }
+                            words: { type: string, enum: [own], description: "The reel says the theme's own lines as they are written, not fresh ones from the word bank (note)." }
                             kicker: { type: object, properties: { en: { type: string }, ja: { type: string } }, description: "A small label over the opening shot." }
                         theme: { type: object, description: "title, hook and lines {en, ja}; shots (English) and shotsJa; tags; style." }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -676,11 +680,11 @@ paths:
               type: object
               required: [id]
               properties:
-                id: { type: string, enum: [myth, before, which, sound, take] }
+                id: { type: string, enum: [myth, before, which, sound, take, note] }
                 key: { type: string, pattern: "^[a-z][a-z0-9-]{0,23}$", description: "The theme key; leave out for the preset's id (with -2, -3 ... when taken)." }
                 lang: { type: string, enum: [en, ja], default: en, description: "The page's language: its words go in the first box (Japanese pages keep English as the second)." }
       responses:
-        "200": { description: "{key, theme (as saved), genre: {preset, cut?, music?, look?, recipe?, kicker?}}", content: { application/json: { schema: { type: object } } } }
+        "200": { description: "{key, theme (as saved), genre: {preset, cut?, music?, look?, recipe?, typeKit?, palette?, motion?, kicker?}}", content: { application/json: { schema: { type: object } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/themes/fit:
@@ -831,7 +835,7 @@ paths:
                 kind: { type: string, enum: [auto, none, advert, product, review, event, behind, news, explainer, teaching, language, recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music, dj, relax, beforeafter], default: auto, description: "The kind of video (shared/video-kinds.json): it decides the parts left open or on auto (cut, format, sound, text, mood, arc, treatments). auto = the project's own kinds take turns (GET /api/kinds); none = no kind. An unknown value is a 400." }
                 cut: { type: string, enum: [short, long, walk, take, auto], description: "Left out: the kind of video decides, and without one it is short. auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
                 vary: { type: boolean, default: true }
-                learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts; about 30 % of steered reels try something new." }
+                learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts on the network that steers; about 30 % of steered reels try one new thing: a look, a headline pattern or a length." }
                 mood: { type: string, enum: [calm, steady, lively], description: "The pace of every short reel's cuts and the tempo of its track (a field report keeps its own calm pace). Left out: each reel draws one (the least seen lately; past 15 measured posts, what worked gets a lead). An unknown value is a 400." }
                 arc: { type: string, enum: [build, settle, pulse, even], description: "How a short reel's shot lengths move: build = shorter towards the end, settle = quick then long, pulse = short and long in turn, even. Every arc opens on a short hook shot and ends on a held shot. Left out: drawn. The project keeps mood, arc and arcWhy." }
                 format: { type: string, enum: [auto, none, countdown, timeline, pov, report], description: "What kind of reel each one is (py/studio/premise.py), from the recipes that work on any footage. auto = drawn per reel against what was seen around now; a value asks for it; left out = none. A preset recipe wins. One the footage cannot carry (a day with shots from fewer than three times of day, a field report without one capture day, a countdown with fewer than two lines) falls back to none, and made.premise.fellBack says why. An unknown value is a 400." }
@@ -1555,7 +1559,12 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SlugBody" }
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                ambience: { type: boolean, description: "One quiet stretch of the clips' own sound under the whole reel, so the sound jumps less at each cut: on or off. Left out: as the reel has it (on in reels made since January 2027). Nothing is added when no clip has an even stretch worth hearing." }
       responses:
         "200": { $ref: "#/components/responses/JobView" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -1746,6 +1755,20 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # ---------------------------------------------------------------- Editing
+  /api/reel/otio:
+    get:
+      tags: [Editing]
+      operationId: getReelTimeline
+      summary: A finished reel as an OpenTimelineIO file (.otio) for DaVinci Resolve, Premiere and other editors. Each clip's own file, its in and out point and speed, and the words as markers. Not for a drawn explainer.
+      parameters:
+        - { $ref: "#/components/parameters/SlugQuery" }
+      responses:
+        "200":
+          description: "The file (attachment): a Timeline.1 of the OpenTimelineIO format."
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
   /api/reel:
     get:
       tags: [Editing]
@@ -1803,7 +1826,7 @@ paths:
                   made:
                     type: [object, "null"]
                     additionalProperties: true
-                    description: "Who made the reel and why it looks this way (reels made from 24 Nov on; null before): by (auto = the studio by itself from new footage, person), at (ISO), steer {mode: learned | explore | random | theme, why (EN), whyJa, picks {look, style}}."
+                    description: "Who made the reel and why it looks this way (reels made from 24 Nov on; null before): by (auto = the studio by itself from new footage, person), at (ISO), steer {mode: learned | explore | random | theme, why (EN), whyJa, picks {look, style, or the hook or length it tried}}."
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /api/project:
@@ -3384,6 +3407,7 @@ paths:
                 network: { type: string, pattern: "^[a-z-]+$", example: facebook }
                 at: { $ref: "#/components/schemas/LocalTime" }
                 id: { type: integer, description: A planned post in the posting log that this fulfils. }
+                three: { type: boolean, default: false, description: "network instagram-story only: send the Story in three parts, as one video: the reel's cover for 2.5 seconds, the reel, its last picture for 3. The reel may be 54 seconds at most." }
       responses:
         "200": { $ref: "#/components/responses/JobView" }
         "400": { $ref: "#/components/responses/BadRequest" }
@@ -4082,7 +4106,7 @@ paths:
       tags: [Other videos]
       operationId: listStills
       summary: Photo posts made so far (carousels and their Story), newest first, with the running make job if any.
-      description: "Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). storyFailed is {id, at, why, maybe}: with maybe true nobody could tell whether Instagram has the Story; POST /api/posts/done {id} says it is out. templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts."
+      description: "Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). lookWhy {en, ja} says in a few words why its look was drawn: with 3 or more measured Stories a look is drawn up to twice or half as often, and one not used for two rounds comes first (left out when a look, a format or a seed was asked for). storyFailed is {id, at, why, maybe}: with maybe true nobody could tell whether Instagram has the Story; POST /api/posts/done {id} says it is out. templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts."
       responses:
         "200": { description: "{sets: [...], looks: [...], templates: {styles, themes, formats}, job: {...} | null}" }
   /api/stills/make:
@@ -4377,10 +4401,28 @@ paths:
       summary: One file of a photo post — a 1080x1350 slide (a Story format's 1080x1920 frame), a sticker guide, the whole strip, or the 1080x1920 Story.
       parameters:
         - { name: id, in: query, required: true, schema: { type: string } }
-        - { name: f, in: query, required: true, schema: { type: string, pattern: "^((slide-\\d{2}|guide-\\d{2}|strip|story)\\.jpg|story\\.mp4)$" } }
+        - { name: f, in: query, required: true, schema: { type: string, pattern: "^((slide-\\d{2}|guide-\\d{2}|xiaohongshu-\\d{2}|nap-camp-\\d{2}|strip|story)\\.jpg|story\\.mp4|(xiaohongshu|nap-camp)\\.zip)$" } }
       responses:
-        "200": { description: The JPEG. }
+        "200": { description: "The file: a JPEG, story.mp4, or a zip of an export." }
         "404": { description: No such set or file. }
+  /api/stills/export:
+    post:
+      tags: [Other videos]
+      operationId: exportStills
+      summary: Make a photo post's pictures in another network's size, to download and post by hand. Nothing is sent. Get them with /api/stills/file (f is a name from files, or zip).
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, size]
+              properties:
+                id: { type: string }
+                size: { type: string, enum: [xiaohongshu, nap-camp], description: "xiaohongshu: every slide at 3:4 (1080x1440), nothing cut off. nap-camp: the set's own photos without words at 3:2 (up to 1920x1280, at most 5 MB each), for a campsite's page on Nap camp." }
+      responses:
+        "200": { description: "{set, size, files, zip, folder, missing, small}; missing = photos not on this computer now, small = photos too small for it" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: "Cannot be made, with the reason (e.g. a 9:16 Story has no 3:4 slides)" }
   /api/stills/approve:
     post:
       tags: [Other videos]
@@ -4404,15 +4446,28 @@ paths:
       responses:
         "200": { description: "The job; its result is {posted: true, at, url, id}" }
         "409": { description: "A Story is already being sent" }
+  /api/stills/post:
+    post:
+      tags: [Other videos]
+      operationId: postStillsPhotos
+      summary: Post a photo post now as one post with every slide, on the Facebook Page or Bluesky. The files go straight to the network, each with its alt text. Once per set and network. Starts a job (slug stills-post); 409 while one is sending.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [id, network], properties: { id: { type: string }, network: { type: string, enum: [facebook, bluesky] }, force: { type: boolean, description: "Send it although a slide shows someone's face" } } }
+      responses:
+        "200": { description: "The job; its result is {posted: true, at, url, id, network}, or {error, code: faces | refused} when nothing was sent" }
+        "400": { description: "Not a photo post's id, or a network other than facebook and bluesky" }
+        "409": { description: "A photo post is already being sent" }
   /api/stills/schedule:
     post:
       tags: [Other videos]
       operationId: scheduleStillsStory
-      summary: Book a photo post as an Instagram Story; the studio sends it at its time (one a day, at the next free lunchtime unless `at` is given). A slide with a face is refused unless force is true.
+      summary: Book a photo post as an Instagram Story, or with `network` as one post with every slide on the Facebook Page or Bluesky; the studio sends it at its time (one a day, at the next free lunchtime unless `at` is given). A slide with a face is refused unless force is true.
       requestBody:
         content:
           application/json:
-            schema: { type: object, required: [id], properties: { id: { type: string }, at: { type: string, description: "ISO time with offset" }, force: { type: boolean } } }
+            schema: { type: object, required: [id], properties: { id: { type: string }, network: { type: string, enum: [facebook, bluesky], description: "Leave out for an Instagram Story" }, at: { type: string, description: "ISO time with offset" }, force: { type: boolean } } }
       responses:
         "200": { description: "{queued: true, id, at, set}" }
         "400": { description: "{error, code: refused}: already posted or booked, not connected, or a time too soon" }
@@ -4421,11 +4476,11 @@ paths:
     post:
       tags: [Other videos]
       operationId: unscheduleStillsStory
-      summary: Take a booked photo Story back before it goes.
+      summary: Take a booked photo post back before it goes (its Story, or with `network` its post there).
       requestBody:
         content:
           application/json:
-            schema: { type: object, required: [id], properties: { id: { type: string } } }
+            schema: { type: object, required: [id], properties: { id: { type: string }, network: { type: string, enum: [facebook, bluesky], description: "Leave out for its Instagram Story" } } }
       responses:
         "200": { description: "{unbooked: n, set}" }
   /api/stills/delete:
@@ -4827,9 +4882,11 @@ paths:
     get:
       tags: [Posting log]
       operationId: getPostReminder
-      summary: A calendar reminder (.ics) for one planned post.
+      summary: A calendar reminder (.ics) for one planned post (id), or every booking of the project in one file (all=1).
       parameters:
-        - { name: id, in: query, required: true, schema: { type: integer } }
+        - { name: id, in: query, schema: { type: integer }, description: The post. Needed unless all=1. }
+        - { name: all, in: query, schema: { type: string, enum: ["1"] }, description: Every booking, and what went out in the last 60 days. }
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja] }, description: The language of the few words in it, with all=1. }
       responses:
         "200":
           description: The calendar file (attachment).
@@ -4838,6 +4895,62 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/posts/fits:
+    get:
+      tags: [Posting log]
+      operationId: willItPost
+      summary: Will it post? One video's length, shape, size, words and hashtags beside what a network takes, with one sentence on what to change. Reads only.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { type: string } }
+        - { name: network, in: query, schema: { type: string }, description: "One network. Left out: every network the video has files for, as {slug, networks: [...]}." }
+      responses:
+        "200":
+          description: The checks.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/WillItPost" }
+                  - { type: object, properties: { slug: { type: string }, networks: { type: array, items: { $ref: "#/components/schemas/WillItPost" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/posts/calendar:
+    get:
+      tags: [Posting log]
+      operationId: getCalendarAddress
+      summary: Is there a calendar address for this place (the studio's own computer, or the paired device that asks), and since when. Never the address itself.
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarAddress" }
+        "409": { $ref: "#/components/responses/CodedError" }
+    post:
+      tags: [Posting log]
+      operationId: setCalendarAddress
+      summary: Make a private address for a calendar app (on true; the one before stops working), or end it (on false). The address is in this answer only. Whoever has it can read titles, networks and times.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: ["on"]
+              properties:
+                "on": { type: boolean }
+                lang: { type: string, enum: [en, ja], default: en }
+      responses:
+        "200":
+          description: The state, with url when one was made.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarAddress" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/CodedError" }
 
   # ---------------------------------------------------------------- YouTube
   /api/youtube:
@@ -5580,6 +5693,7 @@ paths:
                 topic: { type: [string, "null"], maxLength: 120 }
                 days: { type: [integer, "null"], minimum: 1, maximum: 365, default: 30 }
                 fresh: { type: boolean }
+                own: { type: boolean, description: "true: only the angles from the studio's own footage. Nothing is searched: no key, no credits." }
       responses:
         "200":
           description: Ideas (docs/research-api.md).
@@ -5596,7 +5710,7 @@ paths:
                       items: { type: array, items: { type: object, additionalProperties: true } }
                       hashtags: { type: array, items: { type: object, properties: { tag: { type: string }, count: { type: integer } } } }
                       keywords: { type: array, items: { type: object, properties: { word: { type: string }, count: { type: integer } } } }
-                      angles: { type: array, items: { type: object, additionalProperties: true } }
+                      angles: { type: array, description: "from: ai | template | own. An own angle names its footage [{id, file, day, thumb}], its kind (last-year | never) and its Japanese words (titleJa, whyJa).", items: { type: object, additionalProperties: true } }
         default: { $ref: "#/components/responses/ResearchError" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/research/site-check:
@@ -6425,6 +6539,7 @@ paths:
                   headline: { type: string }
                   worked: { type: array, items: { type: object, additionalProperties: true } }
                   didnt: { type: array, items: { type: object, additionalProperties: true } }
+                  steer: { type: object, additionalProperties: true, description: "All networks only: whose numbers steer new reels {network, name, measured, needed}. Its own posts are counted, not those of every network together." }
                   hints: { type: array, description: Choices that lean one way but are not proven (under 90 % sure). Not findings., items: { type: object, additionalProperties: true } }
                   features: { type: object, additionalProperties: true }
                   sentences: { type: array, items: { type: string } }
@@ -8291,6 +8406,20 @@ paths:
         "304": { description: Not modified (ETag). }
         "403": { description: "Not loopback or cross-site (JSON), or outside the studio folders (text/plain)." }
         "404": { $ref: "#/components/responses/PlainNotFound" }
+  /calendar/{key}.ics:
+    get:
+      tags: [Posting log]
+      operationId: getCalendar
+      summary: The bookings as a calendar that a calendar app reads again and again. The key stands in the address, so no token or cookie is asked. POST /api/posts/calendar makes one.
+      security: []
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The calendar.
+          content:
+            text/calendar: { schema: { type: string } }
+        "404": { description: The address is not in use (any more). }
   /share/{token}/{name}:
     get:
       tags: [Files]
@@ -8658,6 +8787,32 @@ components:
           type: [object, "null"]
           description: The last try, also one that failed (ok false, with the reason in error).
           properties: { ok: { type: boolean }, at: { type: string, format: date-time }, error: { type: string }, file: { type: string } }
+    WillItPost:
+      type: object
+      properties:
+        slug: { type: string }
+        network: { type: string }
+        name: { type: string }
+        ok: { type: [boolean, "null"], description: "true: it fits. false: the network refuses, cuts or ignores something. null: it goes out, and would do better otherwise." }
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, enum: [file, unread, short, long, asshort, shape, size, title, words, tags] }
+              ok: { type: [boolean, "null"] }
+              n: { description: What the video has. }
+              max: { type: [number, "null"], description: What the network takes. }
+              say: { type: string, description: What to change. Empty when it fits. }
+        read: { type: [string, "null"], description: The day the limits were read on the network's own pages. }
+        from: { type: array, items: { type: string }, description: Those pages. Empty when no limit of this network was checked. }
+    CalendarAddress:
+      type: object
+      required: ["on"]
+      properties:
+        "on": { type: boolean }
+        made: { type: [string, "null"], format: date-time }
+        url: { type: string, description: "Only in the answer that makes it: http://127.0.0.1:<port>/calendar/<key>.ics, or the https address of a paired device." }
     Anywhere:
       type: object
       properties:

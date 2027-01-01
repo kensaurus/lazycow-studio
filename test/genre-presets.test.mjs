@@ -21,8 +21,8 @@ const server = serverSource();
 const spec = read("docs/openapi.yaml");
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 
-test("five genres, each a theme the editor would save, in English and Japanese", () => {
-  assert.deepEqual(presets.map((p) => p.id), ["myth", "before", "which", "sound", "take"]);
+test("six genres, each a theme the editor would save, in English and Japanese", () => {
+  assert.deepEqual(presets.map((p) => p.id), ["myth", "before", "which", "sound", "take", "note"]);
   for (const p of presets) {
     const t = p.theme, where = p.id;
     assert.match(p.id, /^[a-z][a-z0-9-]{0,23}$/);
@@ -38,10 +38,12 @@ test("five genres, each a theme the editor would save, in English and Japanese",
     assert.ok(t.shots.every((x) => !JA.test(x)) && t.shotsJa.every((x) => JA.test(x)), `${where}: shot languages`);
     for (const x of t.tags) assert.match(x, /^#\S+$/);
     assert.ok(["column", "centre", "lower", "split"].includes(t.style), `${where}: style`);
+    assert.ok(read("server/editor.html").includes(`<symbol id="i-${p.icon}"`), `${where}: the page draws the icon ${p.icon}`);
   }
   const make = Object.fromEntries(presets.map((p) => [p.id, p.make]));
   assert.equal(make.sound.music, "off", "just the sound plays no music");
   assert.equal(make.take.cut, "take", "one take is the one-take cut");
+  assert.equal(make.note.typeKit, "journal", "the owner's note is handwritten");
 });
 
 test("the presets name no one's business, no price and no ranch word, and go out with the public repository", async () => {
@@ -99,7 +101,7 @@ test("the MCP server's inlined preset ids are the file's (the npm package has no
 
 test("docs/openapi.yaml documents both routes with the presets' ids", () => {
   for (const op of ["listGenrePresets", "applyGenrePreset"]) assert.match(spec, new RegExp(`operationId: ${op}\\n`));
-  const ids = [...spec.matchAll(/id: \{ type: string, enum: \[([^\]]+)\] \}/g)].map((m) => m[1].split(",").map((s) => s.trim()));
+  const ids = [...spec.matchAll(/id: \{ type: string, enum: \[([^\]]+)\] \}/g)].map((m) => m[1].split(",").map((s) => s.trim())).filter((list) => list.includes(presets[0].id));  // other lists of ids are in there too
   assert.ok(ids.length >= 2);
   for (const list of ids) assert.deepEqual(list, presets.map((p) => p.id));
 });

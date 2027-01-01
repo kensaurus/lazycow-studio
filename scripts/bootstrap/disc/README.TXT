@@ -57,8 +57,9 @@
            is new. It is our installer; you can read every line
            of it in  scripts\bootstrap\windows.ps1 .
 
-  STEP 4.  A BLUE SETUP SCREEN appears. Very 1997. Very good.
-           It asks two questions (press Enter to accept the
+  STEP 4.  Windows: press the one button, SET IT UP. It asks nothing.
+           Mac: a BLUE SETUP SCREEN appears. Very 1997. Very good.
+           It asks two questions (press Return to accept the
            suggestion):
              - where the studio keeps what it makes
              - where your photos and videos are
@@ -93,8 +94,10 @@
 ---------------------------------------------------------------------
 
   * Something went wrong during setup?
-    Double-click Start Lazycow again. It carries on where it
-    stopped. The full story is in
+    Press Try again, or double-click Start Lazycow again. It
+    carries on where it stopped. Need help? "Copy the report"
+    puts everything a helper needs on your clipboard, without
+    your user name. The full story is in
         %LOCALAPPDATA%\Lazycow\setup.log
     (Mac: ~/Library/Application Support/Lazycow/setup.log)
 
@@ -145,8 +148,9 @@
   ステップ3  「WindowsによってPCが保護されました」と出たら、
              「詳細情報」>「実行」。インターネットから来た新しい
              ファイルだという意味です。
-  ステップ4  青いセットアップ画面で、保存先とあなたの写真・動画の
-             場所を答えます（Enter でおすすめのまま）。
+  ステップ4  Windows：「はじめる」を押すだけ。質問はありません。
+             Mac：青いセットアップ画面で、保存先と写真・動画の
+             場所を答えます（return でおすすめのまま）。
              ffmpeg（動画エンジン）のダウンロードは Y で。
   ステップ5  10〜30分待ちます。ファイルはすべて指紋（SHA-256）を
              確認してから使います。管理者のパスワードは不要です。

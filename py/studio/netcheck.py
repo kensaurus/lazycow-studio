@@ -62,7 +62,7 @@ FB_PERMS = {
     "business_management": ("find a Page kept in a business portfolio", False),
 }
 STUDIO_NETS = ("youtube", "facebook", "instagram-story", "photo-story", "bluesky")  # those with a check of their own, below
-NAMES = {n: c["name"] if n in ("instagram-story", "photo-story") else c["short"] for n, c in networks.BUILT_IN.items()}
+NAMES = {n: c["name"] if n == "instagram-story" or c.get("photo") else c["short"] for n, c in networks.BUILT_IN.items()}
 FAIL_DAYS = 14
 IN_USE_DAYS = 30
 # Networks the owner's Chrome posts to (server/autoplan.mjs CHROME_NETS, plus the ones the helper fills in): a network
@@ -368,7 +368,8 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
     asked = {n for n in (req.get("nets") or []) if isinstance(n, str) and re.fullmatch(r"[a-z0-9-]{1,40}", n)}
     nets = used | asked
     # A photo post's Story goes out through the same Instagram account as a reel's (studio.stills, publish.py), not Chrome.
-    runners = {"youtube": _yt_checks, "facebook": _fb_checks, "instagram-story": _ig_checks, "photo-story": _ig_checks, "bluesky": _bsky_checks}
+    runners = {"youtube": _yt_checks, "facebook": _fb_checks, "instagram-story": _ig_checks, "photo-story": _ig_checks, "bluesky": _bsky_checks,
+               "photo-facebook": _fb_checks, "photo-bluesky": _bsky_checks}
     runners |= {n: (lambda n=n: _own_check(n)) for n in networks.sent_by("studio") if n not in runners and n != "instagram"}
     by_hand = {n for n in HAND_UNTIL if not _sent_here(n)}
     out = []

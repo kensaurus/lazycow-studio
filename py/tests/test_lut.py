@@ -111,6 +111,18 @@ def test_filter_path_escapes_the_drive_colon_like_sphere():
         assert lut.filter_path(Path("C:\\data\\x.cube")) == "C\\:/data/x.cube"
 
 
+@pytest.mark.parametrize("name", ["plain", "O'Brien", "健二 [2026], b; c"])
+def test_ffmpeg_opens_a_preset_in_a_folder_of_any_name(tmp_path, name):
+    """1 Jan 2027: in C:/Users/O'Brien every look with a colour preset failed."""
+    cube = tmp_path / name / "x.cube"
+    cube.parent.mkdir()
+    cube.write_text("LUT_3D_SIZE 2\n" + "".join(f"{r} {g} {b}\n" for b in (0, 1) for g in (0, 1) for r in (0, 1)))
+    done = subprocess.run([lut.ffmpeg_bin(), "-v", "error", "-f", "lavfi", "-i", "testsrc=s=64x36:d=0.1", "-vf",
+                           f"lut3d=file='{lut.filter_path(cube)}':interp=tetrahedral,scale=32:-2", "-f", "null", "-"],
+                          capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert done.returncode == 0, done.stderr[-300:]
+
+
 def test_filter_string(cache):
     f = lut.filter("teal-amber", 0.6)
     p = lut.path("teal-amber", 0.6)

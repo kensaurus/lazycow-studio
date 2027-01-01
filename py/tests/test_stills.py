@@ -1,5 +1,6 @@
 """Photo posts (studio.stills): exact slides, words that pass the copy rules, captions that fit each network, and files
 the server may send only from inside a set's folder. The drawing itself (Remotion) is checked by eye and by the live run."""
+import random
 import json
 
 import pytest
@@ -46,6 +47,25 @@ def test_captions_fit_each_network(theme):
         assert len(c["threads"]) <= 500
         assert len(c["instagram"]) <= 2200
         assert c["instagram"].count("#") <= 8  # more than a few tags reads as spam
+
+
+def test_another_business_never_says_the_ranchs_words(monkeypatch):
+    """Bluesky posts of a cafe were tagged as camping, and its Instagram text could name the ranch's arrival days."""
+    from studio import brand, config
+
+    th = {**stills.themes()[0], "tags": ["#coffee", "#latte", "#cafe"]}
+    st = stills.styles()[0]
+    for ranch in (True, False):
+        monkeypatch.setattr(config, "RANCH", ranch)
+        monkeypatch.setattr(brand, "brand", lambda: {"name": "Cafe Kumo", "tags": ["#cafekumo"], "link": "https://cafe-kumo.example"})
+        sets = [stills.captions(th, st, st["panels"], random.Random(k)) for k in range(30)]
+        assert any(stills.RANCH_BOOK in c["instagram"] for c in sets) is ranch
+        assert all((stills.RANCH_TAG in c["bluesky"]) is ranch for c in sets)
+    old = {"captions": {"bluesky": "hook\nhttps://a.example\n#キャンプ #coffee", "instagram": f"hook\n{stills.RANCH_BOOK}\n\n#coffee"}}
+    caps = stills._own_words(old)["captions"]
+    assert caps == {"bluesky": "hook\nhttps://a.example\n#coffee", "instagram": "hook\n\n#coffee"}
+    camp = {"captions": {"bluesky": "hook\n#キャンプ #tent", "instagram": "hook\n#キャンプ #tent"}}
+    assert stills._own_words(camp)["captions"]["bluesky"] == "hook\n#キャンプ #tent", "a campsite's own tag stays"
 
 
 def test_every_look_names_a_known_count_of_slides_and_photos():
@@ -359,3 +379,81 @@ def test_a_stopped_runs_half_made_folders_are_cleared(tmp_path, monkeypatch):
     (tmp_path / "1216-104530-02-riso-food" / "meta.json").write_text("{}", encoding="utf-8")
     assert stills.clear_half_made() == 1
     assert sorted(p.name for p in tmp_path.iterdir()) == ["1216-104530-02-riso-food", "_bundle", "_pub", "my-own-folder"]
+
+
+# ---------- BL-096: the next carousels lean towards the looks whose Stories reached more people ----------
+
+def _stories(**looks):
+    """look_results() of sets with these reaches: {look: [reach, ...]}."""
+    return stills.look_results([{"style": k, "storyResult": {"reach": r, "views": r + 5}} for k, rs in looks.items() for r in rs])
+
+
+def _first(results, before=(), n=10, tries=300):
+    """How often each look is among the n of a batch, over many draws."""
+    import random
+    from collections import Counter
+
+    return Counter(st["id"] for s in range(tries) for st, _ in stills._plan(n, None, None, random.Random(s), None, results, before))
+
+
+def test_a_look_is_only_leaned_on_from_three_stories():
+    got = stills.look_leans(_stories(pano=[90, 90], film=[30, 30, 30]))
+    assert set(got) == {"film"}, "two Stories steer nothing"
+    assert 0.5 <= got["film"]["weight"] < 1 and got["film"]["usual"] == 54
+    assert stills.look_leans([]) == {}
+    views = {"style": "riso", "stories": 5, "reach": 0.0, "views": 900.0, "profile_visits": 0.0}
+    assert set(stills.look_leans([*_stories(film=[30, 30, 30]), views])) == {"film"}, "views are not compared with people reached"
+    assert stills.look_leans([views])["riso"]["people"] is False
+
+
+def test_better_looks_come_up_more_often_and_weak_ones_stay_in_the_mix():
+    plain, leaning = _first([]), _first(_stories(pano=[200] * 4, film=[10] * 4, riso=[60] * 4))
+    assert leaning["pano"] > plain["pano"] * 1.3 and leaning["film"] < plain["film"] * 0.8
+    assert leaning["film"] > 30, "a weak look is drawn less often, not dropped"
+    assert set(leaning) == set(plain)
+
+
+def test_a_look_nobody_drew_for_two_rounds_comes_first_whatever_its_numbers():
+    ids = [s["id"] for s in stills.styles()]
+    before = [i for i in ids if i != "film"] * 3
+    assert stills.looks_due(ids, before) == {"film"}
+    assert stills.looks_due(ids, before[:10]) == set(), "too few sets to say a look was left out"
+    assert _first(_stories(film=[5] * 4, pano=[200] * 4), before, n=2, tries=50)["film"] == 50
+
+
+def test_a_batch_never_opens_on_the_look_of_the_set_before():
+    import random
+
+    results = _stories(pano=[200] * 6, film=[10] * 4)
+    firsts = {stills._plan(3, None, None, random.Random(s), None, results, ["pano"])[0][0]["id"] for s in range(200)}
+    assert "pano" not in firsts and len(firsts) > 5
+
+
+def test_the_reason_is_a_count_and_an_average_in_both_languages():
+    results = _stories(pano=[200] * 4, film=[10] * 4, riso=[60])
+    why = {k: stills.look_why(k, results, {"dump"}) for k in ("pano", "film", "riso", "zine", "dump")}
+    assert why["pano"]["en"].startswith("Picked more often: 200 people reached on average, 100 is usual") and "200人" in why["pano"]["ja"]
+    assert why["film"]["en"].startswith("Picked less often, still in the mix: 10 ")
+    assert why["riso"]["en"] == "Trying it out: 1 of 3 Stories measured." and "0 of 3" in why["zine"]["en"]
+    assert why["dump"]["en"] == "Its turn: not used for a while."
+    assert all(w["en"] and w["ja"] and len(w["en"]) < 90 for w in why.values())
+
+
+def test_make_hands_the_story_numbers_to_the_plan_but_a_seed_draws_the_same_again(tmp_path, monkeypatch):
+    earlier = [{"id": f"s{i}", "style": "pano", "storyResult": {"reach": 80}} for i in range(3)] + [{"id": "f", "style": "story-poll", "format": "poll"}]
+    seen = []
+    real = stills._plan
+    monkeypatch.setattr(stills, "OUT", tmp_path / "stills")
+    monkeypatch.setattr(stills, "PUB", tmp_path / "pub")
+    monkeypatch.setattr(stills, "_fonts", lambda: None)
+    monkeypatch.setattr(stills, "list_sets", lambda: earlier)
+    monkeypatch.setattr(stills, "fitting_themes", stills.themes)
+    monkeypatch.setattr(stills, "pick_photos", lambda *a, **k: [])  # no photo: nothing is drawn, only planned
+    monkeypatch.setattr(stills, "_plan", lambda *a: seen.append(a[5:]) or real(*a))
+    (tmp_path / "stills").mkdir()
+    assert stills.make(2)["made"] == []
+    results, before = seen[0]
+    assert results[0]["style"] == "pano" and results[0]["stories"] == 3 and before == ["pano"] * 3, "a Story format is no look"
+    stills.make(2, seed=5)
+    stills.make(2, style="film")
+    assert seen[1] == ([], []) and seen[2] == ([], [])

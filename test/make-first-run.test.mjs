@@ -129,7 +129,7 @@ test("What to film shows the Japanese words on the Japanese page wherever it is 
   assert.equal(raw, 0, "every place reads it through mkNeed");
 });
 
-test("Home's starters: mkStarterStories() is in the page, in the page's language, and its ids are the gallery's (BL-131)", () => {
+test("Home's starters: mkStarterStories() is in the page, in the page's language, and its ids are the gallery's (BL-131)", async () => {
   const src = /\nfunction mkStarterStories\(\) \{[\s\S]*?\n\}\n/.exec(html)?.[0];
   const line = /\nfunction mkLine\(text, L\) \{.*\}\n/.exec(html)?.[0];
   assert.ok(src && line, "mkStarterStories() is defined in the assembled page");
@@ -145,7 +145,18 @@ test("Home's starters: mkStarterStories() is in the page, in the page's language
     }
   }
   // A [data-starter] press outside the gallery applies that story; the gallery's own card applies the same id.
-  assert.match(html, /const a = e\.target\.closest\?\.\("\[data-starter\]"\);\s*if \(a && !a\.closest\("\.mk-stories"\)\) mkStarterGo\(a\.dataset\.starter\);/);
+  const at = html.indexOf('const a = e.target.closest?.("[data-starter]");');
+  const press = html.slice(html.lastIndexOf("(e) => {", at), html.indexOf("\n}, true);", at) + 2);
+  const run = (page, reels, started) => {
+    const log = [], a = { dataset: { starter: "cafe" }, closest: () => null };
+    const go = new Function("page", "overview", "log", "started", `let fjGo = 0, autoWaiting = 0; const overviewLoaded = true, renderHome = () => log.push("draw"), fjStop = () => log.push("make page");
+      const mkStarterGo = async (id) => { log.push(id); if (started) autoWaiting = 1; }; return ${press};`)(page, { reels }, log, started);
+    go({ target: { closest: () => a }, preventDefault: () => log.push("stay"), stopPropagation: () => {} });
+    return new Promise((ok) => setTimeout(() => ok(log), 0));
+  };
+  assert.deepEqual(await run("home", [], true), ["stay", "draw", "cafe"], "the first reel: Today stays");
+  assert.deepEqual(await run("home", [], false), ["stay", "draw", "cafe", "make page"], "nothing could start: Make reels says why");
+  assert.deepEqual(await run("home", [{ slug: "a" }], true), ["cafe"], "later ones open Make reels, as the link says");
   assert.match(html, /async function mkStarterGo\(id\) \{[\s\S]*?return mkUseStory\(id\);/);
   assert.match(html, /data-mkstory="\$\{esc\(s\.id\)\}"/);
 });

@@ -248,6 +248,7 @@ def main() -> None:
     gp.add_argument("--answer", default="", choices=["", "here", "away", "ask"], help="place: were these taken at the home place?")
     gp.add_argument("--code", default=None)
     gp.add_argument("--state", default=None)
+    gp.add_argument("--port", default=None, help="auth-url: the studio's port (the sign-in comes back to it)")
 
     pst = sub.add_parser("posts", help="the posting log: plans, reminders, what went out")
     pst.add_argument("action", choices=["list", "plan", "done", "drop", "ics", "skip", "unskip", "stop"])
@@ -266,21 +267,24 @@ def main() -> None:
     pub.add_argument("network", nargs="?", default=None)
     pub.add_argument("--at", default=None)
     pub.add_argument("--id", type=int, default=None)
+    pub.add_argument("--three", choices=["on", "off"], default=None, help="an Instagram Story in three parts: the cover, the reel, its last picture")
     pub.add_argument("--due", action="store_true")
     pub.add_argument("--stories", action="store_true", help="queue an Instagram Story beside every booked YouTube reel")
     pub.add_argument("--replace", type=int, default=None, help="swap this booking for the reel's current render")
     pub.add_argument("--unbook", type=int, default=None, help="take this Facebook booking back, nothing in its place (row kept as dropped)")
 
     stl = sub.add_parser("stills", help="photo posts: carousels and a Story from the footage's photos, in the looks of shared/post-templates.json")
-    stl.add_argument("action", choices=["make", "list", "delete", "approve", "story", "schedule", "unschedule"])
+    stl.add_argument("action", choices=["make", "list", "delete", "approve", "story", "post", "schedule", "unschedule", "export"])
     stl.add_argument("id", nargs="?", default=None, help="delete: the set's id")
+    stl.add_argument("--size", default="xiaohongshu", help="export: xiaohongshu (the slides at 3:4) or nap-camp (the set's plain photos at 3:2)")
     stl.add_argument("--n", type=int, default=10)
     stl.add_argument("--style", default=None)
     stl.add_argument("--theme", default=None)
     stl.add_argument("--seed", type=int, default=None)
     stl.add_argument("--format", default=None, help="make: a Story format of shared/story-formats.json (poll, quiz, sequence, ...) instead of a carousel")
     stl.add_argument("--at", default=None, help="schedule: when (ISO with offset); default the next free lunchtime")
-    stl.add_argument("--force", action="store_true", help="schedule: book it although a slide shows a face")
+    stl.add_argument("--to", default=None, choices=["facebook", "bluesky"], help="post, schedule, unschedule: one post with every slide there (without it, schedule books an Instagram Story)")
+    stl.add_argument("--force", action="store_true", help="post, schedule: do it although a slide shows a face")
 
     extra = sub.add_parser("extras")
     extra.add_argument("name", choices=["mask", "parallax", "takeout", "upscale", "beats", "gap"])
@@ -308,12 +312,22 @@ def main() -> None:
                 "formats": [[f["id"], f["en"], f["ja"], (f.get("sticker") or {}).get("kind")] for f in stills.story_formats()]}}, ensure_ascii=False))
         elif args.action == "approve":
             print("RESULT " + json.dumps(stills.approve(args.id or ""), ensure_ascii=False))
+        elif args.action == "export":  # the same pictures in another size, to download
+            try:
+                out = stills.export(args.id or "", args.size)
+            except (ValueError, FileNotFoundError) as err:
+                out = {"error": str(err), "code": "refused"}
+            print("RESULT " + json.dumps(out, ensure_ascii=False))
         elif args.action == "story":  # send the set to Instagram as a Story now (a short video of its slides)
             print("RESULT " + json.dumps(stills.post_story(args.id or ""), ensure_ascii=False))
-        elif args.action in ("schedule", "unschedule"):  # book it as a Story (the studio sends it then), or take it back
+        elif args.action in ("post", "schedule", "unschedule"):  # one post now; or book it (the studio sends it then), or take it back
             try:
-                out = (stills.schedule_story(args.id or "", args.at, args.force) if args.action == "schedule"
-                       else stills.unschedule_story(args.id or ""))
+                if args.action == "post":
+                    out = stills.post_photos(args.id or "", args.to, force=args.force)
+                elif args.to:
+                    out = stills.schedule_post(args.id or "", args.to, args.at, args.force) if args.action == "schedule" else stills.unschedule_post(args.id or "", args.to)
+                else:
+                    out = stills.schedule_story(args.id or "", args.at, args.force) if args.action == "schedule" else stills.unschedule_story(args.id or "")
             except stills.FacesFound as err:
                 out = {"error": str(err), "code": "faces"}
             except (ValueError, FileNotFoundError, RuntimeError) as err:
@@ -554,8 +568,9 @@ def main() -> None:
         service_main()
     elif args.cmd == "assemble":
         from studio.assemble import THEMES, assemble
+        from studio.genres import words_for
 
-        project = assemble(THEMES[args.theme], args.slug, allow_faces=args.faces, since=args.since)
+        project = assemble(THEMES[args.theme], args.slug, allow_faces=args.faces, since=args.since, words=words_for(args.theme))
         print(json.dumps([(s["src"], s["sec"]) for s in project["shots"]], ensure_ascii=False, indent=1))
     elif args.cmd == "library":
         from studio import eyes, library as lib_mod
@@ -745,7 +760,7 @@ def main() -> None:
 
         out = {
             "status": lambda: gphotos.status(),
-            "auth-url": lambda: {"url": gphotos.auth_url()},
+            "auth-url": lambda: {"url": gphotos.auth_url(args.port)},
             "exchange": lambda: gphotos.exchange(args.code or "", args.state or ""),
             "session": lambda: gphotos.session(),
             "poll": lambda: gphotos.poll(args.id),
@@ -797,7 +812,7 @@ def main() -> None:
             if not (args.slug and args.network):
                 raise SystemExit("publish SLUG NETWORK [--at TIME] [--id POST_ID], or publish --due")
             print(f"STAGE 1/2 posting to {args.network}", flush=True)
-            out = publish.publish(args.slug, args.network, args.at, args.id)
+            out = publish.publish(args.slug, args.network, args.at, args.id, None if args.three is None else args.three == "on")
         print("RESULT " + json.dumps(out, ensure_ascii=False), flush=True)
     elif args.cmd == "extras":
         src = Path(args.src) if args.src else None

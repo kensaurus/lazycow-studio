@@ -328,3 +328,38 @@ def test_fifteen_november_review_lines_start_on_what_they_say():
     assert not fits("遠いからこそ、騒げる。", _at("car", "parking", season="autumn"))
     assert fits("遠いからこそ、騒げる。", _at("fire", "pizza", tod="night"))
     assert fits("遠いからこそ、騒げる。", _at("deck", tod="dusk"))
+
+
+def test_a_reel_can_open_on_the_headline_pattern_it_tries(bank, monkeypatch):
+    """BL-190: only patterns the bank can fill are offered, and a pattern with nothing fresh changes nothing."""
+    from studio import assemble, novelty
+
+    theme = {"slots": ["a mountain view"], "beats": [("hook", "山の朝。", "Morning."), ("line", "静かな時間。", "Quiet.")]}
+    monkeypatch.setitem(assemble.THEMES, "hill-view", theme)
+    hooks = ["山の朝。", "山は好きですか？", "3つの山の景色。"]
+    rows = [{"kind": "hook", "ja": ja, "en": "x", "status": "approved", "topics": ["view"], "seasons": []} for ja in hooks]
+    rows += [{"kind": "line", "ja": "静かな時間。", "en": "Quiet.", "status": "approved", "topics": ["view"], "seasons": []}]
+    monkeypatch.setattr(wording, "bank", lambda *a, **k: rows)
+    pats = wording.hook_patterns("hill-view")
+    assert "question" in pats and set(pats) == {novelty.family(h) for h in hooks}
+    for seed in range(12):
+        got = wording.draw("hill-view", theme["slots"], random.Random(seed), pattern="question")["hook"][0]
+        assert novelty.family(got) == "question"
+    plain = [wording.draw("hill-view", theme["slots"], random.Random(s))["hook"] for s in range(12)]
+    assert [wording.draw("hill-view", theme["slots"], random.Random(s), pattern="confession")["hook"] for s in range(12)] == plain
+    monkeypatch.setitem(assemble.THEMES, "bare", {"title": "x"})
+    assert wording.hook_patterns("bare") == []
+
+
+def test_a_themes_own_lines_keep_their_order():
+    """1 Jan 2027: a new person's first reel said "and a calm evening" and then "the morning starts early"."""
+    theme = {"beats": [("hook", "ここの一日。", ""), ("line", "朝は早くから。", ""), ("line", "一日中、手を動かして。", ""), ("line", "そして、静かな夕方。", "")]}
+    row = {n: {"ja": ja} for n, (_, ja, _) in zip("hmde", theme["beats"])} | {"x": {"ja": "ほかの言葉。"}}
+    told = wording._in_story_order([row["d"], row["e"], row["m"]], theme, [0, 1, 2], None)
+    assert told == [row["m"], row["d"], row["e"]]
+    assert wording._in_story_order([row["e"], row["x"], row["m"]], theme, [0, 1, 2], None) == [row["m"], row["x"], row["e"]]  # others stay
+    dark, day = [{"tod": "night", "season": "winter"}], [{"tod": "day", "season": "winter"}]
+    night = {"beats": [("hook", "a", ""), ("line", "夜は星。", ""), ("line", "朝の光。", "")]}
+    drawn = [{"ja": "朝の光。"}, {"ja": "夜は星。"}]
+    assert not wording.picture_fits("夜は星。", day)  # so the night line may not move onto a day shot
+    assert wording._in_story_order(drawn, night, [0, 1], [day, day, dark]) == drawn

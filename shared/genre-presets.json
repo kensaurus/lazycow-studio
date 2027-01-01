@@ -2,7 +2,7 @@
   "_documentation": {
     "FILE": "shared/genre-presets.json",
     "PURPOSE": "Genre presets any project can use (BL-195): reel shapes beyond 'a headline, two lines and an end card', in words true of any small business. The ranch's own genre themes (a common myth, before you come, which one?, a night with no music, one take) live in its private overlay; these are the public, product-neutral starters of the same genres.",
-    "SHAPE": "presets: [{id, kind {en, ja}, about {en, ja}, icon, make, theme}]. theme is a starter story's theme (shared/starter-stories.json: the theme editor's shape, title/hook/lines in both languages, English shots with shotsJa, tags, style). make is what the genre sets on each reel made from it, kept beside the theme (py/studio/genres.py, <data>/theme-genres.json) because the theme editor keeps only words and shots: cut (short, take: one take of two held shots; walk: a site walk), music ('off': the clips' own sound only), look and recipe (shared/looks.json), kicker {en, ja} (a small label over the opening shot).",
+    "SHAPE": "presets: [{id, kind {en, ja}, about {en, ja}, icon, make, theme}]. theme is a starter story's theme (shared/starter-stories.json: the theme editor's shape, title/hook/lines in both languages, English shots with shotsJa, tags, style). make is what the genre sets on each reel made from it, kept beside the theme (py/studio/genres.py, <data>/theme-genres.json) because the theme editor keeps only words and shots: cut (short, take: one take of two held shots; walk: a site walk), music ('off': the clips' own sound only), look and recipe (shared/looks.json), typeKit, palette and motion (shared/type-kits.json: the letters, their colours and how they arrive), kicker {en, ja} (a small label over the opening shot).",
     "USE": "GET /api/themes/presets lists them; POST /api/themes/presets/apply {id, key?, lang?} saves one as the project's own theme (editable like any other) with its make settings; Make reels shows them under Start from a story; the MCP tools list_themes (presets) and add_theme_preset.",
     "NOTES": "No placeholders, names, places, numbers, prices or claims a business would have to check: every line is true of any place that films itself. Every word passes the copy guard of a neutral project and the ranch's (py/tests/test_genre_presets.py) and the public export's word scan (test/genre-presets.test.mjs)."
   },
@@ -98,6 +98,26 @@
         "shots": ["a wide view of the place from outside", "a view at golden hour or dusk", "the main room or space inside", "a calm wide shot to end on"],
         "shotsJa": ["外から見た建物の全景", "夕方や日暮れの景色", "中のメインの部屋や空間", "締めくくりの落ち着いた引きの画"],
         "tags": ["#slowtv"],
+        "style": "lower"
+      }
+    },
+    {
+      "id": "note",
+      "kind": { "en": "Genre: the owner's note", "ja": "ジャンル：オーナーの手紙" },
+      "about": { "en": "A few words of your own, in handwriting, over slow shots.", "ja": "手書きの文字で、あなたの言葉を。ゆっくりした映像にのせて。" },
+      "icon": "type",
+      "make": { "cut": "walk", "typeKit": "journal", "palette": "paper", "motion": "type", "words": "own" },
+      "theme": {
+        "title": { "en": "A note from the owner", "ja": "オーナーより、ひとこと" },
+        "hook": { "en": "A note from\nthe owner.", "ja": "オーナーより、\nひとこと。" },
+        "lines": [
+          { "en": "I care for this place.", "ja": "この場所を、\n大事にしています。" },
+          { "en": "I wanted you to see it.", "ja": "見てほしくて、\n撮りました。" },
+          { "en": "I look forward to meeting you.", "ja": "会えるのを、\n楽しみにしています。" }
+        ],
+        "shots": ["a wide view of the place from outside", "the entrance or front of the building", "the main room or space inside", "a close-up of hands at work", "a view at golden hour or dusk", "a calm wide shot to end on"],
+        "shotsJa": ["外から見た建物の全景", "入口や建物の正面", "中のメインの部屋や空間", "作業している手元のアップ", "夕方や日暮れの景色", "締めくくりの落ち着いた引きの画"],
+        "tags": ["#behindthescenes"],
         "style": "lower"
       }
     }

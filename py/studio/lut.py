@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.config import DATA, ffmpeg_bin
+from studio.formats import filter_path
 from studio.media import only_footage
 
 SIZE = 33
@@ -329,11 +330,6 @@ def path(name: str, strength: float = 1.0) -> Path:
                 fh.write(cube_text(name, pct / 100))
             os.replace(tmp, out)
     return out
-
-
-def filter_path(p: Path) -> str:
-    """A path as an ffmpeg filter option value (forward slashes, drive colon escaped): sphere.filter_path's rule."""
-    return str(p).replace("\\", "/").replace(":", "\\:")
 
 
 def filter(name: str, strength: float = 1.0) -> str:  # noqa: A001 - the studio's word for an ffmpeg filter string

@@ -88,6 +88,7 @@ function fakeStudio() {
     "POST /api/job/cancel": (q, b) => job(b.slug, "cancelled"),
     "GET /api/posts": () => [{ id: 1, slug: "fire-1107", network: "bluesky", status: "posted", at: "2026-11-10T19:00", url: "https://bsky.app/x" }],
     "POST /api/posts/plan": () => ({ id: 42 }),
+    "POST /api/stills/export": () => ({ set: "0101-090000-01-pano-views", size: "xiaohongshu", files: ["xiaohongshu-01.jpg"], zip: "xiaohongshu.zip", folder: "C:/data/stills/x", missing: 0, small: 0 }),
     "POST /api/backup": () => ({ file: "C:/data/backups/lazycow-backup-main-20261220-030000.zip", name: "lazycow-backup-main-20261220-030000.zip", bytes: 33000000, files: 460, posts: 846, removed: 0 }),
     "GET /api/anywhere": () => ({ on: true, url: "https://k.tail1.ts.net", tailscale: { state: "ready" }, devices: [{ id: "a", name: "Phone", seen: 1 }] }),
     "GET /api/anywhere/connections": () => ({ services: [{ name: "YouTube", state: "safe" }] }),
@@ -216,6 +217,10 @@ function fakeStudio() {
     "GET /api/themes/stories": () => ({ stories: [{ id: "cafe", theme: { title: { en: "Coffee", ja: "コーヒー" }, hook: { en: "Every cup by hand", ja: "一杯ずつ手で" }, lines: [{ en: "Come by", ja: "お立ち寄りください" }], shots: ["a cup"], shotsJa: ["カップ"] } }] }),
     "POST /api/themes": (q, b) => ({ key: b.key, theme: b.theme }),
     "POST /api/themes/presets/apply": (q, b) => ({ key: b.key || b.id, theme: { title: "Just the sound" }, genre: { preset: b.id, music: "off" } }),
+    "GET /api/stills": () => ({ sets: [{ id: "0101-090000-01-pano-views", styleEn: "Seamless panorama", themeEn: "Views", slides: ["slide-01.jpg", "slide-02.jpg"], approved: { at: "2027-01-01" }, posts: {} },
+      { id: "0101-090000-02-film-food", styleEn: "Film strip", themeEn: "Food", slides: ["slide-01.jpg"], approved: null, posts: { bluesky: { state: "booked", at: "2099-01-05T12:15+09:00" } } }] }),
+    "POST /api/stills/schedule": (q, b) => ({ queued: true, id: 9, at: b.at, set: b.id, network: b.network }),
+    "POST /api/stills/unschedule": (q, b) => ({ unbooked: 1, set: b.id, network: b.network }),
     "POST /api/stills/make": (q, b) => ({ slug: "stills", kind: "stills", status: "running", pct: 0, label: `${b.n} ${b.format || "carousel"}` }),
     "GET /api/perf/suggest": () => ({ ready: false, measured: 3, needed: 15, note: "Exploring.", suggestions: [{ mode: "explore", look: "punch", recipe: "r", style: "s", length: "short", hour: 19 }] }),
   };
@@ -277,7 +282,7 @@ const CASES = {
   reel_questions: [{}, "GET /api/asks"],
   propose_question: [{ ja: "今日は焼ける？", en: "Bread today?", answerJa: "焼けた", answerEn: "Yes", seriesJa: "今日の窯", shows: "a loaf of bread in an oven" }, "POST /api/asks"],
   question_in_reel: [{ slug: "fire-1107", answer: "bread-1105" }, "POST /api/asks/reel"],
-  remix_reel: [{ slug: "fire-1107" }, "POST /api/remix"],
+  remix_reel: [{ slug: "fire-1107", ambience: false }, "POST /api/remix"],
   make_product_video: [{ kitUrl: "https://kits.example/demo/manifest.json", preset: "social-9x16", name: "demo-1-0" }, "POST /api/product/render"],
   app_video_extras: [{ name: "demo-1-0", delete_version: "social-9x16~20261222120000" }, "POST /api/product/version/delete"],
   app_stories: [{ name: "demo-1-0", stories: [{ id: "scan", scenes: [{ pic: "home", words: "Snap it" }] }] }, "POST /api/product/kit"],
@@ -372,6 +377,8 @@ const CASES = {
   perf_insights: [{}, "GET /api/perf/insights"],
   perf_suggest: [{ n: 1, seed: 1 }, "GET /api/perf/suggest"],
   make_photo_posts: [{ storyFormat: "poll", subject: "views" }, "POST /api/stills/make"],
+  export_photo_set: [{ id: "0101-090000-01-pano-views", size: "xiaohongshu" }, "POST /api/stills/export"],
+  book_photo_set: [{ id: "0101-090000-01-pano-views", network: "bluesky", at: "2099-01-05T12:15+09:00" }, "POST /api/stills/schedule"],
   add_footage_folder: [{ path: "C:\\Videos\\Shop" }, "POST /api/sources/add"],
   add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],
   back_up: [{ now: true }, "POST /api/backup"],
@@ -602,3 +609,17 @@ for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (la
     }
   });
 }
+
+test("ideas from your own footage name their files in the answer's text, and own: true is passed on (BL-012)", async () => {
+  const src = readFileSync(new URL("../server/mcp.mjs", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const at = src.indexOf("async run(a)", src.indexOf('name: "research_ideas"'));
+  const code = src.slice(at, src.indexOf("\n    },", at) + 6);
+  const line = src.slice(src.indexOf("function withSources"), src.indexOf("/* ---------- tools ---------- */"));
+  let asked;
+  const research = async (k, b) => { asked = [k, b]; return { summary: "1 idea.", sources: [], angles: [{ from: "own", title: "Never posted", why: "Good footage: a.jpg" }, { from: "ai", title: "T", why: "w" }] }; };
+  const tool = new Function("research", "reply", `${line}; return { ${code} };`)(research, (text, data) => ({ text, data }));
+  const out = await tool.run({ own: true });
+  assert.deepEqual([asked[0], asked[1].own], ["ideas", true]);
+  assert.match(out.text, /From your own footage:\n- Never posted: Good footage: a\.jpg/);
+  assert.doesNotMatch(out.text, /- T: w/);
+});

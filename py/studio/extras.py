@@ -19,6 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from studio import cvio
 from studio.config import DATA, daily_budget, openrouter_key
 from studio.db import connect, spent_today
 from studio.ingest import ingest
@@ -30,7 +31,7 @@ GAP_USD = 1.21
 def ridge_mask(image_path: Path, dest: Path) -> dict:
     """White where the subject or ridge should cover the title."""
     note = "heuristic-luma"
-    image = cv2.imread(str(image_path))
+    image = cvio.imread(str(image_path))
     if image is None:
         raise RuntimeError(f"cannot read {image_path}")
     try:
@@ -44,7 +45,7 @@ def ridge_mask(image_path: Path, dest: Path) -> dict:
     _, mask = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
     mask = cv2.medianBlur(mask, 5)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(dest), mask)
+    cvio.imwrite(str(dest), mask)
     sidecar = dest.with_suffix(".json")
     sidecar.write_text(json.dumps({"method": note, "src": str(image_path)}), encoding="utf-8")
     return {"mask": str(dest), "method": note}
@@ -53,7 +54,7 @@ def ridge_mask(image_path: Path, dest: Path) -> dict:
 def parallax(image_path: Path, dest: Path, frames: int = 20, shift: int = 18) -> dict:
     """Slide a still by a luminance depth map. Not a learned depth model."""
     method = "heuristic-luma"
-    image = cv2.imread(str(image_path))
+    image = cvio.imread(str(image_path))
     if image is None:
         raise RuntimeError(f"cannot read {image_path}")
     h, w = image.shape[:2]
@@ -68,7 +69,7 @@ def parallax(image_path: Path, dest: Path, frames: int = 20, shift: int = 18) ->
         map_x = (xs[None, :] - offset * gray).astype(np.float32)
         map_y = np.repeat(np.arange(h, dtype=np.float32)[:, None], w, axis=1)
         warped = cv2.remap(image, map_x, map_y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-        cv2.imwrite(str(folder / f"{index:03d}.png"), warped)
+        cvio.imwrite(str(folder / f"{index:03d}.png"), warped)
     from studio.config import ffmpeg_bin
 
     subprocess.run(
@@ -158,7 +159,7 @@ def upscale(src: Path, dest: Path) -> dict:
     binary = next(DATA.joinpath("bin", "realesrgan").rglob("realesrgan-ncnn-vulkan.exe"), None)
     if binary is None:
         return {"ok": False, "error": "realesrgan-ncnn-vulkan.exe not installed"}
-    image = cv2.imread(str(src))
+    image = cvio.imread(str(src))
     if image is None:
         return {"ok": False, "error": "unreadable"}
     if image.shape[1] >= 1600:

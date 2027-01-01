@@ -45,6 +45,9 @@ function roomSay() {
   if (bare.length && trayPool().length) return [bare.length === 1 ? tr("rw.today1", { d: rwName(bare[0]) }) : tr("rw.next7", { n: bare.length }), `<button type="button" class="btn rp-key" data-wnplan="1" data-kind="send">${ico("cal")}${esc(tr("plan.open"))}</button>`];
   if (making) return [tr(making === 1 ? "rp.making1" : "rp.making", { n: making }), go("#/making", "clapper", "rp.watch", "open")];
   if (next) return [tr(live.length ? "rp.booked" : "rp.quiet"), `<button type="button" class="btn rp-key" data-jnnew="1" data-kind="make">${ico("plus")}${esc(tr("rp.new"))}</button>`];
+  // Somebody who posts by hand books nothing: "Nothing is booked yet." met them right after their first post (1 Jan 2027).
+  const out = postsLogIn && !postsLog.some((p) => p.status === "scheduled") ? postsLog.filter((p) => p.status === "posted" && p.network !== "all" && Date.now() - Date.parse(p.at) < 7 * 864e5) : [];
+  if (out.length) return [tr(new Set(out.map((p) => p.slug)).size === 1 ? "rp.out1" : "rp.out"), go("#/reels", "clapper", "rp.new", "make")];
   return [tr("rp.empty"), go("#/reels", "clapper", "rp.new", "make")];
 }
 /** The cow of the landing page, with your next videos for its patches. */
@@ -76,9 +79,9 @@ function fwTodayHtml(need, next) {
 
 Object.assign(I18N.en, {
   "rp.wait": "{n} videos wait for your yes.", "rp.wait1": "1 video waits for your yes.", "rp.ask": "{n} comments wait for an answer.", "rp.ask1": "A comment waits for an answer.", "rp.making": "{n} videos are being made.", "rp.making1": "A video is being made.",
-  "rp.quiet": "All quiet. Your posts are booked.", "rp.booked": "Your posts are booked.", "rp.stop": "{n} things need you.", "rp.stop1": "One thing needs you.", "rp.look": "See what to do", "rp.empty": "Nothing is booked yet.", "rp.towatch": "Watch them", "rp.watch": "See how far", "rp.new": "Make a video", "rp.films": "Your next videos", "rp.made": "Your newest videos", "rp.madeok": "Made",
+  "rp.quiet": "All quiet. Your posts are booked.", "rp.booked": "Your posts are booked.", "rp.stop": "{n} things need you.", "rp.stop1": "One thing needs you.", "rp.look": "See what to do", "rp.empty": "Nothing is booked yet.", "rp.out1": "Your reel is out. Make the next one.", "rp.out": "Your reels are out. Make the next one.", "rp.towatch": "Watch them", "rp.watch": "See how far", "rp.new": "Make a video", "rp.films": "Your next videos", "rp.made": "Your newest videos", "rp.madeok": "Made",
 });
 Object.assign(I18N.ja, {
   "rp.wait": "{n}本が、あなたのOKを待っています。", "rp.wait1": "1本が、あなたのOKを待っています。", "rp.ask": "コメント{n}件が返信を待っています。", "rp.ask1": "コメント1件が返信を待っています。", "rp.making": "{n}本を作っています。", "rp.making1": "1本を作っています。",
-  "rp.quiet": "静かな日です。予約はできています。", "rp.booked": "予約はできています。", "rp.stop": "{n}件、確認が必要です。", "rp.stop1": "1件、確認が必要です。", "rp.look": "直し方を見る", "rp.empty": "まだ予約がありません。", "rp.towatch": "見てみる", "rp.watch": "進み具合を見る", "rp.new": "動画を作る", "rp.films": "次に出る動画", "rp.made": "新しい動画", "rp.madeok": "完成",
+  "rp.quiet": "静かな日です。予約はできています。", "rp.booked": "予約はできています。", "rp.stop": "{n}件、確認が必要です。", "rp.stop1": "1件、確認が必要です。", "rp.look": "直し方を見る", "rp.empty": "まだ予約がありません。", "rp.out1": "投稿できました。次の動画を作りましょう。", "rp.out": "投稿できています。次の動画を作りましょう。", "rp.towatch": "見てみる", "rp.watch": "進み具合を見る", "rp.new": "動画を作る", "rp.films": "次に出る動画", "rp.made": "新しい動画", "rp.madeok": "完成",
 });

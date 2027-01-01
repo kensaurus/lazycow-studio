@@ -50,12 +50,13 @@ test("README.TXT walks through the steps and the files it names exist", () => {
   for (const n of [1, 2, 3, 4, 5, 6, 7]) assert.match(txt, new RegExp(`STEP ${n}\\.`), `STEP ${n}`);
   assert.match(txt, /There is no step 7/);
   assert.match(txt, /No crack\. It is free\./);
-  for (const f of ["Start Lazycow.cmd", "Start Lazycow.command", "scripts/bootstrap/windows.ps1", "scripts/bootstrap/mac.sh", "scripts/bootstrap/versions.json", "docs/SUPPORTING.md", "scripts/bootstrap/disc/AUTORUN.INF"]) assert.ok(has(f), f);
+  for (const f of ["Start Lazycow.cmd", "Start Lazycow.command", "scripts/bootstrap/window.ps1", "scripts/bootstrap/windows.ps1", "scripts/bootstrap/mac.sh", "scripts/bootstrap/versions.json", "docs/SUPPORTING.md", "scripts/bootstrap/disc/AUTORUN.INF"]) assert.ok(has(f), f);
 });
 
 test("Start Lazycow runs the installer the first time and the app after that", () => {
   const cmd = read("Start Lazycow.cmd");
-  assert.match(cmd, /-ExecutionPolicy Bypass -File "%~dp0scripts\\bootstrap\\windows\.ps1"/);
+  assert.match(cmd, /-STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0scripts\\bootstrap\\window\.ps1"/);
+  assert.match(cmd, /if not exist "%~dp0scripts\\bootstrap\\window\.ps1"[\s\S]*Unpack the folder first/, "opened inside the zip");
   assert.match(cmd, /%LOCALAPPDATA%\\Lazycow\\node\\node\.exe.*scripts\\app\.mjs/s);
   const mac = read("Start Lazycow.command");
   assert.match(mac, /bash scripts\/bootstrap\/mac\.sh/);

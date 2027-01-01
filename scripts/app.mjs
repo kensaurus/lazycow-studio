@@ -23,7 +23,7 @@ if (!(await up())) {
     console.log("These are a new version's files. Setting up what they need first…");
     const boot = join(ROOT, "scripts", "bootstrap");
     if (process.platform === "win32") {  // in a window of its own: the setup may replace the node.exe that runs this line
-      spawn("cmd.exe", ["/c", "start", "\"Lazycow Studio setup\"", "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", `"${join(boot, "windows.ps1")}"`],
+      spawn("cmd.exe", ["/c", "start", "\"Lazycow Studio setup\"", "/min", "powershell", "-NoProfile", "-STA", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-File", `"${join(boot, "window.ps1")}"`, "-Update"],
         { detached: true, stdio: "ignore", windowsVerbatimArguments: true }).unref();
       process.exit(0);
     }

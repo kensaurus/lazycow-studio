@@ -88,9 +88,10 @@ def draw(rng: random.Random, led=None, learned: dict | None = None, mood: str | 
     return {"mood": m, "arc": a, "p": p, "why": f"{m} mood ({why_m}); {ARC_WORDS[a]} ({why_a})"}
 
 
-def targets(n: int, mood: str = "steady", arc: str = "even") -> list[float]:
+def targets(n: int, mood: str = "steady", arc: str = "even", total: float | None = None) -> list[float]:
     """n shot lengths the cuts aim for (studio.sound.fit_cuts moves each onto the beat): a short hook shot, the
-    middle shaped by the arc, a held last shot. On the 0.5 s grid's scale, not on it."""
+    middle shaped by the arc, a held last shot. On the 0.5 s grid's scale, not on it. total: the seconds the whole reel
+    aims for (an explore turn that tries a length, studio.learn): the same shape, stretched or squeezed to it."""
     if n <= 0:
         return []
     m = MOODS.get(mood) or MOODS["steady"]
@@ -107,9 +108,11 @@ def targets(n: int, mood: str = "steady", arc: str = "even") -> list[float]:
             shape = {"build": 1.3 - 0.55 * x, "settle": 0.75 + 0.55 * x, "pulse": 0.75 if i % 2 else 1.25}.get(arc, 1.0)
             t = BASE_SHOT * pace * shape
         out.append(min(SHOT_RANGE[1], max(SHOT_RANGE[0], t)))
-    total = sum(out)
-    if total > MAX_TOTAL:
-        out = [max(SHOT_RANGE[0], t * MAX_TOTAL / total) for t in out]
+    now = sum(out)
+    if total:
+        out = [min(SHOT_RANGE[1], max(SHOT_RANGE[0], t * total / now)) for t in out]
+    elif now > MAX_TOTAL:
+        out = [max(SHOT_RANGE[0], t * MAX_TOTAL / now) for t in out]
     return [round(t, 2) for t in out]
 
 

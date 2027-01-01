@@ -47,7 +47,7 @@ const shNets = (g) => g.posts.map((p) => {
 /** `top`: when; it stands under the picture, since a video's first words are at its top left. `over`: on the picture. */
 function shTile(g, top, foot = "", over = "") {
   const r = overview.reels.find((x) => x.slug === g.slug), name = r ? vxTitle(r) : overviewLoaded ? reelName(g.slug) : "", pic = shCover(g.slug), vid = r ? reelVid(r) : "";
-  return `<article class="sh-tile"><div class="sh-pic" ${vid ? `data-vid="${vid}"` : ""}><a href="${g.posts.some((p) => p.network === "photo-story") || (globalThis.PH_SETS || []).some((x) => x.id === g.slug) ? "#/photos" : `#/reel/${esc(g.slug)}`}" aria-label="${esc(name)}">${pic ? `<img src="${pic}" alt="" loading="lazy">` : `<span class="sh-none" lang="ja">${esc(name)}</span>`}</a>${over}</div>
+  return `<article class="sh-tile"><div class="sh-pic" ${vid ? `data-vid="${vid}"` : ""}><a href="${g.posts.some((p) => /^photo-/.test(p.network)) || (globalThis.PH_SETS || []).some((x) => x.id === g.slug) ? "#/photos" : `#/reel/${esc(g.slug)}`}" aria-label="${esc(name)}">${pic ? `<img src="${pic}" alt="" loading="lazy">` : `<span class="sh-none" lang="ja">${esc(name)}</span>`}</a>${over}</div>
     <div class="sh-foot">${top}${vxTag(postType(g.posts[0]), true)}<span class="sh-nets">${shNets(g)}</span><b class="clamp" lang="ja" title="${esc(name)}">${esc(name)}</b></div>${foot}</article>`;
 }
 let shCut = "";  // the window the wall was cut to

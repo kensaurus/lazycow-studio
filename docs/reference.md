@@ -29,7 +29,7 @@ No terminal, no Node, no Python to install first. Just like 1997, minus the CD.
 1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) (or a named version from [Releases](https://github.com/kensaurus/lazycow-studio/releases)) and unzip it somewhere you will keep it.
 2. Open **README.TXT** first. Yes, really. It has the steps, and some jokes.
 3. Double-click **Start Lazycow** (Mac, the first time: open **Start Lazycow.command** once, then System Settings › Privacy & Security › **Open Anyway**; right-click › Open stopped working in macOS 15). If Windows says "Windows protected your PC", choose **More info › Run anyway**: the file is new, not bad. You can read every line in [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1). On Linux, open a terminal in the unzipped folder and run `bash scripts/bootstrap/linux.sh` (or skip the zip: `npx lazycow install` does all of it).
-4. A blue 1997-style setup screen asks where to keep the studio's work and where your footage is, then downloads pinned copies of Node, Python and ffmpeg (each checked against its SHA-256, kept in your user folder, no admin rights). It takes 10 to 30 minutes and downloads about 1.3 GB in all: about 0.65 GB during setup, and the 0.6 GB footage-search model the first time it searches.
+4. Press **Set it up**. The line under the button says where your finished videos will be kept, and changes it. (Mac and Linux: a 1997-style setup screen asks where to keep the studio's work and where your footage is.) It downloads pinned copies of Node, Python and ffmpeg (each checked against its SHA-256, kept in your user folder, no admin rights). It takes 10 to 30 minutes and downloads about 1.3 GB in all: about 0.65 GB during setup, and the 0.6 GB footage-search model the first time it searches.
 5. The studio opens and asks what you do ([what to write](use-cases.md)). Next time, double-click **Lazycow Studio** on your desktop.
 
 Windows 10/11 (64-bit), a Mac with Apple silicon and macOS 14+, or 64-bit Linux (x86_64 or ARM) with glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer; no sudo, and the menu entry goes in `~/.local/share/applications`). If anything goes wrong, double-click Start Lazycow again: it carries on where it stopped, and `setup.log` says what happened. How it works: [scripts/bootstrap/README.md](../scripts/bootstrap/README.md).
@@ -234,6 +234,9 @@ Nothing, unless you choose it. The studio, its search model, the music and the p
 | Facebook Page | Sends the Page Reel at its time through Meta's API (this computer must be on: reels booked ahead on Facebook reached almost no one) | Your own Meta app's ID and secret |
 | Bluesky | Sends it at the time (this computer must be on) | Sign in with Bluesky |
 | Instagram | Stories through the Facebook connection; feed Reels only when you switch them on | The Facebook connection |
+| Mastodon | Sends it at the time (this computer must be on) | Your server's address and an access token |
+| Webhook | Hands the video, the words and the facts to n8n, Make, Zapier or your own program ([how](integrations.md)) | An address of yours |
+| Another network | Through a [plugin](plugins.md) | The plugin, turned on |
 | X | You post it: the file and the words are ready in Posting, and the studio reminds you. X's rules forbid scripting its website. With X's paid API the studio posts it ([how](integrations.md#x)) | Nothing, or your own X app and credits |
 | TikTok, Google Maps, LINE, LinkedIn, Pinterest | You post it; or, where you turn it on at your own risk, the studio fills in the site's scheduler in your Chrome ([rules](network-rules.md)) | Nothing, or the Chrome link ([docs/helper.md](helper.md)) |
 
@@ -253,7 +256,7 @@ A project can connect more than one YouTube channel.
 
 - **main** is the channel your Shorts post to.
 - **a2, a3, ...** are more channels: a personal channel for long videos, or a second brand. Each has its own sign-in.
-- Connect them in **Settings › AI**, in the box **YouTube: Google account and app**: press **Connect another account**. They are listed there under **Other YouTube accounts**.
+- Connect them in **Settings › General**, in the box **YouTube: Google account and app**: press **Connect another account**. They are listed there under **Other YouTube accounts**.
 - One Google app can serve every project. Press **Use this Google app in every project** in the same box. A project made in the studio can then connect its own channels without an app of its own.
 
 Long videos upload from **Make › Long videos**. Pick the account and who can see them:

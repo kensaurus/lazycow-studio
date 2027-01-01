@@ -31,6 +31,7 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
+from studio import cvio
 from studio.config import DATA, ffmpeg_bin
 
 
@@ -53,7 +54,7 @@ def _run(cmd: list[str], timeout: int = 60 * 20) -> None:
         raise RuntimeError((exc.stderr or b"").decode("utf-8", "replace")[-1500:]) from exc
 
 
-from studio.formats import EIGHT_BIT, SEEKLESS, seek_input  # noqa: E402
+from studio.formats import EIGHT_BIT, SEEKLESS, filter_path, seek_input  # noqa: E402
 
 
 class ShotError(RuntimeError):
@@ -207,7 +208,7 @@ def _face_boxes(image, width: int = 640, score: float = 0.75, with_score: bool =
     small = cv2.resize(image, (dw, max(2, dh)))
     det = _DET.get(score)
     if det is None:
-        det = _DET[score] = cv2.FaceDetectorYN.create(str(model), "", (small.shape[1], small.shape[0]), score)
+        det = _DET[score] = cvio.face_detector(model, (small.shape[1], small.shape[0]), score)
     det.setInputSize((small.shape[1], small.shape[0]))
     _, found = det.detect(small)
     if found is None:
@@ -418,7 +419,7 @@ def _frames(src: Path, start: float, seconds: float, n: int) -> list[tuple[float
               "-frames:v", str(n), str(folder / "f%03d.png")], 600)
         files = sorted(folder.glob("f*.png"))
         step = seconds / max(1, len(files))
-        return [(step * (i + 0.5), cv2.imread(str(f))) for i, f in enumerate(files)]
+        return [(step * (i + 0.5), cvio.imread(str(f))) for i, f in enumerate(files)]
     finally:
         for f in folder.glob("*"):
             f.unlink(missing_ok=True)
@@ -495,7 +496,7 @@ def _frame(src: Path, t: float):
     vf = ["-vf", pre.rstrip(",")] if pre else []
     try:
         _run([str(ffmpeg_bin()), "-y", *seek_input(src, t), "-frames:v", "1", *vf, "-update", "1", str(dest)], 180)
-        return cv2.imread(str(dest))
+        return cvio.imread(str(dest))
     finally:
         dest.unlink(missing_ok=True)
 
@@ -511,7 +512,7 @@ def measure(src: Path, t: float) -> Measure:
     vf = ["-vf", pre.rstrip(",")] if pre else []
     try:
         _run([str(ffmpeg_bin()), "-y", *seek_input(src, t), "-frames:v", "1", *vf, "-update", "1", str(dest)], 180)
-        image = cv2.imread(str(dest))
+        image = cvio.imread(str(dest))
     finally:
         dest.unlink(missing_ok=True)
     if image is None:
@@ -660,7 +661,7 @@ def probe_window(src: Path, start: float, length: float, photo: bool = False) ->
     out: dict = {"v": PROBE_VERSION, "color": None, "shake": None, "frames": 0}
     try:
         if photo or src.suffix.lower() in PHOTO_EXT:
-            image = cv2.imread(str(flat_photo(src) if src.parent != DATA / "keyframes" else src))
+            image = cvio.imread(str(flat_photo(src) if src.parent != DATA / "keyframes" else src))
             if image is None:
                 raise RuntimeError(f"no picture in {src.name}")
             small = cv2.resize(image, (PROBE_PX, PROBE_PX), interpolation=cv2.INTER_AREA)[..., ::-1]
@@ -794,7 +795,7 @@ def stab_decision(mode: str, shake: float | None, *, photo: bool = False, is360:
 
 def _ffesc(path: Path) -> str:
     """ffmpeg filter arguments treat a drive-letter colon as a separator."""
-    return path.resolve().as_posix().replace(":", r"\:")
+    return filter_path(path.resolve())
 
 
 def stab_transforms(src: Path, start: float, length: float) -> Path:
@@ -844,7 +845,7 @@ def _room(at: float, crop: float, whole: float, *offsets: float) -> float:
 def glide_clip(src: Path, size: tuple[int, int], seconds: float, glide: dict, out: Path, fps: int = 30) -> Path:
     """A clip of a camera travelling over a photo, from one crop to another (glide: studio.happening glide_path). Each frame is drawn from the photo at
     sub-pixel places (ffmpeg's zoompan steps by whole pixels and trembles), lossless, for render_shot to grade."""
-    img = cv2.imread(str(flat_photo(src)))
+    img = cvio.imread(str(flat_photo(src)))
     if img is None:
         raise RuntimeError(f"cannot read {src}")
     h, w = img.shape[:2]
@@ -1003,7 +1004,7 @@ def _make_shot(
         from studio.formats import PRE_ROLL
         if photo:
             try:
-                still = cv2.imread(str(src))
+                still = cvio.imread(str(src))
             except Exception:  # noqa: BLE001 - an unreadable still keeps measure()'s boxes
                 still = None
             m.faces = still_faces(still, m.faces, m.width, m.height)

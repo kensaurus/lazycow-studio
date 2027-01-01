@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from studio import posting
+from studio import networks, posting
 from studio.config import DATA
 
 SETTINGS_FILE = DATA / "autopost.json"
@@ -253,6 +253,23 @@ def _facebook_state(video_id: str) -> tuple[str, str]:
     return state, link
 
 
+def photo_post_seen(row: dict, now: datetime | None = None) -> str:
+    """Ask the network for a photo post the studio sent to Facebook or Bluesky (studio.stills): there, it is "seen" with its own
+    link; gone for `missingAfterH` hours, "missing". Answers what was found: there, gone or unknown."""
+    from importlib import import_module
+
+    try:
+        state, info = import_module(f"studio.connectors.{networks.photo_of(row['network'])}").photos_state(row["remote_id"])
+    except Exception:  # noqa: BLE001 - no connection, signed out: nobody knows, so nothing is changed
+        return "unknown"
+    now, sent = now or _now(), _when(row.get("at"))
+    if state == "there":
+        seen(row["id"], info, f"{networks.photo_of(row['network']).capitalize()} API", now)
+    elif state == "gone" and sent and now - sent >= timedelta(hours=settings()["verify"]["missingAfterH"]):
+        posting.settle(row["id"], "missing", note=_note(row.get("note"), f"not found {now:%m/%d %H:%M}: {info}"))
+    return state
+
+
 def check_api(now: datetime | None = None) -> dict:
     """Ask YouTube and Facebook about every post of theirs that should be out. Returns what changed."""
     from studio.perf import facebook_id, youtube_id
@@ -297,6 +314,13 @@ def check_api(now: datetime | None = None) -> dict:
                 missing(r["id"], f"Facebook still holds it as scheduled {r['late_h']:.0f} h after its time", now) and out["missing"].append(r["id"])
             elif state == "unknown":
                 out["unknown"].append({"id": r["id"], "why": info})
+    for r in posting.posts():  # photo posts: sent by the studio, so "posted" already, but nobody has seen them yet
+        if r["status"] == "posted" and not r["seen_at"] and r["remote_id"] and networks.photo_of(r["network"]) in ("facebook", "bluesky") and now - _when(r["at"]) <= timedelta(hours=72):
+            state = photo_post_seen(r, now)
+            if state == "there":
+                out["seen"].append(r["id"])
+            elif state == "gone" and next(p for p in posting.posts() if p["id"] == r["id"])["status"] == "missing":
+                out["missing"].append(r["id"])
     return out
 
 
@@ -306,7 +330,7 @@ def _why_missed(row: dict) -> str:
     """A post that waited for its video's approval was not missed because the studio was off."""
     from studio.publish import review_status
 
-    state = None if row["network"] == "photo-story" else review_status(row["slug"])
+    state = None if networks.photo_of(row["network"]) else review_status(row["slug"])
     if state and state != "approved":
         return f"the video was not approved at {row['at']} (it is \"{state}\")"
     return f"the studio was not running at {row['at']}"

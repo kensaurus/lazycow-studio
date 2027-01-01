@@ -13,7 +13,8 @@ OVERVIEW: Firecrawl's v2 HTTP API does the reading (search and scrape). Every an
           default 60). The comparisons and link pings are local and run fresh every time, so a
           fixed fact or link shows at once. `fresh: true` skips the cache read.
           Post angles come from OpenRouter (studio.edl's model, inside the daily USD budget) when a
-          key is set, else from fixed templates.
+          key is set, else from fixed templates. Two more come from the studio's own library, with no AI, key or
+          search (own_angles): footage of this week in an earlier year, and good footage no post has shown.
 DEPENDENCIES: Python stdlib, studio.config, studio.guard, studio.db (spend), studio.posting, studio.reels,
               studio.assemble
 USAGE: python -m studio.research <ideas|site-check|page|events|links|status|check-key>  (request JSON on stdin)
@@ -711,6 +712,78 @@ def _template_angles(keywords: list[dict], items: list[dict]) -> list[dict]:
     return angles[:5]
 
 
+OWN_FILES = 3   # files an angle about your own footage names
+OWN_DAYS = 3    # days either side of today that count as "this week" in an earlier year
+
+
+def own_angles(today: date | None = None, lib=None, projects=None, rows=None, sets: list[dict] | None = None) -> list[dict]:
+    """Up to three angles from the studio's own footage and posts (1 Jan 2027, BL-012): what was filmed in this week of an
+    earlier year (the nearest one with footage), and good footage no post has shown (studio.seen: a clip that looks like a
+    shown one counts as shown). Each names its files. [] when the library has neither."""
+    from statistics import median
+
+    from studio import seen, stills
+    from studio.novelty import clip_key
+    from studio.staging import MONTHS, capture_day
+
+    today = today or _today()
+    lib, by_slug, rows = seen._read(projects, rows, lib)
+    here = seen.there([lib.row[k].get("path") for k in lib.usable])
+    usable = [k for k in lib.usable if lib.row[k].get("path") in here]
+    slugs = {s for seq in seen._shown_on(rows).values() for _, s in seq if s in by_slug}
+    shown = {k for s in slugs for k, _ in seen.footage(by_slug[s], lib.by_id)}
+    shown |= {clip_key(ph.get("file") or "") for m in (stills.list_sets() if sets is None else sets) for ph in m.get("photos") or []}
+    shown |= {x for v in seen.alike(sorted(shown), lib.embs, among=usable).values() for x in v}
+    score = lambda k: float(lib.row[k].get("aesthetic") or 0)  # noqa: E731
+
+    def best(keys: list[str], n: int) -> list[str]:
+        """The best-looking first, and no two that look the same."""
+        out: list[str] = []
+        for k in sorted(keys, key=lambda k: (-score(k), k)):
+            if len(out) < n and not seen.alike([k], lib.embs, among=out).get(k):
+                out.append(k)
+        return out
+
+    def angle(kind: str, keys: list[str], title: str, title_ja: str, why: str, why_ja: str) -> dict:
+        files = [{"id": r.get("id"), "file": r.get("file") or k, "day": capture_day(r.get("captured")), "thumb": (r.get("thumbs") or [None])[0]}
+                 for k in keys for r in [lib.row[k]]]
+        names = ", ".join(f["file"] for f in files)
+        return {"title": title, "titleJa": title_ja, "why": f"{why} {names}", "whyJa": f"{why_ja}{names}", "sources": [], "from": "own", "kind": kind, "footage": files}
+
+    def same_week(day: date) -> int:
+        """How many years ago, when it was filmed within OWN_DAYS of this date in an earlier year (30 December is near 1 January)."""
+        for year in (day.year, day.year + 1, day.year - 1):
+            try:
+                then = today.replace(year=year)
+            except ValueError:  # 29 February
+                then = date(year, 2, 28)
+            if year < today.year and abs((day - then).days) <= OWN_DAYS:
+                return today.year - year
+        return 0
+
+    angles, past = [], {}
+    for k in usable:
+        day = capture_day(lib.row[k].get("captured"))
+        if day and (ago := same_week(date.fromisoformat(day))):
+            past.setdefault(ago, []).append(k)
+    used: set[str] = set()
+    if past:
+        ago = min(past)
+        keys = best(past[ago], OWN_FILES)
+        used = set(keys)
+        d = date.fromisoformat(capture_day(lib.row[keys[0]].get("captured")))
+        fresh = not used & shown
+        angles.append(angle("last-year", keys, f"This week {'last year' if ago == 1 else f'{ago} years ago'}: {d.day} {MONTHS[d.month - 1]} {d.year}",
+                            f"{ago}年前の今週：{d.year}年{d.month}月{d.day}日", f"{'No post has shown it yet. ' if fresh else ''}Footage from then:",
+                            f"{'まだどの投稿にも出ていません。' if fresh else ''}そのときの素材："))
+    unseen = [k for k in usable if k not in shown and k not in used]
+    good = median([score(k) for k in usable]) if usable else 0
+    keys = best([k for k in unseen if score(k) >= good], OWN_FILES)
+    if keys:
+        angles.append(angle("never", keys, "Never posted", "まだ投稿していない素材", "Good footage no post from this studio has shown:", "このスタジオの投稿にまだ出ていない、きれいな素材："))
+    return angles
+
+
 ANGLE_WHO = "a small business"
 ANGLE_BRIEF = (
     f"You suggest social video post angles for {ANGLE_WHO}. "
@@ -906,7 +979,19 @@ def _llm_angles(items: list[dict], topic: str) -> list[dict] | None:
     return out if len(out) >= 2 else None
 
 
+def _guarded(angles: list[dict]) -> list[dict]:
+    for a in angles:
+        a["guard"] = guard_problems(f"{a['title']} {a['why']}")
+    return angles
+
+
 def ideas(req: dict) -> dict:
+    if req.get("own"):  # your own footage only: nothing is searched, so no key and no credits
+        angles = _guarded(own_angles())
+        n = sum(len(a["footage"]) for a in angles)
+        return {"summary": f"{len(angles)} idea{'s' if len(angles) != 1 else ''} from your own footage ({n} file{'s' if n != 1 else ''})." if angles
+                else "Nothing here yet: no footage from this week in an earlier year, and no good footage that is still unposted.",
+                "topic": None, "queries": [], "days": None, "items": [], "hashtags": [], "keywords": [], "angles": angles, "sources": [], "note": NOTE, **_run_info()}
     days = _days(req.get("days"), 30, 365)
     topic = str(req.get("topic") or "").strip()[:120]
     fresh = bool(req.get("fresh"))
@@ -935,8 +1020,11 @@ def ideas(req: dict) -> dict:
     hashtags, keywords = _words(uniq, skip)
     angles = _llm_angles(uniq, topic or base["ja"] if nation == "Japan" else topic or base["en"]) if uniq else None
     angles = angles or _template_angles(keywords, uniq)
-    for a in angles:
-        a["guard"] = guard_problems(f"{a['title']} {a['why']}")
+    try:
+        angles = angles + own_angles()
+    except Exception as err:  # noqa: BLE001 - the search is done and paid for: its answer still comes back
+        print(f"ideas from your own footage were left out: {type(err).__name__}: {err}", file=sys.stderr)
+    _guarded(angles)
     lead = (f"{len(uniq)} recent pages and articles about {topic or queries[next(iter(queries))]} from the last {days} days, "
             f"{len(angles)} post angles.") if uniq else f"Nothing came back for {topic or 'the default topic'} in the last {days} days. Try a wider topic or more days."
     return {"summary": lead, "topic": topic or None, "queries": list(queries.values()), "days": days, "items": uniq,
@@ -1417,10 +1505,9 @@ def _drafts() -> Path:
 
         return DRAFTS
     except Exception:
-        from studio.config import DATA, RANCH_BRAND, RANCH_DRIVE
+        from studio.config import DATA
 
-        day = RANCH_BRAND.get("draftsDay", "")
-        return Path(os.environ.get("STUDIO_DRAFTS") or str(RANCH_DRIVE / "drafts" / day if RANCH_DRIVE else DATA / "drafts"))
+        return Path(os.environ.get("STUDIO_DRAFTS") or str(DATA / "drafts"))
 
 
 # Sites' own back-office pages, kept in the log as proof of a booking: only the signed-in owner can open them.

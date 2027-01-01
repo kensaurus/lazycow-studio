@@ -39,6 +39,7 @@ function fakeStudio() {
       fields: [{ key: "app_password", label: "App password", secret: true }] } }),
     "GET /api/channels": () => ({ channels: [{ id: "bluesky", name: "Bluesky", account: "ranch" }, { id: "instagram", name: "Instagram Reels", off: true }] }),
     "GET /api/youtube": () => ({ app: true, connected: false }),
+    "GET /api/posts/fits": () => ({ network: "bluesky", name: "Bluesky", ok: false, checks: [{ id: "long", ok: true, say: "" }, { id: "words", ok: false, n: 320, max: 300, say: "The text counts 320 letters and Bluesky takes 300: make it 20 shorter." }] }),
     "POST /api/publish": (b) => ({ slug: `post-${b.slug}-${b.network}`, kind: "post", status: "running", pct: 4, label: "starting", position: 0 }),
     "POST /api/helper/schedule": (b) => ({ slug: `helper-${b.slug}-${b.network}`, kind: "helper", status: "queued", pct: 0, label: "waiting for the helper", position: 0 }),
     "POST /api/research/ideas": (b) => ({ summary: `2 recent pages about ${b.topic || "the default topic"}.`, items: [{ title: "紅葉", url: "https://a.example/1" }],
@@ -204,6 +205,7 @@ test("mcp: publish_reel refuses a reel that is not approved, and posts an approv
     assert.deepEqual(sent.body, { slug: "fire-1107", network: "bluesky" });
     assert.equal(sent.origin, `http://127.0.0.1:${studio.port}`, "POSTs carry the studio's own Origin");
     assert.match(ok.content[0].text, /post-fire-1107-bluesky/);
+    assert.match(ok.content[0].text, /Tell them: The text counts 320 letters/, "what does not fit is said (BL-074)");
   } finally { await c.stop(); studio.server.close(); }
 });
 

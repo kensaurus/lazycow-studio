@@ -15,6 +15,10 @@ import { chromium } from "playwright-core";
 import qrcode from "qrcode-generator";
 
 export const VIEW = { width: 1280, height: 620 }, SCALE = 1.5;
+/** Windows holds a file it has just scanned for a moment: try again before a ten-minute film is lost. */
+function keep(/** @type {string} */ file, /** @type {Buffer} */ data) {
+  for (let k = 0; ; k++) try { return writeFileSync(file, data); } catch (e) { if (k > 20 || !["EBUSY", "EPERM"].includes(/** @type {any} */ (e).code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25); }
+}
 const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 
 /** @param {{ film: any, lang: "en" | "ja", base: string, out: string, seconds: number[], ffmpeg: string }} o */
@@ -67,7 +71,7 @@ export async function record({ film, lang, base, out, seconds, ffmpeg }) {
     /** What the computer needs its time for: not in the film. */
     async cut(/** @type {() => Promise<any>} */ fn) { const a = now(); cutting = true; await fn(); cutting = false; cuts.push([a, now()]); },
   };
-  cdp.on("Page.screencastFrame", (f) => { if (cutting && frames.length) frames.pop(); else n++; frames.push({ t: f.metadata.timestamp ? f.metadata.timestamp - wall : now(), n }); writeFileSync(join(shots, `${String(n).padStart(5, "0")}.jpg`), Buffer.from(f.data, "base64")); cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); });
+  cdp.on("Page.screencastFrame", (f) => { if (cutting && frames.length) frames.pop(); else n++; frames.push({ t: f.metadata.timestamp ? f.metadata.timestamp - wall : now(), n }); keep(join(shots, `${String(n).padStart(5, "0")}.jpg`), Buffer.from(f.data, "base64")); cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {}); });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: VIEW.width * SCALE, maxHeight: VIEW.height * SCALE, everyNthFrame: 1 });
   const errors = /** @type {string[]} */ ([]); page.on("pageerror", (e) => errors.push(e.message));
   await sleep(500);

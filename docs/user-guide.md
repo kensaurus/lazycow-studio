@@ -28,7 +28,7 @@ Good to know:
 - **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
 - **Mac** stops it the first time. Open **System Settings › Privacy & Security**, and press **Open Anyway**.
 
-A window full of writing opens. That is normal. It works for 10 to 30 minutes, the first time only. If it asks something, press the Enter key.
+Press **Set it up**. It works for 10 to 30 minutes, the first time only, and asks nothing. You can use your computer meanwhile. On a Mac, a window full of writing opens. That is normal. If it asks something, press the return key.
 
 After that, **Lazycow Studio** is on your desktop (on Windows it is a cow). It opens in the program you use for websites, but it runs on your own computer. Keep the folder you unpacked: it is the program.
 
@@ -84,8 +84,8 @@ Want people to come back? Open **End on a question** and choose one. The video e
 <a href="https://kensaur.us/lazycow/guide/#post"><img src="img/howto/en/post.webp" width="640" alt="Video: put it out"></a>
 
 - **By hand:** press **Send to my phone**, point the phone's camera at the square, and post the video in the app you always use.
-- **By itself, on YouTube and Facebook:** press **Connect an account** and choose one. The page shows you each step. You do this once; count on ten minutes for YouTube. After that, every video you approve gets a day and a time: at most one a day, and five a week. Leave the computer on at those times.
-- **Instagram, TikTok and the others** want you to press the button yourself. The studio has the video and the words ready, and you post them by hand, as above.
+- **By itself, on YouTube, Facebook, Instagram Stories, Bluesky and Mastodon:** press **Connect an account** and choose one. The page shows you each step. You do this once; count on ten minutes for YouTube. After that, every video you approve gets a day and a time: at most one a day, and five a week. Leave the computer on at those times.
+- **TikTok, LinkedIn, the Instagram feed and the others** want you to press the button yourself. The studio has the video and the words ready, and you post them by hand, as above.
 
 **Is something going out every day?** Open **Post**. It shows eight weeks at a glance, with the first empty day; **Today** tells you when approved videos are ready and one of the next seven days is empty.
 

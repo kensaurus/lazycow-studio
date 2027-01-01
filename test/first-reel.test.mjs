@@ -19,7 +19,7 @@ function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], jo
     overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job }, connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
     inSample: () => sample, lsGet: () => tryat, busyJob: (r) => ["queued", "running"].includes(r.job?.status), wsView: {},
     tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: (s) => String(s), ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s left`,
-    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", p30PickHtml: () => "",
+    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", addDropHtml: (t, s) => `<DROP ${t} ${s}>`, MK: { need: 4 }, p30PickHtml: () => "", phNext: () => null,
     themes, uploads, vkLoad: () => {}, VK: { v: { chosen, kinds: [{ id: "vlog" }, { id: "travel" }, { id: "animation", page: "explainers" }] } }, VK_PAGE: { explainers: "#/explainer" }, vkName: (k) => k,
   };
   const names = Object.keys(env);
@@ -106,6 +106,20 @@ test("reading, making, ready, stopped and approved, each with its step and at mo
   assert.match(states.ok.html(), /data-fjphone="cafe-1"[\s\S]*href="#\/accounts"/);
 });
 
+test("\"You can close this page\" comes only once the studio has the order", () => {
+  // 1 Jan 2027: a ready-made story takes the page some steps first; closed in that time, nothing was ever made.
+  const before = model().fjHtml({ at: "make", r: null, job: null }), after = model({ reels: [reel({ job: { status: "queued" } })] }).html();
+  assert.ok(before.includes("fj_c.make.hold") && !before.includes("fj_c.make.sub"));
+  assert.ok(after.includes("fj_c.make.sub") && !after.includes("fj_c.make.hold"));
+});
+
+test("with fewer clips than a reel needs, Today asks for more instead of offering a video", () => {
+  const two = model({ lib: 2, themes: { "my-theme": { title: "A day here", own: true } } }).fjHtml({ at: "pick" });
+  assert.match(two, /fj_c\.few\.t\|\{"m":"?2"?\}[\s\S]*<DROP [\s\S]*fj_c\.few\.sub/);
+  assert.doesNotMatch(two, /data-fjmake|<STORIES>/, "two clips can make no reel");
+  assert.equal((two.match(/<li class="done"/g) || []).length, 0, "the first step is not done yet");
+  assert.match(model({ lib: 4 }).fjHtml({ at: "pick" }), /<STORIES>/);
+});
 test("the time left is said once it means something, not from the first percent", () => {
   const early = model({ reels: [reel({ job: { status: "running", stage: 1, stages: 7, pct: 6, eta: 900 } })] }).html();
   assert.match(early, /fj_c\.make\.wait/); assert.doesNotMatch(early, /900s left/);

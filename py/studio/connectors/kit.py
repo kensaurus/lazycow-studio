@@ -286,6 +286,17 @@ def _quoted(s: str) -> str:
     return str(s).replace('"', "%22").replace("\r", "%0D").replace("\n", "%0A")
 
 
+def photo_ready(photo: dict, most: int) -> None:
+    """Refuse a photo ({path, alt}) no network should get: no file, over `most` bytes, or nothing for people who cannot see it."""
+    path = Path(photo["path"])
+    if not path.is_file():
+        raise RuntimeError(f"the picture {path.name} is missing; make the photo post again")
+    if not str(photo.get("alt") or "").strip():
+        raise RuntimeError(f"the picture {path.name} has no alt text")
+    if path.stat().st_size > most:
+        raise RuntimeError(f"the picture {path.name} is larger than {most / 1e6:g} MB")
+
+
 # ---------- an address a person typed ----------
 
 OWN_NAMES = (".localhost", ".local", ".lan", ".internal", ".home.arpa")

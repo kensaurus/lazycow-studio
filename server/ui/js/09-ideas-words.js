@@ -1,6 +1,7 @@
 /* ---------- Ideas: research on the web (Firecrawl), for a person to read. Nothing here is posted. ---------- */
 let researchView = null; const ideasRes = {}, ideasBusy = {};
 const IDEA_TOOLS = [
+  ["own", "film", "idea.own", "idea.ownhint"],  // your own footage (py/studio/research.py own_angles): no key needed
   ["ideas", "search", "idea.ideas", "idea.ideashint"], ["events", "cal", "idea.events", "idea.eventshint"],
   ["site-check", "check", "idea.site", "idea.sitehint"], ["page", "globe", "idea.page", "idea.pagehint"], ["links", "link", "idea.links", "idea.linkshint"],
   ["website", "globe", "ws_x.tab", "ws_x.tabhint"],  // 30-site.js: no Firecrawl key needed
@@ -18,9 +19,10 @@ function ideaResult(tool, r) {
   if (!r) return "";
   if (r.error) return `<div class="accerr" role="alert">${ico("alert", "sm")}<div><b>${tr(tool === "page" ? "idea.pagefail" : "idea.fail")}</b><span>${esc(r.error)}</span></div></div>`;
   const head = `<p class="ilead">${esc(r.summary || "")}${r.cached ? ` <span class="chip">${ico("clock", "sm")}${tr("idea.cached")}</span>` : ""}</p>`;
-  if (tool === "ideas") return head
+  if (tool === "ideas" || tool === "own") return (tool === "own" ? `<p class="ilead">${esc(tr(r.angles?.length ? "idea.ownlead" : "idea.ownnone"))}</p>` : head)
     + (r.angles?.length ? `<h3 class="ih">${tr("idea.angles")}</h3><div class="icards">${r.angles.map((a) => `<article class="icard">
-        <b>${esc(a.title)}</b><p>${esc(a.why)}</p>
+        <b>${esc(lang === "ja" && a.titleJa || a.title)}</b><p>${esc(lang === "ja" && a.whyJa || a.why)}</p>
+        ${a.footage?.some((f) => f.thumb) ? `<ul class="sn-pics">${a.footage.map((f) => `<li class="sn-pic">${f.thumb ? `<img src="${file(f.thumb)}" alt="${esc(f.file)}" title="${esc(f.file)}" loading="lazy">` : ""}</li>`).join("")}</ul>` : ""}
         ${(a.guard || []).length ? `<p class="warnline">${ico("alert", "sm")}${esc(a.guard.join(" · "))}</p>` : ""}
         <div class="srcs">${(a.sources || []).map(srcChip).join("")}</div></article>`).join("")}</div>` : "")
     + (r.hashtags?.length ? `<h3 class="ih">${ico("type", "sm")} ${tr("idea.tags")}</h3><p class="taglist">${r.hashtags.map((h) => `<span class="chip">${esc(h.tag)} <b>${h.count}</b></span>`).join("")}</p>` : "")
@@ -422,7 +424,7 @@ function renderReview() {
   paintRevFocus();
   rvqInView();
 }
-const rvMeta = (r) => tr(r.look ? "rv.meta" : "rv.metaplain", { s: r.seconds, n: r.clips, look: esc(nameOf("looks", r.look || "") || "") });
+const rvMeta = (r) => tr(vxType(r) === "explainer" ? "rv.metascenes" : r.look ? "rv.meta" : "rv.metaplain", { s: r.seconds, n: r.clips, look: esc(nameOf("looks", r.look || "") || "") });
 let rvAt = 0, rvHow = false;  // rvHow: "How it was made" is open (simple mode), kept from one reel to the next
 document.addEventListener("toggle", (e) => { if (e.target.matches?.(".fj-how")) rvHow = e.target.open; }, true);
 /* ===== Track D (24 Nov 2026, UX audit BL-106/110/111/112): inputs and a review that teaches the loop.
@@ -687,8 +689,8 @@ function renderIdeas() {
   const ready = researchView?.ready && !spentOut;  // 15 Dec 2026: "Research is ready. 0 credits left" with the button on
   const tool = IDEA_TOOLS.find((t) => t[0] === ideaTab) || IDEA_TOOLS[0];
   const [k, icon, title] = tool;
-  const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, website: 160 };
-  const busy = ideasBusy[k], res = ideasRes[k], can = (t) => ready || (t === "links" && !!researchView);  // checking links opens them itself: it needs no credits
+  const hue = { own: 90, ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, website: 160 };
+  const busy = ideasBusy[k], res = ideasRes[k], can = (t) => ready || (["links", "own"].includes(t) && !!researchView);  // checking links and your own footage need no credits
   const LOOK = IDEA_TOOLS.filter((t) => !IDEA_OWN[t[0]]), own = IDEA_TOOLS.filter((t) => IDEA_OWN[t[0]]);
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(spentOut ? "" : lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Math.max(0, Number(researchView.credits.remaining)).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
@@ -707,14 +709,16 @@ function renderIdeas() {
         : ideaResult(k, res)}</div>
     </section>`}`}`;
 }
+Object.assign(I18N.en, { "idea.own": "Your own footage", "idea.ownhint": "This week in an earlier year, and good shots never posted. Free.", "idea.ownlead": "From your library and what viewers have seen.", "idea.ownnone": "Nothing yet: no footage from this week in an earlier year, and no good shot left unposted." });
+Object.assign(I18N.ja, { "idea.own": "自分の素材から", "idea.ownhint": "何年か前の今週の映像と、まだ投稿していないきれいな素材。無料です。", "idea.ownlead": "素材と、これまでの投稿から選びました。", "idea.ownnone": "まだありません。以前の今週に撮った素材も、未投稿のきれいな素材も見つかりませんでした。" });
 let ideaTick = null;
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-idea]"); if (!b) return;
-  const k = b.dataset.idea, body = { ...(k === "page" ? { url: ($("#ideaUrl")?.value || "").trim() } : {}), ...(ideasRes[k]?.cached ? { fresh: true } : {}) };
+  const k = b.dataset.idea, body = { ...(k === "own" ? { own: true } : {}), ...(k === "page" ? { url: ($("#ideaUrl")?.value || "").trim() } : {}), ...(ideasRes[k]?.cached ? { fresh: true } : {}) };
   if (k === "page" && !/^https?:\/\//.test(body.url)) { toast(`${ico("alert", "sm")} ${tr("idea.needurl")}`, 4000); return; }
   ideasBusy[k] = true; ideaStarted[k] = Date.now(); ideaTab = k; window.history.replaceState(null, "", "#/ideas/" + k); renderHome(true);
   clearInterval(ideaTick); ideaTick = setInterval(() => { if (page === "ideas" && Object.values(ideasBusy).some(Boolean)) renderHome(true); else clearInterval(ideaTick); }, 1000);
-  try { ideasRes[k] = { ...(await post("/api/research/" + k, body)), url: body.url }; toast(`${ico("check", "sm")} ${tr("idea.done", { t: tr(IDEA_TOOLS.find((t) => t[0] === k)[2]) })}`, 3500); }
+  try { ideasRes[k] = { ...(await post("/api/research/" + (k === "own" ? "ideas" : k), body)), url: body.url }; toast(`${ico("check", "sm")} ${tr("idea.done", { t: tr(IDEA_TOOLS.find((t) => t[0] === k)[2]) })}`, 3500); }
   catch (err) { ideasRes[k] = { error: err.message.replace(/^\w*Error: /, "") }; }
   ideasBusy[k] = false; renderHome(true); loadResearch();
 });

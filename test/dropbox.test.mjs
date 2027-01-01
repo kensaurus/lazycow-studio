@@ -31,7 +31,7 @@ test("file names stay inside the folder and safe on Windows", () => {
 test("a phone sends a photo; a wrong link, a wrong type and a short upload are refused", { skip: !lanAddress() && "this machine has no local network" }, async () => {
   const inbox = mkdtempSync(join(tmpdir(), "drop-"));
   let told = 0;
-  const st = openDrop({ hours: 1, inbox, onFiles: () => { told += 1; } });
+  const st = await openDrop({ hours: 1, inbox, onFiles: () => { told += 1; } });
   try {
     assert.equal(st.open, true);
     const base = `http://127.0.0.1:${PORT}/d/${st.url.split("/d/")[1]}`;
@@ -54,6 +54,17 @@ test("a phone sends a photo; a wrong link, a wrong type and a short upload are r
   }
   assert.equal(told, 1, "the studio is told once when the drop box closes with new files");
   assert.equal(dropState().open, false);
+});
+
+test("another studio has the port: the next one is used, and the link leads there; two presses give one box", { skip: !lanAddress() && "this machine has no local network" }, async () => {
+  const other = createServer(); await new Promise((ok) => other.listen(PORT, "0.0.0.0", () => ok(null)));
+  const inbox = mkdtempSync(join(tmpdir(), "drop-two-"));
+  try {
+    const [a, b] = await Promise.all([openDrop({ inbox, onFiles: () => {} }), openDrop({ inbox, onFiles: () => {} })]);
+    assert.equal(a.url, b.url);
+    assert.ok([10, 20, 30].includes(a.port - PORT), String(a.port));
+    assert.equal((await fetch(`http://127.0.0.1:${a.port}/d/${a.url.split("/d/")[1]}/`)).status, 200);
+  } finally { closeDrop(); other.close(); }
 });
 
 test("files dropped on the studio page: saved without overwriting, wrong types refused, told once each", async () => {

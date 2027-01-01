@@ -44,6 +44,11 @@ def name(net: str) -> str:
     return (facts().get(net) or {}).get("short") or net
 
 
+def photo_of(net: str) -> str | None:
+    """A photo post's network ("photo-facebook") -> the one whose connection sends it ("facebook"); None for any other."""
+    return (facts().get(net) or {}).get("photo")
+
+
 def sent_by(*how: str) -> tuple[str, ...]:
     """The networks sent by the studio, by your Chrome, or by hand."""
     return tuple(n for n, c in facts().items() if c.get("send") in how)

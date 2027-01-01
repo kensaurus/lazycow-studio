@@ -9,7 +9,7 @@
    studio (the studio sends it, hatched), hand (a reminder, outline), bad (failed or missing, red), out (went out),
    gap (an empty slot, dashed). spark(): a small line of numbers, one svg. */
 /* Posting's week, top to bottom: the networks that post every day first. */
-const WEEK_ORDER = ["youtube", "instagram-story", "photo-story", ...POST_NETS.filter((n) => n !== "youtube")];
+const WEEK_ORDER = ["youtube", "instagram-story", "photo-story", ...POST_NETS.filter((n) => n !== "youtube"), "photo-facebook", "photo-bluesky"];
 const LN_ORDER = ["bad", "booked", "studio", "hand", "out"];
 const lnState = (p) => (["failed", "missing"].includes(p.status) ? "bad" : p.status === "posted" || isLive(p) ? "out" : p.status === "scheduled" ? "booked" : p.status === "queued" ? "studio" : p.status === "planned" ? "hand" : "");
 const LANES = { m: {}, ro: null, cur: {}, start: "", pick: null, pending: null, sent: [], focus: null, drag: null, dragSlug: null };

@@ -134,7 +134,9 @@ LATER_COLUMNS = [("spend", "provider", "TEXT"), ("spend", "slug", "TEXT"), ("ass
                  ("assets", "est_gap_min", "INTEGER"),
                  ("posts", "seen_at", "TEXT"),
                  # 1 = a person chose this Story and its time. The note says so while it waits; a send writes over the note (posting.claim).
-                 ("posts", "chosen", "INTEGER")]
+                 ("posts", "chosen", "INTEGER"),
+                 # 3 = this Story goes out in three parts: teaser, reel, close (studio.story_three). Empty = the reel alone.
+                 ("posts", "parts", "INTEGER")]
 
 
 def _post_status_guard(con: sqlite3.Connection) -> None:

@@ -63,13 +63,30 @@ ask() {
   printf '%s' "${a:-$2}"
 }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
+size() { if [ -f "$1" ]; then wc -c < "$1" | tr -d ' '; else echo 0; fi; }
+# The download goes to a .part file named after its fingerprint, so a stopped one carries on where it was: after a dropped line
+# here, or when the setup is opened again. Four tries in a row that bring nothing end it. The finished file is checked; a piece that
+# turns out to belong to another copy, or that the server will not add to, is thrown away and the download starts again, once.
 fetch() {  # url sha name
-  local out="$LC/download/$3"
+  local out="$LC/download/$3" part had now code err idle=0 again=0
+  part="$out.$(printf '%.12s' "$2").part"
   if [ -f "$out" ] && [ "$(sha "$out")" = "$2" ]; then ok "$3 (already downloaded)"; return; fi
-  say "      downloading $3 ..."
-  curl -L --fail --retry 3 -# -o "$out" "$1" || fail "Could not download $3." "Check the internet connection, then run the setup again. It carries on where it stopped."
-  if [ "$(sha "$out")" != "$2" ]; then rm -f "$out"; fail "$3 did not match its fingerprint (SHA-256), so it was deleted and not used." "Try again later; if it keeps happening, tell us on GitHub."; fi
-  ok "$3 (fingerprint checked)"
+  while :; do
+    had=$(size "$part")
+    if [ "$had" -gt 0 ]; then say "      continuing $3 from $((had / 1000000)) MB ..."; else say "      downloading $3 ..."; fi
+    code=$(curl -L --fail --connect-timeout 30 --speed-limit 1 --speed-time 60 -# -C - -w '%{http_code}' -o "$part" "$1"); err=$?
+    if { [ "$err" = 0 ] || [ "$code" = 416 ]; } && [ -f "$part" ]; then  # 416: there is nothing more to send
+      mv -f "$part" "$out"
+      if [ "$(sha "$out")" = "$2" ]; then ok "$3 (fingerprint checked)"; return; fi
+      if [ "$had" -gt 0 ] && [ "$again" = 0 ]; then rm -f "$out"; again=1; continue; fi
+      rm -f "$out"; fail "$3 did not match its fingerprint (SHA-256), so it was deleted and not used." "Try again later; if it keeps happening, tell us on GitHub."
+    fi
+    if [ "$err" = 33 ] && [ "$again" = 0 ]; then rm -f "$part"; again=1; continue; fi  # this server only sends the whole file
+    now=$(size "$part")
+    if [ "$now" -gt "$had" ]; then idle=0; else idle=$((idle + 1)); fi
+    [ "$idle" -lt 4 ] || fail "Could not download $3." "Check the internet connection, then run the setup again. It carries on where it stopped."
+    sleep 2
+  done
 }
 # version_ge A B: is version A at least B (both like 2.35)?
 version_ge() { [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]; }

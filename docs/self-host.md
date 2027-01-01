@@ -2,7 +2,7 @@
 
 For an always-on machine (a home server, a NAS with an x86-64 or ARM64 processor, a VPS) that keeps your footage and
 renders reels while you open the studio from a laptop or tablet. On your own computer the double-click setup
-(README › Quick start) is simpler and can do more (see [What does not work in a container](#what-does-not-work-in-a-container)).
+([Quick start](reference.md#quick-start)) is simpler and can do more (see [What does not work in a container](#what-does-not-work-in-a-container)).
 
 The image is `ghcr.io/kensaurus/lazycow-studio` (linux/amd64 and linux/arm64), built from [`Dockerfile`](../Dockerfile)
 for every release. It holds Node, Python with CPU-only PyTorch, ffmpeg and Remotion's Chrome. It holds no keys:
@@ -128,7 +128,7 @@ Point the jail at the container's log (`docker inspect -f '{{.LogPath}}' lazycow
 
 ## Sign in to YouTube, Facebook and Bluesky through a tunnel
 
-These sign-ins send your browser back to the studio at a fixed local address: YouTube and Bluesky to
+These sign-ins send your browser back to the studio at a fixed local address: YouTube, Bluesky and X to
 `http://127.0.0.1:4317/oauth/…`, Facebook to `http://localhost:4317/oauth/facebook` (Google Photos import, too, to
 `127.0.0.1:4317`). From a browser on another computer that address is that computer itself, not the server. So connect
 accounts through an SSH tunnel, once:
@@ -139,7 +139,7 @@ accounts through an SSH tunnel, once:
 3. **Settings › Accounts**: connect each network.
 
 The sign-ins are saved in `/data`, so afterwards use the studio from any address. Keep the port 4317 on both sides of
-the tunnel and of the `ports:` line: the studio names its own port in these addresses.
+the tunnel and of the `ports:` line: the studio names its own port in these addresses (`STUDIO_PORT`, so a studio on another port connects on that one).
 
 ## Your AI tool (MCP) on another computer
 
@@ -151,10 +151,11 @@ claude mcp add lazycow -- ssh you@your-server docker exec -i lazycow-studio-1 no
 
 ## What does not work in a container
 
-- **TikTok, Google Maps, LINE and LinkedIn scheduling, and the Pinterest and Threads helper.** The browser helper
-  ([helper.md](helper.md)) drives your own Chrome through the Playwright extension, or opens a Chrome or Edge window
-  on screen; a container has neither. Book those from the studio on your own computer, or post them by hand from the
-  approved files. YouTube, Facebook Page and Bluesky post from the server as usual.
+- **Posting to TikTok, Google Maps, LINE, LinkedIn, Pinterest and Threads.** These need your own Chrome or your own
+  hand. The browser helper ([helper.md](helper.md)) drives your Chrome through the Playwright extension, or opens a Chrome
+  or Edge window on screen; a container has neither. Book those from the studio on your own computer, or post them by hand
+  from the approved files. YouTube, Facebook Page, Instagram (through the Facebook connection), Bluesky, X (its API is
+  paid), Mastodon and a webhook post from the server as usual.
 - **Footage › Add footage › Drop box** (the Wi-Fi drop box) shows the container's own address, which phones cannot reach.
 - **Folders** are the container's: footage is under `/footage`. Mount more folders read-only below it to add them.
 - **No GPU.** Search, tagging and renders run on the processor.
@@ -243,7 +244,7 @@ about 5 MB for Japan) or runs `python -m studio places download world` (or `JP`)
 
 ## Advanced settings
 
-Most people never need these: the studio's own **Settings** (Everyday first, the rest under **Advanced**) covers
+Most people never need these: the studio's own **Settings** (**General**, **AI**, and **Claude & API**) covers
 the everyday choices. Each line below is a variable from [`.env.example`](../.env.example), which says more about it.
 Set it in `.env` (or the container's environment) and restart. `test/env-example.test.mjs` keeps this table and
 `.env.example` in step.
@@ -268,8 +269,8 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `LAZYCOW_BACK_MS` | How long an AI tool's call waits for a studio that is restarting, in milliseconds. Default 15000. |
 | `LAZYCOW_BEAT_THIS` | Optional: a local Beat This! checkpoint (`pip install beat-this`), so cuts land on the bar's first beat. Empty: the package downloads its model once, else the loudest of four beats. |
 | `LAZYCOW_JOB` | Set by the console for the assistant's own jobs, so that a job keeps to what it was started for. Leave it empty. |
-| `STUDIO_DROP_PORT` | The Wi-Fi drop box port (default 4319). |
-| `STUDIO_PICKUP_PORT` | The "Send to my phone" port (default 4320): one reel on the Wi-Fi only, for 30 minutes. In Docker, publish it like the drop box port to use it. |
+| `STUDIO_DROP_PORT` | The Wi-Fi drop box port (default 4319). When another studio on the computer has it, the next free one of 4329, 4339 and 4349. |
+| `STUDIO_PICKUP_PORT` | The "Send to my phone" port (default 4320): one reel on the Wi-Fi only, for 30 minutes. Taken: 4330, 4340 or 4350. In Docker, publish it like the drop box port to use it. |
 | `STUDIO_FB_APP_ID` | Your Meta app's ID, for Facebook Page posting. |
 | `STUDIO_FB_APP_SECRET` | Your Meta app's secret, for Facebook Page posting. |
 | `STUDIO_WORDS` | The word bank file (default beside the project's reels). |
@@ -303,7 +304,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_PORT` | The port (default 4317); a second studio runs on another. |
 | `STUDIO_QUIET` | `1`: a studio for looking only; nothing runs by itself, settings and usage counts stay in memory. |
 | `STUDIO_PROJECT` | Pins a second studio to one project. |
-| `STUDIO_DRAFTS` | A project's drafts folder (set per project by itself). |
+| `STUDIO_DRAFTS` | A project's drafts folder (set per project by itself). Keep it on the disk with the data folder: the copies for each network are links there and take no space, but on Google Drive each one is a whole file. |
 | `STUDIO_READY` | A project's approved-files folder (set per project by itself). |
 | `STUDIO_PROJECTS` | A project's reel files folder (set per project by itself). |
 | `STUDIO_RANCH` | The original workspace switch (the ranch overlay, not in a public copy); leave empty. |
@@ -338,7 +339,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_AUTO_DRAFTS` | Draft reels made by themselves per day (`0` = off); wins over Settings. |
 | `STUDIO_GPHOTOS_ACCOUNT` | The Google account Photos are imported from. |
 | `STUDIO_LINKEDIN_PAGE` | The LinkedIn company page reels are scheduled on. |
-| `FIRECRAWL_API_KEY` | Firecrawl, for the Ideas tools. |
+| `FIRECRAWL_API_KEY` | Firecrawl, for the **Research** page. |
 | `STUDIO_RESEARCH_DAILY_CAP` | Live Firecrawl requests per day (default 60). |
 | `STUDIO_PERF_STEER` | `1` or `0`: whether new reels use what worked; wins over Settings. |
 | `CHROME_PATH` | Google Chrome for recording the docs GIFs. |

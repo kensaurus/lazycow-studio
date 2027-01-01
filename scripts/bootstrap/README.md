@@ -1,10 +1,17 @@
 # The double-click setup (maintainers)
 
 What a person does: download `Lazycow-Studio-<version>.zip`, unzip, read `README.TXT`, double-click **Start Lazycow**.
-What happens: `Start Lazycow.cmd` runs `windows.ps1` (Mac: `Start Lazycow.command` runs `mac.sh`), which downloads the
+What happens: `Start Lazycow.cmd` opens the setup window, [`window.ps1`](window.ps1), which runs `windows.ps1 -Status <file>` and shows
+how far it is (Mac: `Start Lazycow.command` runs `mac.sh` in a terminal). The engine downloads the
 pinned tools in [`versions.json`](versions.json), checks each SHA-256, keeps them in `%LOCALAPPDATA%\Lazycow`
 (Mac: `~/Library/Application Support/Lazycow`), installs the locked Python packages with uv, runs `npm ci` and
-`scripts/setup.mjs`, makes shortcuts and opens the studio. No admin rights, nothing on the system PATH.
+`scripts/setup.mjs`, makes shortcuts and opens the studio. No admin rights, nothing on the system PATH. A download that stops is kept as a
+`.part` file and goes on from there, also the next time the setup is opened (`test/setup-download.test.mjs`).
+
+The window holds no setup logic. `-Status` means "ask nothing" and writes one JSON line for each step, for a failure with its
+remedy, and for the end. Look at the window in every state without installing: `powershell -STA -File window.ps1 -Shot <folder>`
+(`LAZYCOW_LANG=ja` for Japanese). The how-to film shows these pictures: after a change, save them again in `scripts/howto/setup/`.
+Without WPF (rare, a stripped Windows), `window.ps1` starts the text setup.
 
 Step 1 of each script is the check: [`doctor.ps1`](doctor.ps1) (Windows) or [`doctor.sh`](doctor.sh) (macOS, Linux),
 the no-Node twins of `npx lazycow doctor` (`packages/lazycow/lib/doctor.mjs`): system and processor type, threads,

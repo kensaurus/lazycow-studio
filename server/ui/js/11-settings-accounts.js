@@ -628,8 +628,8 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const bookedN = (n) => (known ? tr("am.booked", { n }) : bookingsWait());
   const day = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" });
   const howName = (h) => (h === "helper" && !viaChrome ? "am.helper" : AM_HOW[h].name), howWhat = (h) => (h === "helper" && !viaChrome ? "am.helper.d" : AM_HOW[h].what);
-  /* Stories go out through the Facebook Page's sign-in: counted there (24 Dec 2026: 24 booked in the boxes, 34 in the middle). */
-  const stories = (n) => (n === "facebook" ? ["instagram-story", "photo-story"].reduce((a, k) => a + ahead(k).length, 0) : 0);
+  /* Stories and photo posts go out through the Facebook Page's sign-in (Bluesky's: its photo posts): counted there (24 Dec 2026: 24 booked in the boxes, 34 in the middle). */
+  const stories = (n) => ({ facebook: ["instagram-story", "photo-story", "photo-facebook"], bluesky: ["photo-bluesky"] }[n] || []).reduce((a, k) => a + ahead(k).length, 0);
   const netInfo = (n) => {
     const x = st[n], c = connections[n], next = ahead(n);
     const acct = x.who || c?.account || chanOf(n)?.account || "";
