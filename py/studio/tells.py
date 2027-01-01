@@ -22,7 +22,7 @@ import re
 from functools import lru_cache
 
 from studio import kana
-from studio.config import DATA, ROOT
+from studio.config import DATA, ROOT, write_whole
 from studio.guard import hit
 
 CATALOGUE = ROOT / "shared" / "tells.json"
@@ -83,7 +83,7 @@ def save_settings(req: dict) -> dict:
                 extra.append({"phrase": p, "why": str(e.get("why") or "").strip()[:200]})
         cur["extra"] = extra[:MAX_EXTRA]
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(SETTINGS, json.dumps(cur, ensure_ascii=False, indent=2) + "\n")
     return view()
 
 

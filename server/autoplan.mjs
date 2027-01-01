@@ -66,6 +66,20 @@ export function withChrome(o = {}, network, on, existed = false) {
   if (on && chromeOn(network, { chrome: [network] })) now.push(network);
   return { ...o, chrome: now };
 }
+/* 1 Jan 2027: reading view counts is a choice of its own. Until then a linked Chrome read TikTok, X, LinkedIn, Pinterest and Google Maps every
+   hour, whatever "Your Chrome posts it" said, while the page promised otherwise. The networks' rules name collecting information by script
+   as well as posting, so it is off until a person turns it on for that network (networks.json "reads"), and X is never opened. */
+export const READ_NETS = ["tiktok", "linkedin", "pinterest", "gbp"];
+/** May your Chrome read the view counts on this network? Only what was turned on; an older project gets no exception. */
+export const readOn = (network, o = {}) => READ_NETS.includes(network) && Array.isArray(o?.reads) && o.reads.includes(network);
+/** networks.json after the reading switch of one network is set. */
+export function withReads(o = {}, network, on) {
+  const now = READ_NETS.filter((n) => readOn(n, o) && n !== network);
+  return { ...o, reads: on && READ_NETS.includes(network) ? [...now, network] : now };
+}
+/** The networks your Chrome may look at for how posts did. LINE shows no counts: its message list only says whether a booking the helper
+    made was sent, which is part of posting there, so it follows "Your Chrome posts it". channels: channelsView().channels. */
+export const mayRead = (channels = []) => channels.filter((c) => !c.off && (c.reads === true || (c.id === "line-oa" && c.chrome === true))).map((c) => c.id);
 /* Instagram reels go out through the Facebook connection's Instagram account (py/studio/connectors/instagram_reel.py,
    queued and sent by the studio at their time) only while that connection can publish there (instagram_content_publish).
    Until then Instagram stays as it was: a reminder you post by hand, not a network the plan books or waits on. */

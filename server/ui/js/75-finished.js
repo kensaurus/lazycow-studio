@@ -46,15 +46,15 @@ function ffDrop(scenes, i) {
 }
 function ffBoardHtml(doc) {
   const sc = doc.scenes || [], times = exeTimes(sc), src = ffFile(doc), all = Math.max(0.1, times.at(-1)?.b || 0), at = Math.min(EXE.scene, sc.length - 1);
-  const area = (k, label, rows, most) => `<label class="exfield" for="ff-${k}"><span>${esc(label)}</span><textarea id="ff-${k}" data-exf="${k}" rows="${rows}" maxlength="${most}">${esc(doc[k] || "")}</textarea></label>`;
-  return `<div class="ff"><div class="ff-side">${src ? `<video class="ff-film" src="${src}#t=0.1" controls playsinline preload="metadata"></video>` : `<p class="warnline">${ico("alert", "sm")} ${esc(tr("ff.gone"))}</p>`}</div>
+  const area = (k, label, rows, most, nets) => `<label class="exfield" for="ff-${k}"><span>${nets.map((n) => netLogo(n, "sm")).join("")}${esc(label)}</span><textarea id="ff-${k}" data-exf="${k}" rows="${rows}" maxlength="${most}">${esc(doc[k] || "")}</textarea></label>`;
+  return `<div class="ff"><div class="ff-side">${src ? `<video class="ff-film" src="${src}#t=0.1" ${shCover(EX.sel, 960) ? `poster="${esc(shCover(EX.sel, 960))}"` : ""} controls playsinline preload="metadata"></video>` : `<p class="warnline">${ico("alert", "sm")} ${esc(tr("ff.gone"))}</p>`}</div>
     <div class="ff-main"><div class="ff-h"><b>${esc(tr("ff.words"))}</b>${why("ff.wordswhy")}<span class="grow"></span><button type="button" data-ffcut="1" data-kind="do">${ico("plus", "sm")}${esc(tr("ff.cut"))}</button></div>
       <div class="ff-line" aria-hidden="true">${sc.map((s, i) => `<i class="${i === at ? "on" : ""}" style="width:${(100 * (Number(s.sec) || 0)) / all}%"></i>`).join("")}</div>
-      <ol class="ff-parts">${sc.map((s, i) => `<li class="${i === at ? "on" : ""}"><button type="button" class="ff-t" data-kind="open" data-ffgo="${i}" aria-label="${esc(tr("ff.play", { t: exeClock(times[i].a) }))}">${ico("play", "sm")}${esc(exeClock(times[i].a))}</button>
+      <ol class="ff-parts">${sc.map((s, i) => `<li class="${i === at ? "on" : ""}"><button type="button" class="ff-t" data-kind="open" data-ffgo="${i}" aria-label="${esc(tr("ff.play", { t: exeClock(times[i].a) }))}"><span class="mk-shot"${src ? mkShot(src, (times[i].a + times[i].b) / 2) : ""}>${ico("play")}</span><b>${esc(exeClock(times[i].a))}</b></button>
         <textarea data-exf="scenes.${i}.ja" rows="${Math.max(1, String(s.ja || "").split("\n").length)}" aria-label="${esc(tr("ff.part", { n: i + 1 }))}" placeholder="${esc(tr(i ? "ff.partph" : "ff.partph0"))}">${esc(s.ja || "")}</textarea>
         ${sc.length > 1 ? `<button type="button" class="icon sm" data-ffdropat="${i}" title="${esc(tr("ff.drop"))}" aria-label="${esc(tr("ff.drop"))}" data-kind="drop">${ico("x", "sm")}</button>` : ""}</li>`).join("")}</ol>
       <div class="ff-caps"><label class="exfield" for="ff-title"><span>${esc(tr("ff.title"))}</span><input id="ff-title" data-exf="title" maxlength="100" value="${esc(doc.title || "")}" autocomplete="off"></label>
-        ${area("yt", tr("ff.yt"), 2, 4000)}${area("ig", tr("ff.ig"), 2, 2000)}</div>
+        ${area("yt", tr("ff.yt"), 3, 4000, ["youtube"])}${area("ig", tr("ff.ig"), 3, 2000, ["instagram", "facebook", "tiktok"])}</div>
       <p class="meta">${ico("info", "sm")} ${esc(tr("ff.own"))}${why("ff.rights")}</p></div></div>`;
 }
 document.addEventListener("change", (e) => { if (e.target.matches?.("[data-fffile]")) ffTake(e.target.files?.[0]); });

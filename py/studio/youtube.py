@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from http.client import HTTPException
 from pathlib import Path
 
-from studio.config import DATA, RANCH, ROOT, own_dir, ranch_data
+from studio.config import DATA, RANCH, ROOT, own_dir, ranch_data, write_whole
 from studio.posting import aware, booked, posts, record, settle, with_offset
 
 REDIRECT = "http://127.0.0.1:4317/oauth/youtube"  # the default; a Desktop client accepts any loopback port (redirect_uri())
@@ -1500,7 +1500,7 @@ def link_series(title: str | None = None, dry_run: bool = False, privacy: str | 
     lines = "\n".join(f"Part {p['n']} of {p['of']}: {p['episode']}" for p in parts)
     pl = series_playlist(title, ids, description=f"{name}, in order.\n\n{lines}", privacy=privacy)
     state = {**_series_state(), "playlist": pl["id"], "title": title, "at": datetime.now().astimezone().isoformat(timespec="seconds")}
-    (DATA / "vlog-series.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(DATA / "vlog-series.json", json.dumps(state, ensure_ascii=False, indent=1))
     updated = []
     for p in parts:
         vid = p["uploaded"]["id"]

@@ -30,7 +30,6 @@ import { ChromeBridge, chromeExecutable, chromeWindows, closeChromeWindows, EXTE
 /* Where to sign in, and the cookie a signed-in visitor carries (only its presence is read, never its value). */
 export const SIGNIN = {
   pinterest: { url: "https://www.pinterest.com/login/", host: "pinterest.", cookie: null }, // its _auth cookie exists signed out too
-  x: { url: "https://x.com/login", host: "x.com", cookie: "auth_token" },
   threads: { url: "https://www.threads.com/login", host: "threads.", cookie: "sessionid" },
   linkedin: { url: "https://www.linkedin.com/login", host: "linkedin.com", cookie: "li_at" },
   tiktok: { url: "https://www.tiktok.com/login", host: "tiktok.com", cookie: "sessionid" },
@@ -46,7 +45,6 @@ export const SIGNIN = {
 export const RECIPES = {
   bluesky: { url: (text) => `https://bsky.app/intent/compose?text=${encodeURIComponent(text)}`, textInUrl: true,
     pick: [/メディアを追加|Add media/i], signin: /bsky\.app\/?$|\/login/ },
-  x: { signin: /\/login|\/i\/flow|\/i\/jf\/onboarding/ },  // only to read numbers: nothing is written on X's website
   threads: { url: () => "https://www.threads.com/", open: [/^(作成|Create|新しいスレッド|New thread)$/], pick: [/メディアを添付|Attach media/i], signin: /login/ },
   linkedin: { open: [/^(投稿を開始|Start a post|Create)$/], pick: [/動画|メディアを追加|Add media|Video/i], signin: /\/login|\/uas\/|authwall/ },
   tiktok: { url: () => "https://www.tiktok.com/tiktokstudio/upload", text: '[contenteditable="true"]', signin: /\/login/ },
@@ -1421,21 +1419,6 @@ async function scheduleGbp(page, { home, file, text, at, extra, timeZone, rehear
 }
 
 
-/** When an X post was made (ms), from its id: X ids carry their time (the top bits count ms since 4 Nov 2010
-    01:42:54.657 UTC). null for anything that is not an id. */
-export function xIdTime(id) {
-  if (!/^\d{10,20}$/.test(String(id || ""))) return null;
-  return Number((BigInt(id) >> 22n) + 1288834974657n);
-}
-
-/** The signed-in X account from the profile link's href ("/name") or, failing that, the account button's text
-    ("Name\n@name"); null when neither names one. */
-export function xHandle(href, switcherText = "") {
-  const fromHref = /^\/?([A-Za-z0-9_]{1,15})$/.exec(String(href || "").trim())?.[1];
-  if (fromHref) return fromHref;
-  return /@([A-Za-z0-9_]{1,15})\b/.exec(String(switcherText || ""))?.[1] || null;
-}
-
 /** Which LINE account to post from (BL-071): the links of LINE's account list and the account this project names in
     Settings › Accounts. A LINE ID (@ and 3 digits and 5 letters) is in the links, so the right account is opened, and
     another one is never posted to: `stop` says why. Any other name cannot be compared: with one account `note` says so
@@ -2177,7 +2160,8 @@ export async function unschedule({ home, network, at, onStep = () => {} }) {
 
 /** Networks the helper can read numbers for (the ones without an API reader in py/studio/perf.py). */
 // LINE has no numbers to read, but the message list says whether a booked message was sent: "found" (server/review.mjs).
-export const PERF_NETWORKS = ["tiktok", "x", "pinterest", "gbp", "linkedin", "line-oa"];
+// Never X: its rules forbid scripting its website at all, also only to read (autoplan.mjs NO_CHROME). Which of these are read: mayRead there.
+export const PERF_NETWORKS = ["tiktok", "pinterest", "gbp", "linkedin", "line-oa"];
 
 /** "1,234" / "1.2K" / "3.4M" / "1.5万" / "2億" / "12" -> a number; null when it is not one. */
 export function countOf(s) {
@@ -2187,20 +2171,6 @@ export function countOf(s) {
   if (!Number.isFinite(n)) return null;
   const mult = { k: 1e3, K: 1e3, m: 1e6, M: 1e6, b: 1e9, B: 1e9, 千: 1e3, 万: 1e4, 億: 1e8 }[m[2]] || 1;
   return Math.round(n * mult);
-}
-
-/** X's action bar label on a post -> Numbers. English ("3 replies, 2 reposts, 10 likes, 1 bookmark, 456 views")
-    or Japanese ("3 件の返信、2 件のリポスト、10 件のいいね、1 件のブックマーク、456 件の表示"). Reposts count as shares.
-    Since 11 Dec 2026 the counts sit on the buttons and the views link instead ("0件の件のリポスト", "64 表示回数"). */
-export function parseXLabel(label) {
-  const s = String(label || "");
-  const grab = (en, ja) => {
-    const a = new RegExp(`([\\d.,]+[KkMm万]?)\\s*${en}`, "i").exec(s) || new RegExp(`([\\d.,]+[KkMm万]?)\\s*(?:件の)*${ja}`).exec(s) || new RegExp(`${ja}\\s*([\\d.,]+[KkMm万]?)`).exec(s);
-    return a ? countOf(a[1]) : null;
-  };
-  const out = { comments: grab("repl(?:y|ies)", "返信"), shares: grab("reposts?", "リポスト"), likes: grab("likes?", "いいね"),
-    saves: grab("bookmarks?", "ブックマーク"), views: grab("views?", "表示") };
-  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
 }
 
 /** The networks whose pages showed posts but no numbers the studio understands, and not one post read: [id]. */
@@ -2213,13 +2183,6 @@ export function readOutcome(stored, left) {
   return { signin: out.map((n) => [n, NAMES[n] || n]), blind, ok, failed: blind.length > 0 || (real > 0 && !stored.length) };
 }
 export const blindNetworks = (stored, left) => [...new Set(left.filter((x) => x.unread).map((x) => x.network))].filter((n) => !stored.some((x) => x.network === n));
-
-/** Everything on an X post that can carry its counts, as one line for parseXLabel: the labels of its groups and buttons
-    and the views link. The first labelled group is not enough: on a video post it is the player ("動画"), which read as
-    "no counts yet" for every post from 11 to 16 Dec 2026. " | " keeps one label's number from the next label's word. */
-export function xCountText({ labels = [], links = [] } = {}) {
-  return [...labels, ...links.filter((t) => /views?\b|表示/i.test(t))].map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ");
-}
 
 /* Synonyms seen in sites' own JSON for each Numbers field (lower case, no _ ). Impressions go to reach. */
 const SYN = {
@@ -2350,68 +2313,6 @@ const PERF_LABELS = {
   linkedin: { reach: /^(impressions|インプレッション)/i, likes: /^(reactions|リアクション)/i, comments: /^(comments|コメント)/i, shares: /^(reposts|再投稿)/i },
   tiktok: { views: /^(video views|動画視聴数|視聴数|再生数)/i, likes: /^(likes|いいね)/i, comments: /^(comments|コメント)/i, shares: /^(shares|シェア)/i, saves: /^(saves|保存)/i },
 };
-
-/* X: the post's own page when the log has its link; else the profile timeline, matched by time and text. */
-async function readX(page, items) {
-  const out = [];
-  let handle = null;
-  const findHandle = async () => {
-    if (handle) return handle;
-    await page.goto("https://x.com/home", { waitUntil: "domcontentloaded", timeout: 45000 });
-    // Wait for the side bar instead of a fixed 3 s, and fall back to the account button's "@name". 30 Nov: X dropped
-    // the side bar's data-testid names, so the profile link is also found by its label (English UI).
-    const link = page.locator('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"]').first();
-    const switcher = page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first();
-    await link.or(switcher).first().waitFor({ timeout: 20000 }).catch(() => {});
-    const href = await link.getAttribute("href", { timeout: 2000 }).catch(() => null);
-    handle = xHandle(href, await switcher.innerText({ timeout: 2000 }).catch(() => ""));
-    return handle;
-  };
-  // 30 Nov: X dropped <time> and data-testid from posts. The post's own link is "/name/status/<id>" (its text is the
-  // date), its words sit in a div[lang], and the time comes from the id (xIdTime) when there is no <time>.
-  const articles = async () => (await page.evaluate(() => [...document.querySelectorAll("article")].map((a) => {
-    const links = [...a.querySelectorAll('a[href*="/status/"]')];
-    const link = links.find((l) => l.querySelector("time")) || links.find((l) => /^\/[^/]+\/status\/\d+$/.test(l.getAttribute("href") || ""));
-    return { href: link?.getAttribute("href") || "", time: link?.querySelector("time")?.getAttribute("datetime") || "",
-      text: a.querySelector('[data-testid="tweetText"]')?.innerText || a.querySelector("div[lang]")?.innerText || "",
-      labels: [...a.querySelectorAll('[role="group"][aria-label], button[aria-label], a[href*="/status/"][aria-label]')].map((e) => e.getAttribute("aria-label")),
-      links: links.map((l) => l.innerText || "") };
-  }))).map((a) => ({ ...a, label: xCountText(a) }));
-  const counted = (a) => Object.keys(parseXLabel(a.label)).length > 0;
-  for (const it of items) {
-    try {
-      const id = /\/status\/(\d+)/.exec(it.url || "")?.[1] || (/^\d{10,}$/.test(String(it.remote_id || "")) ? String(it.remote_id) : null);
-      let hit = null;
-      if (id) {
-        await page.goto(`https://x.com/i/status/${id}`, { waitUntil: "domcontentloaded", timeout: 45000 });
-        await until(async () => (await articles()).some((a) => a.href.includes(id) && counted(a)), 20000);
-        const a = (await articles()).find((x) => x.href.includes(id));
-        if (a) hit = { id, href: a.href, label: a.label };
-      } else {
-        const h = await findHandle();
-        if (!h) { out.push({ ...it, state: "failed", message: "X: could not tell which account is signed in." }); continue; }
-        await page.goto(`https://x.com/${h}`, { waitUntil: "domcontentloaded", timeout: 45000 });
-        await until(async () => (await articles()).length > 0, 20000);
-        let seen = new Map();
-        for (let i = 0; i < 6 && !hit; i++) {
-          for (const a of await articles()) if (a.href.startsWith(`/${h}/status/`)) seen.set(a.href, a);
-          const cands = [...seen.values()].map((a) => { const id = /\/status\/(\d+)/.exec(a.href)?.[1];
-            return { id, time: Date.parse(a.time) || xIdTime(id), text: a.text, a }; });
-          const m = matchPost(cands, { at: it.at, text: it.hint });
-          if (m) hit = { id: m.id, href: m.a.href, label: m.a.label };
-          else await scrollSome(page, 1);
-        }
-      }
-      if (!hit) { out.push({ ...it, state: "missing", message: "X: the post was not found on the profile (deleted, or older than the first few screens)." }); continue; }
-      const numbers = parseXLabel(hit.label);
-      // X shows a count on every post, 0 too, so none at all means the page changed: the post is out (studio.live
-      // confirms it), but the read failed and the job says so (`unread`), never "no counts yet".
-      if (!Object.keys(numbers).length) { out.push({ ...it, state: "found", unread: true, remote_id: hit.id, page: `https://x.com${hit.href.replace(/\/analytics$/, "")}`, message: "X: the post is there, but its numbers could not be read (X may have changed its page)." }); continue; }
-      out.push({ ...it, state: "read", numbers, remote_id: hit.id, page: `https://x.com${hit.href.replace(/\/analytics$/, "")}` });
-    } catch (err) { out.push({ ...it, state: "failed", message: `X: ${String(err.message || err).split("\n")[0]}` }); }
-  }
-  return out;
-}
 
 /* A list page whose own data holds every post (TikTok Studio's content list, LinkedIn's page posts, Google's
    posts): load it once, collect its JSON, match each log entry; a single-post page falls back to its text. */
@@ -2585,8 +2486,7 @@ export async function readPerf({ home, items, accounts = {}, onStep = () => {}, 
         const live = await liveSignins(c).catch(() => ({}));
         if (live[net] === false) { out.push(...mine.map((it) => ({ ...it, state: "signin", message: `Sign in to ${NAMES[net] || net} ${where()}, then read again.` }))); continue; }
       }
-      if (net === "x") out.push(...(await readX(page, mine)));
-      else if (net === "pinterest") out.push(...(await readPinterest(page, mine, accounts.pinterest)));
+      if (net === "pinterest") out.push(...(await readPinterest(page, mine, accounts.pinterest)));
       else if (net === "line-oa") out.push(...(await readLine(page, mine, home)));
       else if (net === "gbp") out.push(...(await readGbp(page, mine)));
       else {

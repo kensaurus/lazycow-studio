@@ -37,7 +37,7 @@ function projCard(x) {
     <span class="grow"></span>${x.open === false ? `<button data-wsopen="${esc(x.id)}" data-kind="open">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}" data-kind="open">${tr("pj.go")} ↗</a>`}</div>`;
   const has = wsView?.list?.find((w) => w.id === x.id), holds = has ? `<p class="pjholds">${esc(wmHolds(has))}</p>` : "";
   const need = x.here && overviewLoaded ? WN.live(WN.expand(WN.items())).length : null;  // this window's own project: the header's number
-  if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}${holds}</article>`;
+  if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}${holds}${rdProject(x)}<p class="meta">${esc(tr("rd.pj.closed"))}</p></article>`;
   const q = x.queue || {}, v = x.vlogs, r = x.reels, ps = x.posts, pr = x.problems || {};
   const doneBy = q.left ? new Date(Date.now() + q.left * 1000).toLocaleTimeString(ja ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
   const rows = [
@@ -56,7 +56,7 @@ function projCard(x) {
     need ?? (pr.red || pr.amber) ? [ico("alert", "sm"), tr("pj.needs"), `<b class="${pr.red ? "bad" : ""}">${tr("pj.problems", { n: need ?? (pr.red || 0) + (pr.amber || 0) })}</b>
       ${(pr.top || []).map((t) => `<div class="meta clamp">${esc((ja && t.ja) || t.title)}</div>`).join("")}`] : null,
   ].filter(Boolean);
-  return `<article class="pjcard ${x.here ? "here" : ""}" style="--ws:${esc(x.color || "#888")}">${head}${holds}
+  return `<article class="pjcard ${x.here ? "here" : ""}" style="--ws:${esc(x.color || "#888")}">${head}${holds}${rdProject(x)}
     <dl>${rows.map(([i, k, val]) => `<div class="pjrow"><dt>${i}${k}</dt><dd>${val}</dd></div>`).join("")}</dl></article>`;
 }
 function renderProjects() {
@@ -64,6 +64,7 @@ function renderProjects() {
     ${projView?.at ? `<span class="meta">${ico("refresh", "sm")} ${tr("pj.updated", { t: new Date(projView.at).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })}</span>` : ""}</div>`;
   clearTimeout(projTimer);
   projTimer = setTimeout(() => { if (page === "projects" && document.visibilityState === "visible") loadProjects(); }, 15000);
+  if (!overviewLoaded && !renderProjects.ov) { renderProjects.ov = true; loadOverview().finally(() => { renderProjects.ov = false; if (page === "projects") renderHome(true); }); }
   if (!projView) { loadProjects(); $("#home").innerHTML = head + loadingHtml(tr("nav.projects")); return; }
   $("#home").innerHTML = `${head}
     ${projView.error ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(projView.error)}</p>` : ""}
@@ -288,9 +289,8 @@ document.addEventListener("keydown", (e) => {
   else if (foot.picker) { foot.picker = null; renderHome(true); }
 });
 
-/* Track C (24 Nov): the newest seven (one row at 1440 px) open, the rest folded: 15 tall cards ran 2.2 screens. */
-const TC_YT_SHOWN = 7;
 function renderYouTube() {
+  if (yt.unread) { $("#home").innerHTML = `<div class="pagehead">${crumbs(["YouTube"])}</div>${loadingHtml("YouTube")}`; return; }
   if (!yt.connected) {
     $("#home").innerHTML = `<div class="pagehead">${crumbs(["YouTube"])}</div>${channelEmptyHtml()}`;
     return;
@@ -305,7 +305,6 @@ function renderYouTube() {
   const ytFresh = gxFresh("yt"); let ytI = 0;
   const inLists = (id) => (ytLists || []).filter((p) => p.members.includes(id));
   const coverOf = (slug) => overview.reels.find((r) => r.slug === slug)?.hook;
-  const tile = (cls, n, label) => `<div class="tile-stat ${cls}"><b>${n}</b><span>${label}</span></div>`;
   const card = (v) => {
     const s = v.privacy === "public" ? "posted" : v.publishAt ? "scheduled" : "skip";
     const own = coverOf(v.slug);
@@ -318,12 +317,11 @@ function renderYouTube() {
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs(["YouTube"])}<span class="meta">${esc(yt.channel?.title || "")} ${esc(yt.channel?.handle || "")}</span><span class="grow"></span>
       ${yt.playlists ? `<button id="ytSort" data-kind="do">${ico("list", "sm")}${tr("yt.sort")}</button>` : `<a class="btn" href="/api/youtube/connect" data-kind="bring">${ico("list", "sm")}${tr("yt.allow")}</a>`}</div>
-    <div class="stats">${tile("s-posted", pub.length, tr("yt.public"))}${tile("s-scheduled", sched.length, tr("yt.sched"))}${tile("s-skip", priv.length, tr("yt.private"))}${tile("", views.toLocaleString(lang === "ja" ? "ja-JP" : "en-GB"), `${esc(tr("yt.totalnew", { n: V.length }))}${V.length ? whyText(`${ytReach ? tr("yt.scope", { n: V.length, v: Number(ytReach.views).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB"), d: reachView.days || 60 }) : tr("yt.scopenone", { n: V.length })} ${tr("yt.privnote")}`) : ""}`)}</div>
-    <section class="panel"><h3>${ico("list")} ${tr("yt.playlists")}</h3>
-      ${!Array.isArray(ytLists) ? `<div class="skel skel-line" style="width:60%"></div>` : ytLists.filter((p) => p.id).length ? `<div class="pl-row">${ytLists.filter((p) => p.id).map((p) => `<a class="chip" href="${escUrl(p.url)}" target="_blank" rel="noopener">${esc(p.title)} · ${p.count}</a>`).join("")}</div>` : `<p class="note">${tr("yt.none")}</p>`}</section>
+    <section class="panel rd-yt"><div class="rd-sum"><b class="rd-big">${views.toLocaleString(lang === "ja" ? "ja-JP" : "en-GB")}</b><span>${esc(tr("yt.totalnew", { n: V.length }))}${V.length ? whyText(`${ytReach ? tr("yt.scope", { n: V.length, v: Number(ytReach.views).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB"), d: reachView.days || 60 }) : tr("yt.scopenone", { n: V.length })} ${tr("yt.privnote")}`) : ""}</span>
+      ${rdStates([["posted", pub.length, tr("yt.public")], ["scheduled", sched.length, tr("yt.sched")], ["skip", priv.length, tr("yt.private")]])}</div>
+      <div class="rd-pls"><h3>${ico("list", "sm")} ${tr("yt.playlists")}</h3>${!Array.isArray(ytLists) ? '<div class="skel" style="height:120px"></div>' : ytLists.filter((p) => p.id).length ? `<ul>${ytLists.filter((p) => p.id).map(rdList).join("")}</ul>` : `<p class="note">${tr("yt.none")}</p>`}</div></section>
     <h3 class="sub">${ico("play", "sm")} ${tr("yt.videos")}</h3>
-    <div class="ytgrid mo-gfx ${ytFresh ? "in" : ""}" data-gx="yt">${[...sched, ...pub, ...priv].slice(0, TC_YT_SHOWN).map(card).join("") || (Array.isArray(ytVideos) ? `<div class="empty" style="grid-column:1/-1"><b>${tr("yt.novideos")}</b></div>` : '<div class="skel skel-card"></div>'.repeat(7))}</div>
-    ${[...sched, ...pub, ...priv].length > TC_YT_SHOWN ? `<details class="pfold tc-ytmore"><summary>${esc(tr("tc.yt.morevids", { n: [...sched, ...pub, ...priv].length - TC_YT_SHOWN }))}</summary><div class="ytgrid">${[...sched, ...pub, ...priv].slice(TC_YT_SHOWN).map(card).join("")}</div></details>` : ""}`;
+    <div class="ytgrid mo-gfx ${ytFresh ? "in" : ""}" data-gx="yt">${[...sched, ...pub, ...priv].map(card).join("") || (Array.isArray(ytVideos) ? `<div class="empty" style="grid-column:1/-1"><b>${tr("yt.novideos")}</b></div>` : '<div class="skel skel-card"></div>'.repeat(7))}</div>`;
 }
 
 
@@ -346,9 +344,9 @@ function loadLog() {
 const PURPOSE = { "ai-music": "pp.music", "ai-vlog-names": "pp.names", "ai-vlog-signs": "pp.signs", "ai-review": "pp.review", "ai-words": "pp.words",
   // BL-067: the rest in words too (the model ID only on hover)
   tagcheck: "ux2.pp.tagcheck", "tagcheck-error": "ux2.pp.tagerr", "ai-living": "ux2.pp.living", "ai-sharpen": "ux2.pp.sharpen", "ai-voice": "ux2.pp.voice",
-  "words-suggest": "pp.words", "ai-behind": "ux2.pp.behind", "ai-foley": "ux2.pp.foley", "ai-slowmo": "ux2.pp.slowmo", mentions: "ux2.pp.mentions" };
+  "words-suggest": "pp.words", "ai-app-voice": "ux2.pp.appvoice", "ai-behind": "ux2.pp.behind", "ai-foley": "ux2.pp.foley", "ai-slowmo": "ux2.pp.slowmo", mentions: "ux2.pp.mentions" };
 const usd = (n) => `$${Number(n || 0).toFixed(n && n < 0.01 ? 4 : 2)}`;
-const JOB_KINDS = { assistant: "nav.assistant", ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", music: "job.music", youtube: "job.youtube", live: "job.live", vlog: "job.vlog", places: "geo.job", openings: "o3.job" };
+const JOB_KINDS = { assistant: "nav.assistant", ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", music: "job.music", youtube: "job.youtube", live: "job.live", vlog: "job.vlog", places: "geo.job", openings: "o3.job", daily: "rd.j.daily", ready: "rd.j.ready", levels: "rd.j.levels" };
 const jobKind = (k) => tr(JOB_KINDS[k] || k);
 /** "post-loud-1108-bluesky" to "loud-1108 · Bluesky": what the job was about. */
 function jobName(slug) {
@@ -356,6 +354,10 @@ function jobName(slug) {
   if (s === "helper-perf") return tr("job.readnumbers");
   if (s === "footage") return tr("job.foldercheck");
   if (s === "post-stories") return tr("job.stories");
+  if (s === "post-due") return tr("rd.j.due");
+  if (s === "daily" || s === "levels") return tr(`rd.j.${s}`);
+  if (s === "gphotos") return "Google Photos";
+  const of = /^(?:ai|ready)-(.+)$/.exec(s); if (of) return reelName(of[1]);
   if (/^make-/.test(s)) return tr("job.make");
   if (s === "places") return tr("geo.job");
   if (/^live-/.test(s)) return tr("job.livecheck");
@@ -364,38 +366,20 @@ function jobName(slug) {
   const v = /^vlog-(\d+)$/.exec(s); if (v) return tr("bd.vlog", { n: v[1] });
   if (s === "vlog-plan") return tr("bd.vlogplan");
   if (s === "assistant") return tr("nav.assistant");
-  if (m && (NET_NAME[m[3]] || m[3] === "line-oa")) return `${m[2]} · ${NET_NAME[m[3]] || m[3]}`;
+  if (m && (NET_NAME[m[3]] || m[3] === "line-oa")) return `${reelName(m[2])} · ${NET_NAME[m[3]] || m[3]}`;
   return s;
 }
 function renderLog() {
   if (logData === null) { logData = undefined; loadLog(); }
   if (!logData) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}</div><div class="stats">${'<div class="skel" style="height:78px"></div>'.repeat(4)}</div>${'<div class="skel skel-line"></div>'.repeat(6)}`; return; }
   if (logData.error) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}</div><div class="empty"><b>${ico("alert")} ${esc(logData.error)}</b><button id="logRefresh" data-kind="bring">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`; return; }
-  const { spend, local, reels: made, jobs: J, youtube: Y } = logData;
-  const tile = (cls, big, label, href) => href ? `<a class="tile-stat tlink ${cls}" href="${href}"><b>${big}</b><span>${label}</span>${ico("chev-r", "sm")}</a>` : `<div class="tile-stat ${cls}"><b>${big}</b><span>${label}</span></div>`;
-  const reelRow = (r) => {
-    const card = overview.reels.find((x) => x.slug === r.slug);
-    // one line a reel (fx-tr1): the full title and details stay on hover
-    const fxMeta = `${r.madeBy || ""} · ${(r.madeAt || "").replace("T", " ").slice(0, 16)}${r.music ? ` · ♪ ${r.music}` : ""}${r.bpm ? ` · ${r.bpm} BPM` : ""}`;
-    return `<details class="trace"><summary>
-        <span class="mthumb" style="background-image:url('${card?.hook ? thumb(card.hook, 120) : ""}')"></span>
-        <span class="trace-head"><b lang="ja" title="${esc(`${r.title || reelName(r.slug)} (${r.slug})`)}">${esc(r.title || reelName(r.slug))}</b>
-          <span class="meta" title="${esc(fxMeta)}">${esc(fxMeta)}</span></span>
-        <span class="chip ${r.traced ? "ok" : ""}">${tr(r.traced ? "log.traced" : "log.rebuilt")}</span></summary>
-      <table class="kvt"><thead><tr><th>#</th><th>${tr("log.prompt")}</th><th>${tr("log.picked")}</th><th>${tr("log.others")}</th></tr></thead><tbody>
-        ${r.trace.map((s) => `<tr><td>${s.slot + 1}</td><td>${esc(s.prompt)}</td>
-          <td>${s.picked ? `<b>${esc(s.picked)}</b>${(() => { const c = s.candidates.find((x) => x.file === s.picked); return c?.match != null ? ` <span class="meta">${tr("log.match")} ${c.match.toFixed(3)}${c.aesthetic != null ? ` · ${tr("log.look")} ${c.aesthetic.toFixed(1)}` : ""}</span>` : ""; })()}` : `<span class="warnline">${tr("log.nopick")}</span>`}</td>
-          <td class="meta">${s.candidates.filter((c) => c.file !== s.picked).map((c) => `${esc(c.file)} ${c.score != null ? c.score.toFixed(3) : c.match != null ? c.match.toFixed(3) : ""}`).join(" · ") || "—"}</td></tr>`).join("")}
-      </tbody></table>
-      <p class="meta">${tr("log.words")}: ${r.words.map((w) => esc(w.replace(/\n/g, " "))).join(" / ")}</p>
-      <div class="row"><a class="btn" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("eye", "sm")}${tr("act.open")}</a><button data-remake="${esc(r.theme)}" data-kind="make">${ico("refresh", "sm")}${tr("log.remake")}</button></div></details>`;
-  };
+  const { reels: made, jobs: J } = logData;
   /* The log in four tabs (#/log/<tab>), each a page of its own instead of one long scroll. */
-  const tabs = [["overview", "list", tr("log.t.overview")], ["reels", "film", tr("log.t.reels", { n: made.length })], ["activity", "clock", tr("log.t.activity", { n: J.length })], ["posts", "send", tr("log.t.posts", { n: postsLog.length })]];
+  const tabs = [["overview", "list", tr("log.t.overview")], ["reels", "film", tr("log.t.reels", { n: made.filter((r) => r.trace.length).length || made.length })], ["activity", "clock", tr("log.t.activity", { n: J.length })], ["posts", "send", tr("log.t.posts", { n: postsLogIn ? postsLog.filter((p) => p.network !== "all").length : "" }).trim()]];
   if (!tabs.some(([k]) => k === logTab)) logTab = "overview";
   const kinds = [...new Set(J.map((j) => j.kind))].sort();
   const q = logQ.toLowerCase();
-  const PAGE = 25;
+  const PAGE = logTab === "reels" ? rdRows(84, 290) : logTab === "posts" ? rdRows(86, 300, innerWidth > 1000 ? 3 : innerWidth > 640 ? 2 : 1) : rdRows(44, 560, 1, 10);
   const pager = (total) => {
     const pages = Math.max(1, Math.ceil(total / PAGE)); logPage = Math.min(logPage, pages - 1);
     return pages < 2 ? "" : `<div class="pager"><button data-lpage="${logPage - 1}" aria-label="${esc(tr("posting.prev"))}" title="${esc(tr("posting.prev"))}" ${logPage ? "" : "disabled"}>${ico("chev-l", "sm")}</button><span class="meta">${tr("log.page", { i: logPage + 1, n: pages, t: total })}</span><button data-lpage="${logPage + 1}" aria-label="${esc(tr("posting.next"))}" title="${esc(tr("posting.next"))}" ${logPage < pages - 1 ? "" : "disabled"}>${ico("chev-r", "sm")}</button></div>`;
@@ -409,47 +393,27 @@ function renderLog() {
   };
   let body = "";
   if (logTab === "overview") {
-    const fails = J.filter((j) => j.status === "error").length, paid = spend.byPurpose.filter((p) => p.usd > 0);
-    body = `<div class="stats">
-      ${tile(spend.total ? "s-topost" : "s-posted", usd(spend.total), tr("log.paid"), "#/keys/caps")}
-      <div class="tile-stat capt">${capEdit
-        ? `<form class="capedit" data-logcap="1"><label><span>${tr("log.today")}</span><input name="cap" type="number" min="0" step="1" inputmode="decimal" value="${esc(spend.budget)}" autofocus></label><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("log.capsave")}</button><button type="button" data-capcancel="1" data-kind="quiet">${tr("log.capcancel")}</button></form>`
-        : `<b>${usd(spend.today)} / ${usd(spend.budget)}</b><span>${tr("log.today")}</span><span class="capacts"><button class="linkbtn" data-capedit="1">${tr("log.capchange")}</button><a href="#/keys/caps">${tr("log.capall")}</a></span>`}</div>
-      ${tile("s-posted", local.length, tr("log.local"))}
-      ${tile("s-scheduled", `${Y.uploadsToday} / ${Y.uploadLimit}`, tr("log.ytuploads"), "#/posting/schedule/youtube")}
-    </div>
-    <div class="stats">
-      ${tile("", made.length, tr("log.t.reels", { n: "" }).trim(), "#/log/reels")}
-      ${tile(fails ? "s-topost" : "s-posted", `${J.length - fails} / ${J.length}`, tr("log.okjobs"), "#/log/activity")}
-      ${/* BL-065: the same counts as Posting's "Sent" tab and its schedule (posts, not reels) */ ""}
-      ${tile("s-posted", recentPosts(Infinity).length, tr("ux2.postsout"), "#/posting/sent")}
-      ${tile("s-scheduled", bookedAhead().length, tr("ux2.postsbooked"), "#/posting/schedule")}
-    </div>
-    <section class="panel"><h3>${ico("info")} ${tr("log.whatai")}${why("log.whatai.note")}</h3>
-      <table class="kvt ai-spend">
-        ${paid.map((p) => `<tr title="${esc(`${p.model}${p.tokens_in || p.tokens_out ? ` · ${tr("ux2.tokens", { i: p.tokens_in || 0, o: p.tokens_out || 0 })}` : ""}`)}"><td><b>${esc(PURPOSE[p.purpose] ? tr(PURPOSE[p.purpose]) : p.purpose)}</b></td><td>${meterHtml(p.usd, Math.max(...spend.byPurpose.map((x) => x.usd), 0.01), tr("log.calls", { n: p.calls }))}</td><td><b>${usd(p.usd)}</b></td></tr>`).join("")}</table>
-      <details class="ai-local"><summary>${mp("pin", local.length, "s-posted")} ${esc(tr("log.local"))}</summary><table class="kvt">${local.map((m) => `<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.use)}</td></tr>`).join("")}</table></details>
-      ${paid.length ? "" : `<p class="note">${tr("log.nopaid")}</p>`}</section>`;
+    body = rdLogOverview(logData);
   } else if (logTab === "reels") {
-    const list = made.filter((r) => !q || `${r.slug} ${r.title} ${r.music || ""} ${r.theme || ""}`.toLowerCase().includes(q));
+    const bare = made.filter((r) => !r.trace.length).length, list = made.filter((r) => (q || bare === made.length || r.trace.length) && (!q || `${r.slug} ${r.title} ${r.music || ""} ${r.theme || ""}`.toLowerCase().includes(q)));
     body = `<div class="row">${search(tr("log.findreel"))}${why("log.howmade.note")}</div>
-      <div class="traces fx-tr1">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(reelRow).join("") || `<p class="note">${tr("home.emptyfilter")}</p>`}</div>${pager(list.length)}`;
+${rdLib("log") || ""}      <div class="rd-reels">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(rdReel).join("") || `<p class="note">${tr("home.emptyfilter")}</p>`}</div>${!q && bare && bare < made.length ? `<p class="rd-others">${esc(tr("rd.others", { n: vzN(bare) }))}</p>` : ""}${pager(list.length)}`;
+    if (!q && bare === made.length) body = rdNone("c", "#/reels");
   } else if (logTab === "activity") {
     // batch C: the other project's due-post runs are hidden unless the swimlane's switch shows them
-    const list = J.filter((j) => (cLogOther || !cIsOther(j)) && (logKind === "all" || j.kind === logKind || (logKind === "error" && j.status === "error")) && (!q || `${j.slug} ${j.slug ? reelName(j.slug) : ""} ${j.kind} ${j.last || ""}`.toLowerCase().includes(q)));
-    body = `${cSwimHtml()}<div class="row">${search(tr("log.findjob"))}<div class="seg">${["all", ...kinds, "error"].map((k) => `<button class="${logKind === k ? "on" : ""}" data-lkind="${esc(k)}">${esc(k === "all" ? tr("st.all") : k === "error" ? tr("log.failed") : jobKind(k))}</button>`).join("")}</div></div>
-      ${list.length ? `<table class="kvt td-logt" tabindex="0" aria-label="${esc(tr("log.t.activity", { n: list.length }))}"><thead><tr><th>${tr("log.when")}</th><th>${tr("posting.reel")}</th><th>${tr("log.kind")}</th><th>${tr("posting.state")}</th><th>${tr("log.secs")}</th><th></th></tr></thead><tbody>
-      ${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map((j) => `<tr><td class="meta">${when(j.ended)}</td><td>${j.slug && overview.reels.some((r) => r.slug === j.slug) ? `<a href="#/reel/${esc(j.slug)}" title="${esc(j.slug)}" lang="ja">${esc(reelName(j.slug))}</a>` : esc(jobName(j.slug))}</td><td>${mp(j.kind === "youtube" ? "play" : j.kind === "remix" ? "volume" : j.kind === "build" ? "clapper" : "layers", esc(jobKind(j.kind)))}</td>
+    const list = J.filter((j) => (cLogOther || !cIsOther(j)) && (rdRoutine || logKind === j.kind || !!q || !rdIsRoutine(j)) && (logKind === "all" || j.kind === logKind || (logKind === "error" && j.status === "error")) && (!q || `${j.slug} ${j.slug ? reelName(j.slug) : ""} ${j.kind} ${j.last || ""}`.toLowerCase().includes(q)));
+    body = `${cSwimHtml()}<div class="row">${search(tr("log.findjob"))}<div class="seg">${["all", ...kinds, "error"].map((k) => `<button class="${logKind === k ? "on" : ""}" data-lkind="${esc(k)}">${esc(k === "all" ? tr("st.all") : k === "error" ? tr("log.failed") : jobKind(k))}</button>`).join("")}</div>${logKind === "all" && !q ? `<span class="rd-routine">${ico("check", "sm")}${esc(tr("rd.routine", { n: J.filter(rdIsRoutine).length }))} <button type="button" class="linkbtn" data-rdroutine="1" aria-pressed="${rdRoutine}">${esc(tr(rdRoutine ? "rd.hide" : "rd.show"))}</button></span>` : ""}</div>
+      ${list.length ? `<table class="kvt td-logt rd-jobs" tabindex="0" aria-label="${esc(tr("log.t.activity", { n: list.length }))}"><thead><tr><th>${tr("log.when")}</th><th>${tr("posting.reel")}</th><th>${tr("log.kind")}</th><th>${tr("posting.state")}</th><th>${tr("log.secs")}</th><th></th></tr></thead><tbody>
+      ${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map((j) => `<tr class="j-${j.status === "done" ? "ok" : j.status === "error" ? "bad" : "stop"}"><td class="rd-jt"><span class="rd-jp">${shCover(j.slug, 120) ? vzImg(shCover(j.slug, 120)) : ico(RD_JOB[j.kind] || "layers")}</span>${when(j.ended)}</td><td>${j.slug && overview.reels.some((r) => r.slug === j.slug) ? `<a href="#/reel/${esc(j.slug)}" title="${esc(j.slug)}" lang="ja">${esc(reelName(j.slug))}</a>` : esc(jobName(j.slug))}</td><td>${mp(RD_JOB[j.kind] || "layers", esc(jobKind(j.kind)))}</td>
         <td>${mp(j.status === "done" ? "check" : j.status === "error" ? "alert" : "x", esc(j.status === "done" ? tr("pal.done") : j.status === "error" ? tr("log.failed") : jobLabel(j.status)), j.status === "done" ? "s-posted" : j.status === "error" ? "bad" : "")}</td><td>${j.seconds != null ? span(j.seconds) : ""}</td><td class="meta"><span class="clamp" title="${esc(j.last || "")}">${esc(j.last || "")}</span></td></tr>`).join("")}</tbody></table>${pager(list.length)}`
       : `<p class="note">${tr("log.nojobs")}</p>`}`;
   } else {
-    const list = postsLog.filter((p) => p.network !== "all" && (!q || `${p.slug} ${reelName(p.slug)} ${p.network} ${p.status}`.toLowerCase().includes(q))).sort((a, b) => (b.at || "").localeCompare(a.at || ""));
-    body = `<div class="row">${search(tr("log.findpost"))}</div>
-      ${list.length ? `<table class="kvt"><thead><tr><th>${tr("log.when")}</th><th></th><th>${tr("posting.reel")}</th><th>${tr("posting.state")}</th><th></th></tr></thead><tbody>
-      ${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map((p) => `<tr><td class="meta">${p.at ? esc(whenText(p.at)) : ""}</td><td>${netLogo(chOf(p.network), "sm")}</td><td><a href="#/reel/${esc(p.slug)}" title="${esc(p.slug)}" lang="ja">${esc(reelName(p.slug))}</a></td>
-        <td>${mp(postPill(p.status)[0], esc(postWord(p.status)), postPill(p.status)[1])}</td>
-        <td>${p.url ? `<a class="chip" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("act.open")}</a>` : ""}</td></tr>`).join("")}</tbody></table>${pager(list.length)}`
-      : `<p class="note">${tr("posting.none")}</p>`}`;
+    const all = postsLog.filter((p) => p.network !== "all" && (!q || `${p.slug} ${reelName(p.slug)} ${p.network} ${p.status}`.toLowerCase().includes(q)));
+    const n = (k) => all.filter((p) => rdPostKind(p) === k).length, sel = ["posted", "booked", "gone", "bad"].includes(logKind) ? logKind : "all";
+    const list = rdPosts(all.filter((p) => sel === "all" || rdPostKind(p) === sel).sort((a, b) => (b.at || "").localeCompare(a.at || "")));
+    body = `<div class="row">${search(tr("log.findpost"))}${postsLogIn ? `<div class="seg rd-pseg">${["all", "posted", "booked", "gone", "bad"].filter((k) => k === "all" || n(k)).map((k) => `<button class="${sel === k ? "on" : ""}" data-lkind="${k}" aria-pressed="${sel === k}">${k === "all" ? esc(tr("st.all")) : `<i class="k-${k}">${ico(RD_SIGN[k], "sm")}</i>${esc(tr("rd.p." + k))}`} <b>${vzN(k === "all" ? all.length : n(k))}</b></button>`).join("")}</div>` : ""}</div>
+      ${!postsLogIn && !postsFailed ? `<p class="rd-wait" role="status"><span class="spin"></span> ${esc(tr("rd.reading"))}</p><div class="rd-posts">${'<div class="skel rd-sk"></div>'.repeat(9)}</div>` : list.length ? `<ul class="rd-posts">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(rdPost).join("")}</ul>${pager(list.length)}` : `<p class="note">${tr(postsFailed ? "rd.failed" : "posting.none")}</p>`}`;
+    if (postsLogIn && !all.length && !q) body = rdNone("l", "#/posting");
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}<span class="grow"></span><button id="logRefresh" data-kind="bring">${ico("refresh", "sm")}${tr("log.refresh")}</button></div>
@@ -468,7 +432,7 @@ async function loadSources() {
 const ago = (iso) => {
   if (!iso) return tr("src.never");
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 1 ? tr("src.justnow") : m < 60 ? tr("src.minago", { n: m }) : tr("src.hago", { n: Math.round(m / 60) });
+  return m < 1 ? tr("src.justnow") : m < 60 ? tr("src.minago", { n: m }) : m < 2880 ? tr("src.hago", { n: Math.round(m / 60) }) : tr("src.dago", { n: Math.round(m / 1440) });
 };
 const bytes = (n) => n > 1e9 ? (n / 1e9).toFixed(1) + " GB" : n > 1e6 ? Math.round(n / 1e6) + " MB" : Math.round((n || 0) / 1e3) + " KB";
 /* Collect footage from other people, using none of their storage: the drop box (phones on this Wi-Fi send straight

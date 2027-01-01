@@ -25,7 +25,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from studio.config import DATA
+from studio.config import DATA, write_whole
 
 VERS = DATA / "versions"
 ASPECTS = ("9x16", "4x5", "16x9")
@@ -61,7 +61,7 @@ def _meta(slug: str, n: int) -> dict:
 def _write_meta(slug: str, n: int, meta: dict) -> None:
     p = _dir(slug, n) / "version.json"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(p, json.dumps(meta, ensure_ascii=False, indent=1))
 
 
 def listing(slug: str) -> list[dict]:
@@ -153,7 +153,7 @@ def snapshot(slug: str, why: str = "the reel as approved") -> dict | None:
         if (src / name).exists():
             shutil.copy2(src / name, d / name)
     reel = load(slug) or {}
-    (d / "reel.json").write_text(json.dumps(reel, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(d / "reel.json", json.dumps(reel, ensure_ascii=False, indent=1))
     try:
         manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -295,7 +295,7 @@ def make(slug: str, why: str | None = None, review_it: bool = True) -> dict | No
     n = _next(slug)
     d = _dir(slug, n)
     d.mkdir(parents=True, exist_ok=True)
-    (d / "reel.json").write_text(json.dumps(reel, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(d / "reel.json", json.dumps(reel, ensure_ascii=False, indent=1))
     meta = {"n": n, "status": "making", "made": _now(), "why": why or "captions matched to their pictures", "changes": changes}
     _write_meta(slug, n, meta)
     try:

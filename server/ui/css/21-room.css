@@ -139,7 +139,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 #home :is(table, .rntable) { background: var(--panel); border-radius: var(--r); }
 #home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .ver-tiles, .accsec, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: var(--r); }
 #home :is(.cxnav, .vlsum, .ins, .bytype, .notice, .empty, .accsec) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
-#home > :is(.note, .meta, .sub, .row, .pager, .calnav, .jn-say), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
+#home > :is(.note, .meta, .sub, .row, .pager, .calnav), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
 #home > * + :is(.panel, .sheet, .rtool, .hm-box, .cxnav, .ins, .bytype, .stats) { margin-top: 12px; }
 #home .calgrid { overflow: hidden; padding: 8px; } #home .calgrid .cday { border: 0; border-radius: var(--r); } #home .calgrid .cday.today { color: #111; }
 /* Review is a dark room: the stage and its words. */
@@ -149,7 +149,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 /* The typewriter is gone from everything that is not code. */
 #home :is(td, th, time, .chip, .count, .meta, .tag, .pill, label, dt, dd, legend, summary), #home :is(td, th) :is(b, span) { font-family: var(--ui); } #home :is(code, pre, kbd, .mono) { font-family: var(--mono); }
 #home :is(.fk, .fu, .cnt, .wtag, .fb-chip, .spill, .cmkind, .cmtopic, .scorebadge, .c-land, .lg) { border-radius: var(--r); font-family: var(--ui); } #home :is(.scorebadge.hi, .spill.s-posted) { background: var(--grass); color: #111; } #home .scorebadge.mid { background: var(--sun); color: #111; } #home .spill:is(.s-scheduled, .s-topost) { background: var(--sky2); color: #111; }
-#home :is(.ah-drop, .ah-card, .ah-dmbox, .jl-card, .kstat, .rtiles, .rb-next, .rb-exp, .cn-box, .exviews, pre, .c-swim, .wf-stats, .wf-cost, .wf-canvas, .wf-tpl, .wf-rejected, .uix-switch, .mt-card, .netcheck, .sm-hub, .ph-tabs, .extabs, .cmans, .rvshot, .ver-pic, .thumb, .rvbody, .pfilters > *) { border-radius: var(--r); } #home :is(.rtiles, .c-swim, .netcheck, .rvshot, .ver-pic, .thumb, .exviews, .rb-next, .card-acts) { overflow: hidden; } #home :is(.sn-ico, .ah-ico, .ah-dropico, .ah-dmico, .ab-ico, .wft-ico, .rvq-th, .logo-ch, .yt-thumb) { border-radius: var(--r); } #home :is(summary, .pstatus summary) { border-radius: var(--r); }
+#home :is(.ah-drop, .ah-card, .ah-dmbox, .jl-card, .kstat, .rtiles, .rb-next, .rb-exp, .cn-box, .exviews, pre, .c-swim, .wf-stats, .wf-cost, .wf-canvas, .wf-tpl, .wf-rejected, .uix-switch, .mt-card, .netcheck, .sm-hub, .ph-tabs, .extabs, .cmans, .rvshot, .ver-pic, .thumb, .rvbody, .pfilters > *) { border-radius: var(--r); } #home :is(.rtiles, .c-swim, .netcheck, .rvshot, .ver-pic, .thumb, .exviews, .rb-next, .card-acts) { overflow: hidden; } #home :is(.sn-ico, .ah-ico, .ah-dropico, .ah-dmico, .wft-ico, .rvq-th, .logo-ch, .yt-thumb) { border-radius: var(--r); } #home :is(summary, .pstatus summary) { border-radius: var(--r); }
 #home .calgrid .chead { background: none; color: var(--ink); font: 800 13px/1.3 var(--ui); text-transform: none; letter-spacing: 0; } #home .calgrid .chead.sat { color: #0b5cad; } #home .calgrid .chead.sun { color: #b3261e; }
 #home .chip { border-radius: var(--r); } #home :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], .linkbtn) { border-radius: var(--r); font-family: var(--ui); } #home :is(.card, .acc, .rcard) { border-radius: var(--r); }
 #home .jp-st :is(h3, h3 a, h3 a span) { color: inherit !important; opacity: 1; } .jp-pics b { color: inherit !important; }
@@ -191,7 +191,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 /* Figures and small labels use the reading face with even figures; the typewriter face is for code, paths and the 1997 windows. */
 :root { --code: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "BIZ UDGothic", monospace; }
 body { --mono: var(--ui); } :is(code, pre, kbd, .mono, .srcpath, .c-sw-lines, .mc-code b, .ws-code, #aboutModal) { --mono: var(--code); }
-:is(.fw-sec, .hm-when, .bj-t, .ab-price b, .cm-total, .sn-n b, time, td) { font-variant-numeric: tabular-nums; }
+:is(.fw-sec, .hm-when, .bj-t, .cm-total, .sn-n b, time, td) { font-variant-numeric: tabular-nums; }
 :root[data-theme="dark"] #home .calgrid .chead.sat { color: #8fc7ff; } :root[data-theme="dark"] #home .calgrid .chead.sun { color: #ff9d94; }
 :root[data-theme="dark"] #home .footstrip .fs-tab.warn:not(.on) span { color: #ff9d94 !important; }
 /* Words of controls that stand on the colour itself; a picked row on yellow; the keys in a window's coloured band. */

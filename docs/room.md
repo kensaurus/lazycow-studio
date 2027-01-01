@@ -43,6 +43,50 @@ It was a list: white cards, pictures the size of stamps, half the window empty. 
 
 The looks are `24-showing.css`, the words and the cutting into pages `55-showing.js`.
 
+## A colour means one thing
+
+> "can you make the uiux more visual and color coded" (1 Jan 2027, about Learn, Post › List, Review, Videos and Footage)
+
+They were tables, sentences and bars that all had one colour. Now a number stands on the video it belongs to, and two things have a colour of their own on every page: the network, and where a video is. The colour never says it alone: a logo, a sign or a word stands with it.
+
+| What | Where its colour comes from | Where you see it |
+|:--|:--|:--|
+| The network | its own brand (`netColor`, in a chart `vzCol`: black brands turn light in the dark theme) | the week on Overview, the strip under a poster in Post › List, the tiles in Where views come from |
+| Where a video is | `--st-*`: grey not made, red being made, yellow waits for you, green approved, blue booked, violet out | the band under a poster on Videos, and the tab above it |
+
+- **The kind of video is a sign on ink, with no colour.** It had eight, and five of them could not be told from a state on the same poster (measured 1 Jan 2027).
+- **A chart adds up to the number above it.** Same posts, same days, same readings. When two weeks are compared, the earlier one stands as it stood at this point.
+- **Nought is 0, not known is –, and a network that never says is named so.**
+- **Good is green, a problem is red, and waiting is yellow**, in Review's marks and in Footage too.
+
+> "what about these pages then?" (the same evening, about Add footage, Library, By day, By subject, Repeats, Assistant, Headlines and Better versions)
+
+Those eight follow it too (`82-pictured.js`, `52-pictured.css`). What they add:
+
+- **How much a clip was used has one code everywhere:** green never used (`u-unused`), grey used (`u-used`), red used a lot (`u-over`). An album, a day, a group on the map and a single clip all carry it, as a bar, a ring or an edge.
+- **Booked is striped, out is solid**, in the network's colour or in the colour of the verdict.
+- **A bar and its colour come from the same number.** Repeats drew one and judged by another.
+- **The page is as tall as the window** (`--fill`): lists scroll inside, and nothing ends half-way down. Look at 1280×1208 too, not only at a laptop's height.
+- **Before a page is called done, walk every tab of its step.** The first round left these eight out.
+- **A bar starts at nought and has one scale.** The number stands beside it in ink, not in the colour.
+- **Every picture has its table.** *Pictures | Table* on Learn is one choice for all its pages.
+- **While a picture is on its way**, its place shows a blurred cover or a turning ring, never an empty box.
+
+The looks are `51-visual.css`, the drawing `81-visual.js`.
+
+The rest of the console followed the same evening (`85-rounds.js`, `55-rounds.css`, the settings in `83-dials.js`). What they add:
+
+- **Not read yet is not "none".** `postsLogIn`, `postsLoaded`, `yt.unread` say whether an answer is there. Until then a page shows that it is reading, never a 0, "Nothing booked" or "Set up".
+- **Money is an area** (`rdCost`): a column for each step, a block for each job. Its colour is the step's colour.
+- **A page that only shows the library's pictures asks for them once** (`rdLib`), and draws without them until they come.
+- **What YouTube does not show yet has our own cover** (`rdYtPic`): a video that is not public has a grey square there.
+
+The Make pages (New script, Long videos, Being made, Words, Photo posts, the script page) follow it with `84-samples.js` and `54-samples.css`:
+
+- **A form stands beside what it makes.** The preview fills in with the words as they are typed; a line that is still empty shows an example, and says that it is one.
+- **A format is shown, not named:** a small 9:16 scene, drawn from the same recipe that writes the script.
+- **A scene shows its own picture**, taken from the finished video.
+
 ## The cow is the studio
 
 Asleep in the corner: nothing to do. Chewing: something is being made. Grey: the studio is off. It looks over the edge of the search box and of every question, it chews while a page loads, and what the studio says comes out of its corner in a speech bubble.

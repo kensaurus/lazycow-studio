@@ -15,7 +15,7 @@ import json
 import re
 
 from studio import networks
-from studio.config import DATA
+from studio.config import DATA, write_whole
 
 FILE = DATA / "credit.json"
 SITE = "https://kensaur.us/lazycow"
@@ -38,7 +38,7 @@ def save(fields: dict) -> dict:
     if not isinstance(fields.get("on"), bool):
         raise ValueError("on: true or false")
     FILE.parent.mkdir(parents=True, exist_ok=True)
-    FILE.write_text(json.dumps({"on": fields["on"]}) + "\n", encoding="utf-8")
+    write_whole(FILE, json.dumps({"on": fields["on"]}) + "\n")
     return view()
 
 

@@ -71,17 +71,17 @@ async function answerLine(ja, status) {
   catch (err) { set(status, was); renderHome(true); toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   if (!--wordsSaving) loadWords(true);
 }
-/* 7 Dec 2026: how deep the bank is per topic (py/studio/wording.py depth): the thin and worn topics, five at most. */
-function wDepth(depth) {
+/* 7 Dec 2026: how deep the bank is per topic (py/studio/wording.py depth): the thin and worn topics, five at most, with the videos that said it. */
+function wDepth(depth, lines) {
+  const thin = (Array.isArray(depth) ? depth : []).filter((d) => d.thin).slice(0, 5), top = Math.max(1, ...thin.map((d) => d.perLine));
   if (!Array.isArray(depth)) return "";
-  const thin = depth.filter((d) => d.thin).slice(0, 5);
-  return `<div class="wdepth" data-wdepth="1"><h4>${esc(tr("w_d.h"))}${why("w_d.hint")}</h4>${thin.length
-    ? `<ul class="jw-bars">${thin.map((d) => `<li title="${esc(tr("w_d.row", { t: tr(`w_d.t.${d.topic}`), h: d.hooks, l: d.lines, p: d.perLine }))}"><b>${esc(tr(`w_d.t.${d.topic}`))}</b><span class="jw-bar" aria-hidden="true"><i style="width:${Math.round(100 * d.perLine / Math.max(...thin.map((x) => x.perLine)))}%"></i></span><span>${esc(tr("jn_l.each", { p: d.perLine }))}</span><span class="meta">${esc(tr("jn_l.lines", { n: d.hooks + d.lines }))}</span></li>`).join("")}</ul>`
-    : `<p class="meta">${esc(tr("w_d.none"))}</p>`}</div>`;
+  return `<h4 class="mk-h">${esc(tr("w_d.h"))}${why("w_d.hint")}</h4>${thin.length ? `<ul class="mk-topics" data-wdepth="1">${thin.map((d) => { const pics = [...new Set(lines.filter((l) => l.topics?.includes(d.topic)).sort((a, b) => b.reels - a.reels).flatMap((l) => l.recent || []))].filter((s) => shCover(s)).slice(0, 3);
+    return `<li title="${esc(tr("w_d.row", { t: tr(`w_d.t.${d.topic}`), h: d.hooks, l: d.lines, p: d.perLine }))}"><span class="pc-mos n${Math.max(1, pics.length)}" aria-hidden="true">${pics.length ? pics.map((s, k) => vzImg(shCover(s, k ? 200 : 320))).join("") : vzImg("")}</span><b>${esc(tr(`w_d.t.${d.topic}`))}</b>${mkUses(d.perLine, top)}<span><strong>${esc(tr("jn_l.each", { p: d.perLine }))}</strong> <small>${esc(tr("jn_l.lines", { n: d.hooks + d.lines }))}</small></span></li>`; }).join("")}</ul>` : `<p class="meta">${esc(tr("w_d.none"))}</p>`}`;
 }
 function renderWords() {
   const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.words")])}</div>`;
-  if (!wordsView) { loadWords(); $("#home").innerHTML = head + `<p class="note">${ico("hourglass", "sm")} ${tr("w.loading")}</p>`; return; }
+  if (!wordsView) loadWords();
+  if (!wordsView || (!overviewLoaded && !overviewFailed)) { $("#home").innerHTML = head + loadingHtml(tr("nav.words")); return; }  // not read yet is not "no two are the same"
   if (wordsView.error) { $("#home").innerHTML = head + `<div class="accerr" role="alert">${ico("alert", "sm")}<div><b>${tr("idea.fail")}</b><span>${esc(wordsView.error)}</span></div></div>`; return; }
   const W = wordsView, ap = W.approved || { hook: 0, line: 0 };
   const repeats = overview.reels.filter((r) => mayPost(r) && r.sameWords > 0).sort((a, b) => b.sameWords - a.sameWords);
@@ -89,49 +89,42 @@ function renderWords() {
   const perHook = W.reels && ap.hook ? Math.round(W.reels / ap.hook) : 0;
   const waiting = W.lines.filter((l) => l.status === "suggested");
   const tile = (n, label, tone = "") => `<div class="wtile ${tone}"><b>${n}</b><span>${label}</span></div>`;
-  const lineRow = (l) => `<tr class="w-${esc(l.status)}">
-      <td><span class="chip ${l.kind === "hook" ? "ok" : ""}">${tr(l.kind === "hook" ? "w.hook" : "w.line")}</span></td>
-      <td title="${esc(`${l.ja.replace(/\n/g, " ")}\n${l.en || ""}`)}"><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en || "")}</div>${plainChip(l)}</td>
-      <td class="meta">${l.reels ? tr("w.used", { n: l.reels }) : tr("w.unused")}${l.months ? ` · ${tr("w.months", { m: esc([l.months].flat().join(", ")) })}` : ""}</td>
-      <td class="meta" title="${esc([l.source, l.why].filter(Boolean).join("\n"))}">${esc(/\.(ts|tsx|js|json|md)\b/.test(l.source || "") ? tr("w.src.site") : l.source || "")}</td>
-      <td>${l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : `<button class="linkbtn" data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.retire")}</button>`}</td></tr>`;
   const kept = W.lines.filter((l) => l.status !== "suggested");
   const plainN = kept.filter((l) => l.tells?.length && l.status !== "retired").length;
   const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length, plain: plainN, questions: aqView ? aqView.questions.filter((q) => q.status !== "retired").length : "" };
   aqLoad();  // its number on the tab (64-asks.js)
   const tabWarn = { waiting: waiting.length > 0, same: repeats.length > 0, plain: plainN > 0 };
   const tabs = `<nav class="tabs posttabs ly-tabs" role="tablist" aria-label="${esc(tr("nav.words"))}">${W_TABS.map((t) => `<a role="tab" href="#/words/${t}" aria-selected="${wTab === t}" class="${wTab === t ? "on" : ""}">${esc(tr("ly_w.t." + t))}<span class="ly-n${tabWarn[t] ? " warn" : ""}">${tabN[t]}</span></a>`).join("")}</nav>`;
-  const growHtml = `<section class="panel"><div class="row"><h3>${ico("type")} ${tr("w.grow")}${why("w.growhint")}</h3></div>
-      ${wDepth(W.depth)}
+  const growHtml = `<section class="panel mk-grow"><div class="row"><h3>${ico("type")} ${tr("w.grow")}${why("w.growhint")}</h3></div>
+      ${wDepth(W.depth, kept)}
       ${ap.hook + ap.line ? "" : `<p class="note warnline">${ico("info", "sm")} ${tr("w.needfirst")}</p>`}
       <div class="row"><button class="${ap.hook + ap.line ? "primary" : ""}" data-wsug="1" ${wordsBusy || !(ap.hook + ap.line) ? "disabled" : ""} data-kind="ai">${ico("type", "sm")}${wordsBusy === "suggest" ? tr("w.thinking") : tr("w.suggest")}</button><span class="meta price">${esc(tr("w.growcost"))}</span><button class="${ap.hook + ap.line ? "" : "primary"}" data-waddopen="1" data-kind="do">${ico("plus", "sm")}${tr("w.add")}</button></div>
       ${wordsAdd ? `<form class="wadd" data-waddform="1"><label>${tr("w.kind")} <select name="kind"><option value="hook">${tr("w.hook")}</option><option value="line" selected>${tr("w.line")}</option></select></label>
         <label>${tr("w.ja")}<textarea name="ja" rows="2" maxlength="100" required></textarea></label><label>${tr("w.en")}<input name="en" maxlength="200"></label>
         <div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("w.save")}</button><button type="button" data-waddopen="1" data-kind="quiet">${tr("w.cancel")}</button></div>${why("w.addhint")}</form>` : ""}
-      ${waiting.length ? `<h4>${tr("w.waiting", { n: waiting.length })}</h4><div class="wwait">${waiting.map((l) => `<div class="wsug"><div><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en)}</div>${l.why ? `<div class="meta">${tr("w.from")}: ${esc(l.why)}</div>` : ""}</div>
+      ${waiting.length ? `<h4>${tr("w.waiting", { n: waiting.length })}</h4><div class="wwait">${waiting.map((l) => `<div class="wsug">${mkPaper(l.ja, "new")}<div><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en)}</div>${l.why ? `<div class="meta">${tr("w.from")}: ${esc(l.why)}</div>` : ""}</div>
         <div class="row"><button class="primary" data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.approve")}</button><button data-wstatus="retired" data-ja="${esc(l.ja)}" data-kind="drop">${ico("x", "sm")}${tr("w.reject")}</button></div></div>`).join("")}</div>` : `<p class="meta">${esc(tr("ly_w.nowaiting"))}</p>`}
     </section>`;
   const sameHtml = repeats.length || pending.length ? `<section class="panel"><div class="row"><h3>${ico("alert")} ${tr("w.dups", { n: repeats.length })}${why("w.dupshint")}</h3><span class="grow"></span>
         ${repeats.length ? `<button class="primary" data-rewordall="1" ${wordsBusy ? "disabled" : ""} data-kind="do">${ico("type", "sm")}${wordsBusy === "all" ? tr("w.working") : tr("w.rewordall", { n: repeats.length })}</button>` : ""}
         ${pending.length ? `<button data-renderall="1" ${wordsBusy ? "disabled" : ""} data-kind="make">${ico("clapper", "sm")}${tr("w.renderall", { n: pending.length, t: span(pending.length * 6 * 60) })}</button>` : ""}</div>
-      <div class="wdups">${repeats.slice(0, 40).map((r) => `<div class="wdup"><a href="#/reel/${esc(r.slug)}"><b>${esc(r.slug)}</b></a><span class="meta clamp">${esc(r.hookText || "")}</span><span class="warnline meta">${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button></div>`).join("")}</div>
+      <ul class="mk-pairs">${repeats.slice(0, 40).map(mkPair).join("")}</ul>
       ${repeats.length > 40 ? `<p class="meta">${esc(tr("rv.more", { n: repeats.length - 40 }))}</p>` : ""}</section>`
     : `<div class="empty">${ico("check")}<b>${esc(tr("ly_w.nosame"))}${why("w.dupshint")}</b></div>`;
   // Lines: every kept line, filtered by kind and words, a page at a time.
   const lq = lQ.trim().toLowerCase();
   const lines = kept.filter((l) => (lKind === "all" || (lKind === "retired" ? l.status === "retired" : l.kind === lKind)) && (!lq || `${l.ja} ${l.en || ""} ${l.source || ""}`.toLowerCase().includes(lq)));
-  const LP = 20, lAt =Math.min(lPage, Math.max(0, Math.ceil(lines.length / LP) - 1));
+  const LP = mkPer(), most = Math.max(MK_WORN, ...kept.map((l) => l.reels || 0)), lAt = Math.min(lPage, Math.max(0, Math.ceil(lines.length / LP) - 1));
   const linesHtml = `<section class="panel"><div class="row wrap ly-filters"><div class="seg" role="toolbar" aria-label="${esc(tr("ly_w.kind"))}">${["all", "hook", "line", "retired"].map((k) => `<button class="${lKind === k ? "on" : ""}" aria-pressed="${lKind === k}" data-wlkind="${k}">${esc(tr("ly_w.k." + k))}<span>${k === "all" ? kept.length : kept.filter((l) => (k === "retired" ? l.status === "retired" : l.kind === k)).length}</span></button>`).join("")}</div>
       <label class="ly-find">${ico("search", "sm")}<input type="search" data-lq="1" data-lyfocus="lq" value="${esc(lQ)}" placeholder="${esc(tr("ly_w.find"))}" aria-label="${esc(tr("ly_w.find"))}"></label><span class="grow"></span>${lyPager(lAt, lines.length, LP, "data-wlpage")}</div>
-      ${lines.length ? `<div class="tablewrap"><table class="wtable ly-table"><thead><tr><th></th><th>${tr("w.text")}</th><th>${tr("w.usedh")}</th><th>${tr("w.src")}</th><th></th></tr></thead>
-      <tbody>${lines.slice(lAt * LP, lAt * LP + LP).map(lineRow).join("")}</tbody></table></div>` : `<p class="note">${tr(kept.length ? "ly_w.nomatch" : "w.nolines")}</p>`}</section>`;
+      ${lines.length ? `<ul class="mk-lines" style="--rows:${mkRows()}">${lines.slice(lAt * LP, lAt * LP + LP).map((l) => mkLineCard(l, most)).join("")}</ul>` : `<p class="note">${tr(kept.length ? "ly_w.nomatch" : "w.nolines")}</p>`}</section>`;
   if (!kept.length && !waiting.length && !["same", "plain", "questions"].includes(wTab)) { lyKeepFocus(() => { $("#home").innerHTML = head + tabs + wordsEmptyHtml(wTab); }); return; }
   if (wTab === "same" && !repeats.length && !pending.length) { $("#home").innerHTML = head + tabs + wordsSameEmpty(); return; }
   const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept), questions: () => aqTabHtml() }[wTab] || (() => wHeadlinesHtml());
   lyKeepFocus(() => { $("#home").innerHTML = `${head}
     <p class="intro">${tr("w.intro")}</p>
-    <div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}</div>
-    ${perHook > 4 && wTab !== "questions" ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span>${wTab === "waiting" ? "" : `<a class="btn" href="#/words/waiting" data-kind="open">${ico("plus", "sm")}${esc(tr("w.add"))}</a>`}</div>` : ""}
+    ${wTab !== "headlines" ? mkBank(W, kept, perHook) : `<div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}</div>`}
+    ${perHook > 4 && wTab === "headlines" ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span><a class="btn" href="#/words/waiting" data-kind="open">${ico("plus", "sm")}${esc(tr("w.add"))}</a></div>` : ""}
     ${tabs}${body()}`; });
 }
 /* ---------- layout pass (18 Nov): Words in four tabs (#/words/headlines · lines · waiting · same). Headlines is a compact
@@ -160,40 +153,42 @@ function wHeadlinesHtml() {
   const by = { wear: () => 0, uses: (a, b) => (b.out + b.booked) - (a.out + a.booked), last: (a, b) => (b.last || 0) - (a.last || 0),
     result: (a, b) => (b.ratio ?? -1) - (a.ratio ?? -1), text: (a, b) => a.l.ja.localeCompare(b.l.ja, "ja") };
   const rows = [...all].sort(by[wSort] || by.wear);
-  const PER = 20, at = Math.min(wPage, Math.ceil(rows.length / PER) - 1);
+  const PER = Math.max(8, Math.min(24, Math.floor((innerHeight - 400) / 69))), at = Math.min(wPage, Math.ceil(rows.length / PER) - 1);  // as many as the window holds
+  // The video a headline is known by: of its own, the one seen most.
+  const pic = (x) => { const own = x.reels.filter((r) => shCover(r.slug)), v = new Map((cWear.perf || []).filter((p) => p.views != null).map((p) => [p.slug, +p.views])); return own.sort((a, b) => (v.get(b.slug) ?? -1) - (v.get(a.slug) ?? -1))[0]; };
   const top = Math.max(1, ...rows.map((x) => x.out + x.booked)), worn = rows.filter((x) => x.worn).length, L = lang === "ja" ? "ja-JP" : "en-GB";
   const day = (t) => new Date(t).toLocaleDateString(L, { day: "numeric", month: "short", timeZone: audTz() });
-  const sel = rows.find((x) => x.l.ja === wSel) || rows[0];
+  const sel = rows.find((x) => x.l.ja === wSel) || rows[at * PER] || rows[0];  // the first of the page that is open
   const fresh = !moCalm() && !moState().shown.has("c:wear");
   if (fresh) moState().shown.add("c:wear");
-  const res = (x) => x.ratio == null ? `<span class="cw-res none">${esc(tr(x.measured ? "c_wr.few" : "c_wr.nonum"))}</span>`
+  const res = (x) => !cWear.perf ? '<span class="pc-wait" aria-hidden="true"></span>' : x.ratio == null ? `<span class="cw-res none">${esc(tr(x.measured ? "c_wr.few" : "c_wr.nonum"))}</span>`
     : `<span class="cw-res ${x.ratio >= 1.15 ? "up" : x.ratio <= 0.85 ? "down" : "even"}" title="${esc(tr("c_wr.restip", { n: x.measured }))}">${x.ratio >= 1.15 ? "▲" : x.ratio <= 0.85 ? "▼" : "＝"} ${esc(tr("c_wr.ratio", { r: x.ratio.toFixed(1) }))}</span>`;
   const act = (x) => x.l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(x.l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : x.worn ? `<button data-wstatus="retired" data-ja="${esc(x.l.ja)}" data-kind="drop">${ico("x", "sm")}${tr("w.retire")}</button>` : "";
   const mark = (x) => x.worn ? `<b class="cw-worn">${esc(tr("c_wr.worn"))}</b>` : !x.out && !x.booked ? `<b class="cw-fresh">${esc(tr("c_wr.fresh"))}</b>` : "";
   const th = (k, label) => `<th${wSort === k ? ' aria-sort="descending"' : ""}><button type="button" class="ly-sort${wSort === k ? " on" : ""}" data-wsort="${k}">${esc(label)}${wSort === k ? ico("chev-u", "sm") : ""}</button></th>`;
   const row = (x, i) => `<tr class="${x.worn ? "worn" : ""}${x === sel ? " on" : ""}" data-wsel="${esc(x.l.ja)}" tabindex="0" aria-selected="${x === sel}" style="--i:${i}">
-      <td class="wt-mark">${mark(x)}</td>
-      <td class="wt-text"><span class="wja" lang="ja">${esc(x.l.ja.replace(/\n/g, " "))}</span><span class="meta">${esc(x.l.en || "")}</span></td>
-      <td class="wt-bar"><span class="cw-track" role="img" aria-label="${esc(tr("c_wr.bararia", { o: x.out, b: x.booked, n: x.near, m: x.nets }))}"><i class="o" style="--w:${(x.out / top).toFixed(3)}"></i><i class="b" style="--w:${(x.booked / top).toFixed(3)}"></i></span><span class="cw-num"><b>${x.out}</b> · <b>${x.booked}</b></span></td>
-      <td class="meta wt-nets" title="${esc(tr("c_wr.netstip"))}">${x.near}/${x.nets}</td>
+      <td class="wt-pic">${vzImg(shCover(pic(x)?.slug, 160))}</td>
+      <td class="wt-text">${mark(x)}<span class="wja" lang="ja">${esc(x.l.ja.replace(/\n/g, " "))}</span><span class="meta">${esc(x.l.en || "")}</span></td>
+      <td class="wt-bar">${x.posts.length ? pcNets(x.posts, top) : ""}<span class="cw-num" title="${esc(tr("c_wr.bararia", { o: x.out, b: x.booked, n: x.near, m: x.nets }))}"><b>${x.out}</b> ${esc(tr("c_wr.out"))}${x.booked ? ` · <b>${x.booked}</b> ${esc(tr("c_wr.booked"))}` : ""}</span></td>
+      <td class="wt-nets"><span class="pc-pips" role="img" aria-label="${esc(tr("pc.near", { n: x.near, m: x.nets }))}" title="${esc(tr("c_wr.netstip"))}">${Array.from({ length: x.nets }, (_, i) => `<i class="${i < x.near ? "on" : ""}"></i>`).join("")}</span></td>
       <td class="meta">${x.last ? esc(day(x.last)) : "—"}</td>
-      <td>${res(x)}</td><td class="wt-act">${act(x)}</td></tr>`;
+      <td class="wt-res">${x.ratio == null ? "" : pcGauge(x.ratio)}${res(x)}</td><td class="wt-act">${act(x)}</td></tr>`;
   // The side panel: the selected headline's numbers, its reels and every post that carries it.
   const slugs = new Set(sel.reels.map((r) => r.slug));
   const posts = postsLog.filter((p) => slugs.has(p.slug) && p.network !== "all" && (isLive(p) || stillToGo(p))).sort((a, b) => new Date(b.at) - new Date(a.at));  // a booking taken back is neither out nor booked
   const side = `<aside class="ly-side panel" aria-label="${esc(tr("ly_w.detail"))}">
+      ${pic(sel) ? `<a class="pc-head" href="#/reel/${esc(pic(sel).slug)}"${vzPlay(pic(sel).slug)}>${vzImg(shCover(pic(sel).slug, 480))}</a>` : ""}
       <div class="ly-sh">${mark(sel)}<b class="wja" lang="ja">${esc(sel.l.ja.replace(/\n/g, " "))}</b><span class="meta">${esc(sel.l.en || "")}</span></div>
-      <dl class="ly-kv"><dt>${esc(tr("c_wr.out"))}</dt><dd>${sel.out}</dd><dt>${esc(tr("c_wr.booked"))}</dt><dd>${sel.booked}</dd>
-        <dt>${esc(tr("ly_w.near"))}</dt><dd>${esc(tr("c_wr.nets", { n: sel.near, m: sel.nets }))}</dd>
-        <dt>${esc(tr("ly_w.when"))}</dt><dd>${esc([sel.last ? tr("c_wr.last", { d: day(sel.last) }) : tr("c_wr.never"), sel.next ? tr("c_wr.next", { d: day(sel.next) }) : ""].filter(Boolean).join(" · "))}</dd>
-        <dt>${esc(tr("ly_w.result"))}</dt><dd>${res(sel)}</dd></dl>
+      ${sel.ratio == null ? "" : `<div class="pc-big"><b>${sel.ratio.toFixed(1)}×</b><div>${pcGauge(sel.ratio)}<p><span>${esc(tr("pc.less"))}</span><span>${esc(tr("pc.typ"))}</span><span>${esc(tr("pc.more2"))}</span></p></div></div>`}
+      <dl class="ly-kv">${sel.ratio == null ? `<dt>${esc(tr("ly_w.result"))}</dt><dd>${res(sel)}</dd>` : ""}<dt>${esc(tr("ly_w.near"))}</dt><dd><span class="pc-pips" aria-hidden="true">${Array.from({ length: sel.nets }, (_, i) => `<i class="${i < sel.near ? "on" : ""}"></i>`).join("")}</span> ${sel.near}/${sel.nets}</dd>
+        ${sel.next ? `<dt>${esc(tr("ly_w.when"))}</dt><dd>${esc(tr("c_wr.next", { d: day(sel.next) }))}</dd>` : ""}</dl>
       ${act(sel) ? `<div class="row">${act(sel)}</div>` : ""}
       <h4 aria-level="2">${esc(tr("ly_w.reels", { n: sel.reels.length }))}</h4>
       <div class="cw-reels ly-reels">${sel.reels.length ? sel.reels.slice(0, 24).map((r) => `<a href="#/reel/${esc(r.slug)}" title="${esc(reelName(r.slug))}" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"><span>${esc(stateLine(r, reelState(r)))}</span></a>`).join("") + (sel.reels.length > 24 ? `<span class="meta">+${sel.reels.length - 24}</span>` : "") : `<span class="meta">${esc(tr("c_wr.noreels"))}</span>`}</div>
       <h4 aria-level="2">${esc(tr("ly_w.posts", { n: posts.length }))}</h4>
-      ${posts.length ? `<ul class="ly-posts">${posts.slice(0, 40).map((p) => `<li><b>${esc(NET_NAME[p.network] || p.network)}</b><span class="meta">${esc(new Date(p.at).toLocaleDateString(L, { day: "numeric", month: "short", weekday: "short", timeZone: audTz() }))}</span><span class="ly-pst ${isLive(p) ? "o" : "b"}">${esc(tr(isLive(p) ? "c_wr.out" : "c_wr.booked"))}</span></li>`).join("")}</ul>` : `<p class="meta">${esc(tr("ly_w.noposts"))}</p>`}</aside>`;
+      ${posts.length ? `${pcWhen(posts)}<details class="pc-list"><summary>${esc(tr("pc.list"))}</summary><ul class="ly-posts">${posts.slice(0, 40).map((p) => `<li>${netLogo(chOf(p.network), "sm")}<b>${esc(NET_NAME[p.network] || p.network)}</b><span class="meta">${esc(new Date(p.at).toLocaleDateString(L, { day: "numeric", month: "short", weekday: "short", timeZone: audTz() }))}</span><span class="ly-pst ${isLive(p) ? "o" : "b"}">${esc(tr(isLive(p) ? "c_wr.out" : "c_wr.booked"))}</span></li>`).join("")}</ul></details>` : `<p class="meta">${esc(tr("ly_w.noposts"))}</p>`}</aside>`;
   return `<div class="ly-md"><section class="panel cw ly-wt${fresh ? " in" : ""}"><div class="row wrap">${worn ? `<span class="chip warn">${esc(tr("c_wr.nworn", { n: worn }))}</span>` : `<span class="chip ok">${esc(tr("c_wr.noworn"))}</span>`}
-      <span class="cw-key meta"><i class="o"></i>${esc(tr("c_wr.out"))} <i class="b"></i>${esc(tr("c_wr.booked"))}</span>${why("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, netsInUse().length) * 0.6)), m: netsInUse().length })}<span class="grow"></span>${lyPager(at, rows.length, PER, "data-wpage")}</div>
+      <span class="pc-netkey">${[...new Set(rows.slice(at * PER, at * PER + PER).flatMap((x) => x.posts.map((p) => vzNet(chOf(p.network)))))].slice(0, 10).map((k) => `<span title="${esc(netName(k))}">${netLogo(k, "sm")}<i style="background:${vzCol(k)}"></i></span>`).join("")}</span>${why("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, netsInUse().length) * 0.6)), m: netsInUse().length })}<span class="grow"></span>${lyPager(at, rows.length, PER, "data-wpage")}</div>
     <div class="tablewrap"><table class="ly-table wt"><thead><tr><th></th>${th("text", tr("w.text"))}${th("uses", tr("ly_w.used"))}<th>${esc(tr("ly_w.nets"))}</th>${th("last", tr("ly_w.last"))}${th("result", tr("ly_w.result"))}<th></th></tr></thead>
       <tbody>${rows.slice(at * PER, at * PER + PER).map(row).join("")}</tbody></table></div>
     ${wSort !== "wear" ? `<p class="meta"><button type="button" class="linkbtn" data-wsort="wear">${esc(tr("ly_w.bywear"))}</button></p>` : ""}</section>${side}</div>`;
@@ -353,7 +348,7 @@ function renderReview() {
   const known = overviewLoaded && (one || postsLogIn || postsFailed);  // until the posting log is in, a shelved reel would be offered for approval
   const waiting = one ? [one] : reviewList(), kinds = one || !known ? "" : rvKinds(waiting), list = one ? [one] : vxFilter(waiting, rvKind);
   const faces = list.some((r) => r.faces > 0 && !r.blurFaces);
-  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.filter((r) => r.status !== "approved").length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + (rvAskHtml() || shHtml());  // one question at a time: where it goes out first
+  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta rv-n">${known ? tr("rv.count", { n: list.filter((r) => r.status !== "approved").length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + (rvAskHtml() || shHtml());  // one question at a time: where it goes out first
   if (!known) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
   const where = rvWhere();
   if (!list.length) {
@@ -392,9 +387,9 @@ function renderReview() {
     const openBtn = one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn${fixFirst(r) && !rvFast(r.slug) ? " primary" : ""}" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr(fixFirst(r) && !rvFast(r.slug) ? "jn_r.fix" : "rv.open")}</a>`;  // first when the plan check says fix it, last otherwise
     const fast = fixFirst(r) && rvFast(r.slug) && r.status !== "approved";
     const slowBtn = `<button class="primary" data-rvslower="${esc(r.slug)}" title="${esc(tr("rv_p.slowertip"))}" data-kind="make">${ico("clock", "sm")}${esc(tr("rv_p.slower"))}</button>`;
-    const how = `${scoreMap?.[r.slug] && !fixFirst(r) ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}${tdWhyChip(r.slug)}`;
+    const how = `${scoreMap?.[r.slug] && !fixFirst(r) ? vzScore(scoreMap[r.slug]) : ""}${tdWhyChip(r.slug)}`;
     const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}&v=${r.updated || 0}" controls autoplay playsinline></video>`
-      : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
+      : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 720) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
     return `<article class="rvrow rvfocus panel" data-of="${esc(r.slug)}|${r.updated || 0}" aria-label="${esc(reelName(r.slug))}">${video}
       <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${uiLevel === "simple" || fixFirst(r) ? "" : scoreBadge(r.slug, true)}<span class="meta">${rvMeta(r)}</span></div>
         ${uiLevel === "simple" ? "" : how}${paceAiHtml(ready ? m : null)}
@@ -519,7 +514,7 @@ function tdRejHtml(r) {
   const btn = `<button type="button" class="td-rejbtn" data-tdrej="${esc(r.slug)}" aria-expanded="${open}" title="${esc(tr("td_rv.rejecttip"))}" ${off} data-kind="drop">${ico("x", "sm")}${esc(tr("td_rv.reject"))}</button>`;
   if (!open) return btn;
   return btn + `<div class="td-rej" role="group" aria-label="${esc(tr("td_rv.why"))}"><span class="meta">${esc(tr("td_rv.why"))}</span>
-    ${TD_REASONS.map((k) => `<button type="button" class="td-r${tdRej.reason === k ? " on" : ""}" data-tdreason="${k}" aria-pressed="${tdRej.reason === k}">${esc(tr("td_rv.r." + k))}</button>`).join("")}
+    ${TD_REASONS.map((k) => `<button type="button" class="td-r${tdRej.reason === k ? " on" : ""}" data-tdreason="${k}" aria-pressed="${tdRej.reason === k}">${ico(vzRejIcon(k))}${esc(tr("td_rv.r." + k))}</button>`).join("")}
     <input type="text" data-tdrejnote="1" maxlength="500" placeholder="${esc(tr("td_rv.note"))}" aria-label="${esc(tr("td_rv.note"))}" value="${esc(tdRej.note)}">
     <div class="td-rejacts"><button type="button" class="td-go" data-tdrejgo="${esc(r.slug)}" ${off} data-kind="drop">${ico("x", "sm")}${esc(tr("td_rv.go"))}</button><button type="button" data-tdrejno="1" data-kind="quiet">${esc(tr("td_rv.cancel"))}</button></div></div>`;
 }
@@ -534,8 +529,7 @@ function tdRvSum() {
   const v = tdReasons && typeof tdReasons === "object" && !tdReasons.error ? tdReasons : null;
   if (!v) return "";
   if (!v.total) return `<p class="meta td-sum">${esc(tr("td_rv.sumnone"))}</p>`;
-  const parts = [...TD_REASONS, "note"].filter((k) => v.by?.[k]).map((k) => `${esc(tr(k === "note" ? "td_rv.r.note" : "td_rv.r." + k))} <b>${v.by[k]}</b>`);
-  return `<p class="meta td-sum"><b>${esc(tr("td_rv.sum"))}</b><br>${parts.join(" · ")}</p>`;
+  return `<div class="td-sum"><b>${esc(tr("td_rv.sum"))}</b>${vzRejSmall(v.by, [...TD_REASONS, "note"])}</div>`;
 }
 async function tdSendBack(slug) {
   const r = overview.reels.find((x) => x.slug === slug);
@@ -621,17 +615,6 @@ function tdNavPaint() {
 /* Photo posts: when each set went out (and its views) or is booked, and the next booked Story, in the audience's zone. */
 const tdPhWall = (iso) => wallOf(Date.parse(iso));
 const tdPhWhen = (iso) => { const w = tdPhWall(iso); return `${shortDay(w.slice(0, 10))} ${w.slice(11, 16)}`; };
-function tdPhOut(x) {
-  if (x.storyPosted) {
-    const v = x.storyResult?.views;
-    return `<span class="td-phout">${esc(tr("td_ph.out", { d: shortDay(tdPhWall(x.storyPosted.at).slice(0, 10)) }))}${v != null ? ` · ${esc(tr("td_ph.views", { n: Number(v).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") }))}` : ""}</span>`;
-  }
-  return x.storyQueued ? `<span class="td-phout td-phbooked">${esc(tr("td_ph.booked", { d: tdPhWhen(x.storyQueued.at) }))}</span>` : "";
-}
-function tdPhNext(sets) {
-  const q = (sets || []).filter((x) => x.storyQueued && !x.storyPosted).map((x) => x.storyQueued.at).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
-  return `<span class="meta td-phnext">${ico("cal", "sm")} ${esc(q ? tr("td_ph.next", { d: tdPhWhen(q) }) : tr("td_ph.nonext"))}</span>`;
-}
 /* ===== end Track D block ===== */
 /* The queue scrolls by itself (never the page) to keep the reel in focus in view. */
 function rvqInView() {
@@ -699,10 +682,10 @@ function renderIdeas() {
     ${spentOut && !IDEA_OWN[k] ? `<div class="helpnote">${ico("clock", "sm")}<div><b>${esc(tr("t43_credits"))}</b><p class="meta">${esc(creditsBack(researchView.credits.periodEnd))}</p></div></div>` : ""}
     ${researchView && !ready && !spentOut && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys" data-kind="open">${tr("sub.keys")}</a></div>` : ""}
     <nav class="itabs" role="tablist"><a role="tab" href="#/ideas/${IDEA_OWN[k] ? LOOK[0][0] : k}" class="${IDEA_OWN[k] ? "" : "on"}" aria-selected="${!IDEA_OWN[k]}"><span>${esc(tr("jn_l.lookup"))}</span></a>${own.map(([t, , ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}"><span>${tr(ti)}</span></a>`).join("")}</nav>
-    ${IDEA_OWN[k] ? IDEA_OWN[k]() : `<ul class="jl-cards">${LOOK.map(([t, ic, ti, hi]) => `<li class="jl-card${t === k && (busy || res) ? " on" : ""}" id="look-${t}">
-        <h2><a href="#/ideas/${t}">${ico(ic)}${tr(ti)}</a>${ideasRes[t] && !ideasRes[t].error ? `<span class="okline">${ico("check", "sm")}</span>` : ""}</h2><p>${trA(hi)}</p>
+    ${IDEA_OWN[k] ? IDEA_OWN[k]() : `${rdLib("ideas") || ""}<ul class="jl-cards">${LOOK.map(([t, ic, ti, hi]) => `<li class="jl-card${t === k && (busy || res) ? " on" : ""}" id="look-${t}">
+        ${rdLook(t)}<h2><a href="#/ideas/${t}">${ico(ic, "sm")}${tr(ti)}</a>${ideasRes[t] && !ideasRes[t].error ? `<span class="okline">${ico("check", "sm")}</span>` : ""}</h2><p>${trA(hi)}</p>
         ${t === "page" ? `<input id="ideaUrl" type="url" placeholder="https://…" aria-label="${esc(tr("idea.urllabel"))}" value="${esc(ideasRes.page?.url || "")}">` : ""}
-        <button data-idea="${t}" ${!can(t) || ideasBusy[t] ? "disabled" : ""} data-kind="ai">${ideasBusy[t] ? `<span class="spin sm"></span>${tr("idea.working")}` : `${ico("search", "sm")}${tr(ideasRes[t] ? "idea.again" : "idea.run")}`}</button></li>`).join("")}</ul>
+        <button data-idea="${t}" ${!can(t) || ideasBusy[t] ? "disabled" : ""} data-kind="ai">${ideasBusy[t] ? `<span class="spin sm"></span>${tr("idea.working")}` : spentOut && !can(t) && !isNaN(new Date(researchView.credits.periodEnd || "")) ? `${ico("clock", "sm")}${esc(tr("rd.back", { d: new Date(researchView.credits.periodEnd).toLocaleDateString(vzL(), { day: "numeric", month: "short" }) }))}` : `${ico("search", "sm")}${tr(ideasRes[t] ? "idea.again" : "idea.run")}`}</button></li>`).join("")}</ul>
     ${!busy && !res ? "" : `<section class="rtool ion" id="tool-${k}">
       <div class="rtool-head">${kTile({ icon, hue: hue[k] })}<div><h2>${tr(title)}</h2></div></div>
       <div class="toolout" aria-live="polite">${busy
@@ -754,10 +737,10 @@ function bsrHtml() {
   else {
     const posts = v.posts || [], follow = v.follow || [];
     body = `<p class="meta bsr-meta">${tr("bsr.meta", { n: posts.length, s: bsrNum(v.seen), t: v.searched || 0, a: ago(v.generatedAt) })}${v.stale ? ` <span class="chip warn">${ico("alert", "sm")}${tr("bsr.stale")}</span>` : ""}</p>`
-      + (posts.length ? `<ol class="bsr-list">${posts.map((p) => `<li class="bsr-post">
+      + (posts.length ? `<ol class="bsr-list">${posts.map((p) => `<li class="bsr-post rd-bs">${rdTopic(p.topics)}
           <div class="bsr-who"><b>@${esc(p.handle)}</b>${p.name ? `<span class="meta bsr-one">${esc(p.name)}</span>` : ""}${p.followers != null ? `<span class="chip">${tr("bsr.followers", { n: bsrNum(p.followers) })}</span>` : ""}</div>
           <p class="bsr-text" lang="ja">${esc(p.text)}</p>
-          <div class="bsr-foot"><span class="meta">${esc(ago(p.at))} · ${tr("bsr.counts", { l: p.likes || 0, r: p.replies || 0 })} · ${esc((p.topics || []).join(" · "))}</span>
+          <div class="bsr-foot"><span class="meta">${esc(ago(p.at))} · ${tr("bsr.counts", { l: p.likes || 0, r: p.replies || 0 })}</span>
             <a class="btn" href="${escUrl(p.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${tr("bsr.open")}</a></div></li>`).join("")}</ol>`
         : `<div class="iempty"><p>${tr("bsr.none")}</p></div>`)
       + (follow.length ? `<h3 class="ih">${ico("users", "sm")} ${tr("bsr.follow")}</h3><div class="bsr-follow">${follow.map((a) => `<a class="bsr-acct" href="${escUrl(a.url)}" target="_blank" rel="noopener"><b>@${esc(a.handle)}</b><span class="meta">${tr("bsr.followers", { n: bsrNum(a.followers) })} · ${tr("bsr.posts", { n: a.posts })}</span>${a.about ? `<span class="meta bsr-one" lang="ja">${esc(a.about)}</span>` : ""}</a>`).join("")}</div>` : "")

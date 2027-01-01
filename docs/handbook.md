@@ -1065,7 +1065,13 @@ the newest seven copies of each project. Footage, finished videos, keys and sign
 are made beside the studio's data, so a dead disk would take both. Type a folder on another disk, or one that a cloud
 drive copies, and press **Save**. If a copy fails, **What needs you** says so.
 
-To put one back:
+**To put one back, press its day** under Backups, then **Put back**. The studio restarts and is back in about a minute, with
+everything as it was in that copy. Posts that went out since stay counted. **Undo** beside it goes back.
+
+If the studio notices that its catalog or one of your lists (themes, words, networks) is damaged, or that all your posts are
+gone, it says so under **What needs you**, and keeps the damaged file beside the new one.
+
+On a new computer, or when the studio does not start, use a command:
 
 1. Close the studio. The command refuses to run while it is open.
 2. Open a terminal in the studio's folder and run `npm run backup -- restore "<the zip>"`. If you installed with **Start

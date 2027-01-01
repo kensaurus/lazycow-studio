@@ -20,7 +20,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from studio.config import DATA, ROOT
+from studio.config import DATA, ROOT, write_whole
 
 TIMELINE_FILE = DATA / "vlog-timeline.json"
 GEO = [ROOT / "public" / "geo" / "east-africa-50m.json", ROOT / "shared" / "geo" / "world-110m.json"]
@@ -387,7 +387,7 @@ def import_file(path: Path, window: tuple[str, str] | None = None, out: Path | N
                     v.update({x: k[x] for x in ("name", "nameSource", "show") if x in k})
     target = out or TIMELINE_FILE
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(tl, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(target, json.dumps(tl, ensure_ascii=False, indent=1))
     return summary(tl)
 
 
@@ -437,7 +437,7 @@ def choose(changes: list[dict], path: Path | None = None) -> dict:
             v["name"], v["nameSource"] = (name or None), ("person" if name else None)
         if "show" in ch:
             v["show"] = bool(ch["show"])
-    (path or TIMELINE_FILE).write_text(json.dumps(tl, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(path or TIMELINE_FILE, json.dumps(tl, ensure_ascii=False, indent=1))
     return summary(tl)
 
 

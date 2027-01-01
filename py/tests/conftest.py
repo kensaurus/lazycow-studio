@@ -47,6 +47,7 @@ def _no_real_keys(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(ai, "ENV_FILE", env)
     for name in [n for names in ai.registry.key_envs().values() for n in names] + ["FAL_KEY", "TOGETHER_API_KEY", "OPENROUTER_API_KEY"]:
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("STUDIO_COMPUTER_KEYS", "1")  # a key a test sets in the environment counts (the rule itself: test_whole_files.py)
 
 
 @pytest.fixture(autouse=True)

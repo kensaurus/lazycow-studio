@@ -155,7 +155,10 @@ function headViews() {
   box.querySelector("span").textContent = name?.textContent.trim() || "";
   (tabs || head.querySelector(".bc"))?.insertAdjacentElement("afterend", box); box.append(row);
   viewsFit(); document.fonts?.ready.then(viewsFit);
+  // A count that comes later ("Every post 280") makes the row longer: the last key stood outside the window. Words only: a class set by viewsFit does not call it again.
+  viewsLate?.disconnect(); viewsLate = new MutationObserver(viewsFit); viewsLate.observe(head, { childList: true, characterData: true, subtree: true });
 }
+let viewsLate = null;
 function viewsFit() {
   const box = $("#home > .pagehead > .views"), head = box?.parentElement; if (!box) return;
   box.classList.remove("fold", "open"); head.classList.remove("tight"); box.querySelector(".views-key").setAttribute("aria-expanded", "false");
@@ -280,8 +283,9 @@ function resumeVideos(was) {
    of them equal, so Approve of one reel never becomes Approve of the next; when several are alike, the one in the same place. */
 function focusHeld() {
   const a = document.activeElement; if (!a || a === document.body || !document.getElementById("home")?.contains(a)) return null;
-  const q = a.id ? `#${CSS.escape(a.id)}` : a.tagName.toLowerCase() + Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("");
-  if (!a.id && !Object.keys(a.dataset).length) return null;
+  const own = Object.entries(a.dataset).filter(([k]) => k !== "tip");  // a tip moves its words from title to data-tip while it shows
+  const q = a.id ? `#${CSS.escape(a.id)}` : a.tagName.toLowerCase() + own.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("");
+  if (!a.id && !own.length) return null;
   let sel = null; try { sel = a.selectionStart == null ? null : [a.selectionStart, a.selectionEnd]; } catch { /* a field with no text cursor */ }
   return { q, i: [...document.querySelectorAll(`#home ${q}`)].indexOf(a), value: a.value, sel };
 }
@@ -415,12 +419,12 @@ function boardHtml() {
   if (!groups.length && !recent.length) return "";  // nothing running, nothing finished: the page's own empty state says it once
   return `<section class="sheet boardsheet w9task"><h2><img src="/brand/icon-16.png" alt="" width="16" height="16">${tr("bd.h")} ${live}</h2>
     ${groups.length ? groups.map(([g, js]) => `<h3 class="sub">${tr(GROUP_KEY[g])} <span class="meta">${js.length}</span></h3><ul class="bjl">${js.map(jobRow).join("")}</ul>`).join("") : ""}
-    ${recent.length ? `<h3 class="sub">${tr("bd.recent")}</h3><ul class="bjl recent">${recent.map((j) => `<li class="bj s-${esc(j.status)}"><span class="bj-ic" aria-hidden="true">${j.status === "done" ? "✓" : j.status === "cancelled" ? "–" : "✗"}</span>
-      <span class="bj-name" title="${esc(j.slug)}">${esc(boardName(j))}</span><span class="bj-what" title="${esc(j.status === "error" ? (j.lines || []).slice(-1)[0] || "" : "")}">${esc(j.status === "error" ? plainFail((j.lines || []).slice(-1)[0] || j.label) : jobSay(j))}</span>
-      <span class="bj-t">${esc(ago(new Date(j.ended).toISOString()))}</span></li>`).join("")}</ul>` : ""}</section>`;
+    ${recent.length ? `<h3 class="sub">${tr("bd.recent")}</h3>${mkJobs(recent)}` : ""}</section>`;
 }
 function paintBoard() {
-  const el = document.getElementById("board"); if (el) el.innerHTML = boardHtml();
+  const el = document.getElementById("board"), html = boardHtml(), still = html.replace(/<span class="bd-live[\s\S]*?<\/span>/, (s) => { paintBoard.live = s; return ""; });
+  if (el && (paintBoard.was !== still || !el.firstChild)) { el.innerHTML = html; paintBoard.was = still; }  // its pictures stay while nothing changed
+  else if (el) { const l = el.querySelector(".bd-live"); if (l) l.outerHTML = paintBoard.live; }
   const none = document.getElementById("mkNone"); if (none) none.hidden = [...board.jobs.values()].some(isActive);  // never "nothing is being made" over a running job
   psTick();  // batch C: the stage strips' clocks, or the queue when a stage moved
 }

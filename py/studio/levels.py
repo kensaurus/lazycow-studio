@@ -22,7 +22,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from studio.config import DATA, READY, SPEC, ffmpeg_bin
+from studio.config import DATA, READY, SPEC, ffmpeg_bin, write_whole
 
 FIX_FILE = DATA / "sound-fixes.json"
 OFF_LU = 1.0  # more than this off the loudness target is off
@@ -150,5 +150,5 @@ def fix(slug: str) -> dict:
     rec = _record()
     rec[slug] = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "before": before, "after": after, "files": changed,
                  "noticeable": noticeable}
-    FIX_FILE.write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(FIX_FILE, json.dumps(rec, ensure_ascii=False, indent=1))
     return {"slug": slug, "changed": changed, "before": before, "after": after, "noticeable": noticeable}

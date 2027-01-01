@@ -1230,6 +1230,10 @@ def handle(req: dict) -> object:
         return contents.view(_library_rows() and _COUNTS["ours"])
     if cmd == "overview":
         return _overview()
+    if cmd == "backup_lost":
+        from studio import backup
+
+        return backup.lost()
     if cmd == "review_list":
         # Every draft's review status, for the server's approval checks (read here, not by starting Python each time).
         from studio.review_actions import list_drafts

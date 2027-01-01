@@ -67,6 +67,10 @@ function renderVersions() {
         : `<div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}" data-kind="do">${ico("refresh", "sm")}${tr("ver.use")}</button>
         <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}" data-kind="quiet">${tr("ver.keep")}</button><span class="meta price">${esc(tr("ver.approves"))}</span>${why("ver.usewhy")}</div>`}</div></div></article>`).join("");
   if (!v.ready.length && !v.open.length && !v.kept?.length && !v.inline && !busy) { $("#home").innerHTML = head + versionsEmptyHtml(); return; }
+  // Nothing to compare: the booked videos themselves fill the room, with the cuts that were tried and were not better (1 Jan 2027; it was two lines on black).
+  if (!v.ready.length && !v.open.length && !v.inline && !busy && !(v.kept || []).some((k) => k.status === "explainer")) {
+    $("#home").innerHTML = head + stageHtml({ say: tr("pc.v.say"), sub: tr("pc.v.sub"), soon: true, cls: "pc-vstage", act: `<a class="btn rp-key" href="#/posting" data-kind="open">${ico("cal")}${esc(tr("nav.posting"))}</a>`, more: pcKept(v.kept) }); return;
+  }
   const kept = keptHtml(v.kept), exFix = explainerFixHtml(v.kept), keptN = (v.kept || []).filter((k) => k.status !== "explainer").length;
   $("#home").innerHTML = `${head}
     <section class="vlsum"><div class="row wrap"><b class="vlsumh">${tr("ver.h")}</b>${why("ver.how")}
@@ -199,7 +203,7 @@ function calThumbs(ps) {
   const slugs = [...new Set(ps.map((p) => p.slug))];
   if (!slugs.length) return "";
   return `<div class="cthumbs">${slugs.slice(0, 3).map((sl) => { const r = overview.reels.find((x) => x.slug === sl);
-    return `<span title="${esc(reelName(sl))}" style="background-image:url('${r?.hook ? thumb(r.hook, 60) : ""}')"></span>`; }).join("")}${slugs.length > 3 ? `<i>+${slugs.length - 3}</i>` : ""}</div>`;
+    return `<span title="${esc(reelName(sl))}" style="background-image:url('${r?.hook ? thumb(r.hook, 120) : ""}')"></span>`; }).join("")}${slugs.length > 3 ? `<i>+${slugs.length - 3}</i>` : ""}</div>`;
 }
 function calHtml(list, repeats) {
   if (HOLIDAYS === null) loadHolidays();
@@ -226,7 +230,7 @@ function calHtml(list, repeats) {
     if (!ps.length) return "";
     const tz = audTz(), times = [...new Set(ps.map((p) => wallOf(new Date(p.at).getTime(), tz).slice(11)))];
     const top = [...ps.reduce((m, p) => m.set(p.slug, (m.get(p.slug) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1])[0][0];
-    return `<div class="cline"><b>${esc(times.slice(0, 2).join(" · "))}${times.length > 2 ? "…" : ""}</b> <span lang="ja">${esc(reelName(top))}</span></div>`;
+    return `<div class="cline"><b>${esc(times.slice(0, 2).join(" · "))}${times.length > 2 ? "…" : ""}</b><span lang="ja">${esc(reelName(top))}</span></div>`;
   };
   const cells = keep.flatMap((w) => Array.from({ length: 7 }, (_, k) => w * 7 + k)).map((i) => {
     const dt = new Date(start + i * 864e5), d = dt.toISOString().slice(0, 10), wd = i % 7;

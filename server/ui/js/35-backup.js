@@ -1,7 +1,7 @@
 /* ---------- Backups and the setup report (20 Dec 2026, the outside audit) ----------
    Backups (Settings › General › Everyday): the studio makes one a day by itself (server/review.mjs tickBackup,
    py/studio/backup.py). The row says when the last one was made and whether it would survive this disk, and holds the
-   switch, the folder and "Back up now". Putting one back is a command with the studio closed (docs/handbook.md).
+   switch, the folder and "Back up now". A press on a day puts that copy back: the studio restarts for it (server/put-back.mjs).
    Setup report (Settings › About and usage): how far setup got and how long each step took, as text a person may paste
    into an issue. Kept in this browser; the studio sends it nowhere. */
 let backupView = null, backupBusy = false, backupAsked = 0;
@@ -12,18 +12,6 @@ async function loadBackup() {
   backupView = await api("/api/backup").catch((e) => ({ error: e.message }));
   if (page === "keys" && atHome()) renderHome(true);
 }
-function backupRow(row) {
-  loadBackup();
-  const v = backupView;
-  if (!v || v.error) return row("download", tr("bk.h"), esc(v?.error || "…"));
-  const on = v.settings.on !== false, newest = v.backups[0], bad = on && v.last && v.last.ok === false;
-  const said = !on ? tr("bk.off") : bad ? tr("bk.failed", { e: v.last.error || "" })
-    : newest ? tr("bk.last", { t: whenText(newest.at), s: Math.max(1, Math.round(newest.bytes / 1e6)), n: v.backups.length }) : tr("bk.none");
-  const ctl = `<label class="switch"><input type="checkbox" data-bkon="1" ${on ? "checked" : ""}><span>${esc(tr("bk.daily"))}</span></label>
-    <button type="button" data-bknow="1" ${backupBusy ? "disabled" : ""} data-kind="do">${backupBusy ? `<span class="spin"></span> ${esc(tr("bk.busy"))}` : `${ico("download", "sm")}${esc(tr("bk.now"))}`}</button>`;
-  return row("download", tr("bk.h"), `<span title="${esc(tr("bk.what"))}">${bad ? `${ico("alert", "sm")} ` : ""}${esc(said)}</span>`, ctl)
-    + `<li class="ev-row ev-sub"><span></span><b>${esc(tr("bk.folder"))}</b><span class="ev-val">${esc(tr(on && v.sameDisk ? "bk.same" : "bk.what"))}</span><span class="ev-ctl"><input type="text" id="bkFolder" value="${esc(backupDraft ?? v.settings.folder ?? "")}" placeholder="${esc(tr("bk.folderph"))}" aria-label="${esc(tr("bk.folder"))}"><button type="button" data-bksave="1" data-kind="do">${ico("check", "sm")}${esc(tr("bk.save"))}</button></span></li>`;
-}
 async function backupSave(change) {
   let ok = true;
   try { backupView = await post("/api/backup/settings", change); if ("folder" in change) backupDraft = null; toast(`${ico("check", "sm")} ${esc(tr("bk.saved"))}`, 4000); }
@@ -31,14 +19,35 @@ async function backupSave(change) {
   renderHome(true);
   return ok;
 }
+async function putBack(b) {
+  if (backupBusy || !await askYes(b.dataset.bkundo ? tr("sd.bkundoask") : tr("sd.bkask", { d: b.dataset.bkday }), { kind: "do", yes: tr(b.dataset.bkundo ? "sd.bkundo" : "sd.bkput") })) return;
+  backupBusy = true;
+  const asked = Date.now();
+  try { await post("/api/backup/restore", { name: b.dataset.bkback }); }
+  catch (err) { backupBusy = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 12000); return; }
+  toast(`<span class="spin"></span> ${esc(tr("sd.bkputting"))}`, 180_000);
+  for (let n = 0; n < 90; n++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    try { const h = await (await fetch("/api/health", { cache: "no-store" })).json(); if (Date.parse(h.started) > asked) return location.reload(); } catch { /* still restarting */ }
+  }
+  backupBusy = false; toast(`${ico("alert", "sm")} ${esc(tr("sd.bkslow"))}`, 60_000);
+}
 document.addEventListener("input", (e) => { if (e.target.id === "bkFolder") backupDraft = e.target.value; });
-document.addEventListener("change", (e) => { if (e.target.matches?.("[data-bkon]")) backupSave({ on: e.target.checked }); });
+document.addEventListener("change", async (e) => {
+  if (e.target.matches?.("[data-bkon]")) backupSave({ on: e.target.checked });
+  if (!e.target.matches?.("[data-ckuse]")) return;
+  e.target.disabled = true;
+  try { await post("/api/settings", { computer_keys: e.target.checked }); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+  loadKeys();
+});
 document.addEventListener("click", async (e) => {
   if (e.target.closest?.("[data-bksave]")) { backupSave({ folder: $("#bkFolder")?.value.trim() || "" }); return; }
   if (e.target.closest?.("[data-srcopy]")) {
     try { await navigator.clipboard.writeText(setupReport()); toast(`${ico("copy", "sm")} ${esc(tr("sr.copied"))}`, 4000); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return;
   }
+  const day = e.target.closest?.("[data-bkback]");
+  if (day) return putBack(day);
   if (!e.target.closest?.("[data-bknow]") || backupBusy) return;
   if (backupDraft !== null && backupDraft.trim() !== (backupView?.settings?.folder || "") && !(await backupSave({ folder: backupDraft.trim() }))) return;
   backupBusy = true; renderHome(true);
@@ -69,7 +78,8 @@ function setupReport() {
     `Reels: ${own.length} made, ${own.filter((r) => r.status === "approved").length} approved`].join("\n");
 }
 function setupReportHtml() {
-  if (!overviewLoaded) return "";
-  return `<h3 class="ev-h">${esc(tr("sr.h"))}${why("sr.note")}</h3>
-    <p><button type="button" data-srcopy="1" data-kind="do">${ico("copy", "sm")}${esc(tr("sr.copy"))}</button></p><details><summary>${esc(tr("sr.show"))}</summary><pre class="doc">${esc(setupReport())}</pre></details>`;
+  // The steps as squares, and the text of it a press away.
+  const steps = overviewLoaded ? startSteps() : [];
+  return sdCard("st-rep", "list", tr("sr.h"), why("sr.note"), !overviewLoaded ? `<p class="st-say2">–</p>` : `<ol class="st-did">${steps.map((s) => `<li class="${s.ok ? "on" : ""}">${ico(s.ok ? "check" : "clock", "sm")}${esc(tr(s.key))}</li>`).join("")}</ol>
+    <p class="st-acts"><button type="button" data-srcopy="1" data-kind="do">${ico("copy", "sm")}${esc(tr("sr.copy"))}</button></p><details><summary>${esc(tr("sr.show"))}</summary><pre class="doc">${esc(setupReport())}</pre></details>`);
 }

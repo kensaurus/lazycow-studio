@@ -2,9 +2,8 @@
 .aq-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin: 10px 0; }
 .aq-form label { display: grid; gap: 4px; font-size: 13px; align-content: start; } .aq-form .wide { grid-column: 1 / -1; } .aq-form input, .aq-form textarea { width: 100%; }
 .aq-form .row { margin: 0; } .aq-form p { margin: 0; }
-.ly-table.aq-table td:nth-child(2) { width: auto; max-width: none; white-space: normal; } .aq-table td:first-child { width: 40%; }
 .aq-owed { list-style: none; margin: 0; padding: 0; } .aq-owed li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 0; border-top: 1px solid var(--line); } .aq-owed li:first-child { border-top: 0; }
-.aq-owed li > div:first-child { flex: 1 1 260px; display: grid; gap: 2px; } .aq-owed p { flex-basis: 100%; margin: 0; }
+.aq-owed li > .pic + div { flex: 1 1 260px; display: grid; gap: 2px; } .aq-owed p { flex-basis: 100%; margin: 0; }
 .aq-can { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; } .aq-can > span { display: inline-flex; align-items: center; gap: 6px; }
 .aq-box { margin: 6px 0; font-size: 13px; } .aq-box summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
 .aq-row, .o3-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0; } .aq-row p { margin: 0; } .aq-row select { max-width: min(100%, 320px); }
@@ -13,5 +12,5 @@
 .o3-one { margin: 0; background: var(--panel2); } .o3-one.on { outline: 2px solid var(--ok); }
 .o3-one video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #000; object-fit: cover; }
 .o3-one figcaption { display: grid; gap: 4px; padding: 8px; font-size: 13px; justify-items: start; overflow-wrap: anywhere; }
-@media (max-width: 760px) { .ly-table.aq-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } .ly-table.aq-table td { display: block; width: auto; border: 0; padding: 2px 8px; } .aq-table td:empty { display: none; }
+@media (max-width: 760px) {
   .aq-form { grid-template-columns: minmax(0, 1fr); } .o3-three { gap: 4px; } .o3-one figcaption { padding: 6px 4px; font-size: 12px; } }

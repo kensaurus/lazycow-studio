@@ -604,6 +604,28 @@ def test_a_cover_keeps_the_sides_of_a_wide_frame():
     assert "overlay" not in cover_filter((0, 0), (1200, 900)), "an unreadable size falls back to fill and crop"
 
 
+def test_a_still_asked_for_after_the_end_is_the_last_frame(tmp_path):
+    """1 Jan 2027: a film with a short last shot asked for its end card after its end, and the whole build stopped there."""
+    import subprocess
+
+    from PIL import Image
+
+    from studio import reels
+    from studio.config import ffmpeg_bin
+
+    film, still = tmp_path / "film.mp4", tmp_path / "end.jpg"
+    subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-f", "lavfi", "-i", "color=red:d=1:r=30:s=108x192", "-f", "lavfi", "-i", "color=blue:d=1:r=30:s=108x192",
+                    "-filter_complex", "[0][1]concat", "-pix_fmt", "yuv420p", str(film)], check=True, timeout=60)
+    still.write_bytes(b"the picture of an older build")
+    for late in (1.99, 2.3, 40):
+        r, _, b = Image.open(reels._cover(film, late, still)).convert("RGB").getpixel((50, 90))
+        assert b > 150 > r, f"{late} s: the last frame, not the first"
+    assert Image.open(reels._cover(film, 0.2, still)).convert("RGB").getpixel((50, 90))[0] > 150, "a moment inside the film is that moment"
+    (tmp_path / "broken.mp4").write_bytes(b"no film")
+    with pytest.raises(RuntimeError, match="broken.mp4"):
+        reels._cover(tmp_path / "broken.mp4", 1, still)
+
+
 def test_use_as_cover_reaches_every_network_of_a_film_made_tall_only(tmp_path, monkeypatch):
     """BL-162: an explainer has the 9:16 master alone, so the networks whose first file is 16:9 (X, Bluesky) kept their old cover."""
     import json

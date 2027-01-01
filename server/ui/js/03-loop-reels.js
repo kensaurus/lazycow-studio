@@ -541,7 +541,7 @@ function reelCard(r) {
   const vid = !busyJob(r) ? reelVid(r) : "";
   return `<article class="rcard st-${s}" data-open="${r.slug}"${vid ? ` data-vid="${esc(vid)}"` : ""} tabindex="0" role="link" title="${esc(`${r.house ? "★ " : ""}${tr(KINDS[kindOf(r)].label)} · ${r.slug}${r.sameHook > 2 ? " · " + tr("w.samehook", { n: r.sameHook }) : ""}`)}" aria-label="${esc(`${r.title || r.slug} · ${stateLine(r, s)}${unreviewed ? " · " + tr("st.review") : ""}`)}">
     <div class="thumb"${r.hook ? ` style="background-image:url('${thumb(r.hook, 360)}&v=${r.updated || 0}')"` : ' data-bare="1"'}>${r.hook || busyJob(r) || j.status === "error" ? "" : ico("clapper")}
-      <span class="spill s-${s}">${s === "posted" ? ico("check", "sm") : s === "scheduled" ? ico("cal", "sm") : ""}${esc(stateLine(r, s))}</span>
+      <span class="spill s-${stageOf(r)}">${s === "posted" ? ico("check", "sm") : s === "scheduled" ? ico("cal", "sm") : ""}${esc(stateLine(r, s))}</span>
       ${unreviewed ? `<span class="review-dot" title="${tr("st.review")}">${ico("eye", "sm")}</span>` : ""}${consent}
       ${quickPlayHtml(r)}
       ${reelJobHtml(r)}

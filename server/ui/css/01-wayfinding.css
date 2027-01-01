@@ -264,31 +264,9 @@ button.hchip { cursor: pointer; }
   table.kv td { overflow-wrap: anywhere; white-space: normal; vertical-align: top; padding: 3px 8px 3px 0; }
   table.kv td:first-child { width: 32%; color: var(--mute); }
   dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 8px 0 12px; } .kv dt { color: var(--mute); } .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-  .ytg form.row { align-items: end; gap: 8px; flex-wrap: wrap; } .ytg form.row label { display: grid; gap: 2px; flex: 1 1 240px; } .ytown { margin-top: 10px; } .ytown summary { cursor: pointer; }
   /* Settings: keys as a ruled ledger, spending as meters, account cards whose labels never squeeze the name. */
-  .kled { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--rule); }
-  .kl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px 16px; align-items: center; padding: 14px 2px; border-bottom: 1px solid var(--rule); }
-  .kl-main { display: grid; gap: 2px; min-width: 0; } .kl-main b { font-size: var(--fs-md); } .kl-main .meta { max-width: 64ch; }
-  .kl-state { display: inline-flex; gap: 4px; align-items: center; font-weight: 600; white-space: nowrap; font-size: var(--fs-sm); }
-  .kl.on .kl-state { color: var(--moss2); } .kl.off .kl-state { color: var(--warn); }
-  .kl-toggle { white-space: nowrap; }
-  .kl-form { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: end; padding: 4px 0 2px; }
-  .kl-form label { display: grid; gap: 2px; flex: 1 1 260px; } .kl-form p { flex-basis: 100%; margin: 2px 0 0; }
-  .spend .meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 28px; margin: 10px 0 16px; }
-  .meter-top { display: flex; gap: 6px; align-items: baseline; } .meter-top b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
-  .meter .bar { height: 8px; background: var(--panel3); border-radius: var(--r); overflow: hidden; margin-top: 6px; }
-  .meter .bar i { display: block; height: 100%; background: var(--moss); transform-origin: left; transition: transform var(--motion-slow) var(--ease-standard); }
-  .meter.near .bar i { background: var(--warn); } .meter.full .bar i { background: var(--bad); }
-  .capgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; align-items: end; }
-  .capgrid label { display: grid; gap: 2px; } .capgrid input { width: 100%; }
   .sheet + .sheet { margin-top: 18px; }
-  .ytg-where { font-size: var(--fs-md); font-weight: 600; display: flex; gap: 6px; align-items: center; margin: 4px 0 6px; }
-  .ytg-where.ok { color: var(--moss2); } .ytg-where.todo { color: var(--warn); }
   .acard > .row:first-child { flex-wrap: wrap; row-gap: 6px; } .acard .acname { flex: 1 1 9em; min-width: 0; }
-  }
-  @media (max-width: 680px) { @layer legacy { .kl { grid-template-columns: auto minmax(0, 1fr); } .kl-state, .kl-toggle { grid-column: 2; justify-self: start; } .kl-form { grid-column: 1 / -1; }
-  } }
-  @layer legacy { html.mo-calm .meter .bar i { transition: none; }
   }
   @layer legacy {
   .sheet h2 .count { margin-left: 10px; } .waitnets { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; padding: 0; }
@@ -304,5 +282,3 @@ button.hchip { cursor: pointer; }
   } }
   @layer legacy {
   .pbgrid .pbcard { padding: 12px 14px; } .pbcard .pb { border-top: 0; margin-top: 4px; } .pbcard .pb > summary { display: none; } .pbcard .pb > .pbrow:first-of-type { display: none; }
-  .chromelink .cl-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 8px; } .chromelink .kl-form { padding-top: 6px; } .cl-quick { gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
-  .kl-state.ok { color: var(--moss2); } .kl-state.todo { color: var(--warn); }

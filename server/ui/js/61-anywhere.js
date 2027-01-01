@@ -48,7 +48,7 @@ function awWatch() {
   if ((AW.code || (AW.v?.on && !AW.v.ready && !AW.v.trouble)) && awHere()) AW.timer = setTimeout(async () => { await awLoad(true); awWatch(); }, 3000);
 }
 function awStatus() {
-  const v = AW.v; if (!v) { if (!AW.busy) awLoad(); return ["…", ""]; }
+  const v = AW.v; if (!v) { if (!AW.busy) awLoad(); return ["–", ""]; }
   return !v.on ? [tr("aw.st.off"), ""] : v.trouble ? [tr("aw.st.bad"), "warn"] : [tr("aw.st.on", { n: v.devices.length }), "ok"];
 }
 function awSteps(state) {

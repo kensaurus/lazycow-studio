@@ -20,6 +20,7 @@ import json
 import re
 import unicodedata
 
+from studio.config import write_whole
 from studio import assemble
 from studio.assemble import HOOK_EN_MAX, HOOK_MAX, LINES_MAX, SHOTS_MAX, SHOTS_MIN, THEME_STYLES
 from studio.onerow import one_row
@@ -245,7 +246,7 @@ def _kept() -> dict:
 
 def _keep(data: dict) -> None:
     assemble.BOX_FILE.parent.mkdir(parents=True, exist_ok=True)
-    assemble.BOX_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(assemble.BOX_FILE, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def forget(key: str) -> None:

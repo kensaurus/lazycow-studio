@@ -44,7 +44,7 @@ function lpaStripHtml() {
   const own = overview.reels.filter((r) => !r.house), keys = Object.keys(themes || {}), ready = keys.filter((k) => footageOf(k)?.left !== 0).length;
   const making = jnCount("make"), wait = needsReview(), booked = bookedAhead(), last = booked.map((p) => p.at).sort().pop();
   const week = own.filter((r) => r.rendered && r.updated && Date.now() / 1000 - r.updated < 7 * 86400).sort((a, b) => b.updated - a.updated);
-  const wk = lpaWeek(), nets = (reachView?.networks || []).filter((n) => n.views > 0), perDay = {};
+  const wk = lpaWeek(), nets = weekViews.nets(), perDay = {};
   for (const p of booked) perDay[dayOf(p.at)] = (perDay[dayOf(p.at)] || 0) + 1;
   const days = Array.from({ length: 14 }, (_, i) => { const d = wallOf(Date.now() + i * 864e5).slice(0, 10); return { n: perDay[d] || 0, tip: `${postDayLabel(d)}: ${perDay[d] || 0}` }; });
   // What the steps know besides their number, behind each "?": the runway, the last drafts, the lesson in use, the next test hour.
@@ -68,7 +68,7 @@ function lpaStripHtml() {
         act("#/review", "eye", tr(wait.length ? "jn_p.review" : "jn_p.look"), "open", wait.length > 0), wait.length ? "you" : "")}
       ${step("post", 4, "send", big(jnCount("post"), tr("jn_p.booked")), daysHtml(days, last ? tr("jn_p.until", { d: postDayLabel(dayOf(last)) }) : tr("lpa_a.d.nobook")),
         act("#/posting", "cal", tr("lpa_a.d.week"), "open"))}
-      ${step("learn", 5, "wave", wk ? `<p class="jp-big"><b>${num(wk.now)}</b><span>${esc(tr("jn_p.views"))}${wk.pct != null ? ` <em class="${wk.tone || ""}" title="${esc(wk.label || "")}">${wk.pct >= 0 ? "▲" : "▼"}${Math.abs(wk.pct)}%</em>` : ""}</span></p>` : skel, netShareHtml(nets),
+      ${step("learn", 5, "wave", wk ? `<p class="jp-big"><b>${num(wk.now)}</b><span>${esc(tr("jn_p.views"))}${wk.pct != null ? ` <em class="${wk.tone || ""}" title="${esc(wk.label || "")}">${wk.pct >= 0 ? "▲" : "▼"}${Math.abs(wk.pct)}%</em>` : ""}</span></p>` : skel, netShareHtml(nets, tr("vz.this")),
         act("#/results", "wave", tr("lpa_a.c.go"), "open"), "", learned)}
     </ol></section>`;
 }
@@ -85,20 +85,13 @@ document.addEventListener("click", (e) => {
   vxNewOpen = true; if (page === "reels" && atHome()) renderHome(true); else location.hash = "#/reels";
 });
 
-/** Learn's first line: the week in one sentence, before the tiles. */
-function jnLearnSay() {
-  const wk = lpaWeek(); if (!wk) return "";
-  const nets = (reachView?.networks || []).filter((n) => n.views > 0).sort((a, b) => b.views - a.views), tot = nets.reduce((a, n) => a + n.views, 0), top = nets[0];
-  const n = Math.round(wk.now || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
-  return `<p class="jn-say">${esc(tr("jn_l.week", { n }))}${wk.pct == null ? "" : esc(tr(wk.pct >= 0 ? "jn_l.up" : "jn_l.down", { p: Math.abs(wk.pct) }))}${esc(tr("jn_l.stop"))}${top ? ` ${esc(tr("jn_l.net", { net: NET_NAME[chOf(top.network)] || NET_NAME[top.network] || top.network, p: Math.round(100 * top.views / tot) }))}` : ""}</p>`;
-}
 
 /* What to film: how long the unseen scenes last, then one card a story with a picture of it, so the card shows what to
    point the camera at. It listed the stories' file names ("connect", "myth", "nightsound"). */
 const jnScenes = new Set();  // the cards whose scenes are open, kept while the page repaints
 document.addEventListener("toggle", (e) => { const k = e.target.dataset?.jfall; if (k) jnScenes[e.target.open ? "add" : "delete"](k); }, true);
 function jnFilmHtml(h) {
-  const days = runwayOf(h)?.days, d = days == null ? null : Math.round(days), all = h.shoot, shown = foot.shootAll ? all : all.slice(0, 8);
+  const days = runwayOf(h)?.days, d = days == null ? null : Math.round(days), all = h.shoot, shown = foot.shootAll ? all : all.slice(0, innerWidth > 1000 ? Math.max(8, 4 * Math.floor((innerHeight - 430) / 196)) : 8);
   const pic = (t) => overview.reels.filter((r) => r.theme === t.theme && r.hook).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
   const cam = (t) => (/dji|drone|mavic/i.test(t.camera) ? "drone" : /iphone|phone|pixel|xiaomi|galaxy/i.test(t.camera) ? "phone" : "camera");
   const scenes = (t) => (t.shots?.length > 1 ? `<details class="jf-all" data-jfall="${esc(t.theme)}" ${jnScenes.has(t.theme) ? "open" : ""}><summary>${esc(tr("jn_f.all", { n: t.shots.length }))}</summary><ol>${t.shots.map((s, i) => `<li>${esc((lang === "ja" && t.shotsJa?.[i]) || s)}</li>`).join("")}</ol></details>` : "");
@@ -108,12 +101,13 @@ function jnFilmHtml(h) {
   const card = (t) => { const p = pic(t), need = lang === "ja" && !t.needJa ? "" : mkNeed(t); return `<li class="jf-card">
       <span class="jf-pic${!p && !t.clip && t.drawn && !t.left ? " drawn" : ""}" aria-hidden="true">${shows(t, p)}</span>
       <span class="jf-txt"><b lang="${t.names ? lang : "ja"}">${esc(thName(t) || t.theme)}</b>${need ? `<span>${esc(need)}</span>` : ""}
-        <span class="jf-meta"><em class="${t.left ? "" : "bad"}">${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span>${scenes(t)}</span></li>`; };
+        <span class="jf-meta"><em class="${t.left ? "few" : "bad"}">${ico(t.left ? "film" : "alert", "sm")}${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span>${scenes(t)}</span></li>`; };
   const some = d == null && !h.reelsLeft ? (autoFaces ? h.withPeople?.fresh ?? h.fresh : h.fresh) || 0 : 0;  // a bare 0 with unused clips there was not true
-  return `${woCanHtml(h)}<div class="jf-top"><div class="jf-days${d != null && d < 21 ? " low" : ""}"><b>${d ?? (some || h.reelsLeft)}</b><span>${esc(some ? tr(some === 1 ? "t43_foot.clip1" : "t43_foot.clips", { n: some }).replace(/^\d+ |：?\d+本$/g, "") : tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
-      <span class="jf-gauge" role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div>
+  const wait = runwayOf(h)?.wait && postsFailed !== true;  // the bookings are still being read: no number that changes its mind
+  return `${woCanHtml(h)}${wait ? '<div class="jf-top"><div class="skel" style="height:64px;width:100%"></div></div>' : ""}<div class="jf-top" ${wait ? "hidden" : ""}><div class="jf-days${d != null && d < 21 ? " low" : d != null && d < 45 ? " mid" : ""}"><b>${d ?? (some || h.reelsLeft)}</b><span>${esc(some ? tr(some === 1 ? "t43_foot.clip1" : "t43_foot.clips", { n: some }).replace(/^\d+ |：?\d+本$/g, "") : tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
+      <span class="jf-gauge" ${d == null ? "hidden" : ""} role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div>
     <h4 id="fhShoot" tabindex="-1">${esc(tr("jn_f.h"))} <span class="count">${all.length}</span>${why("jn_f.why")}</h4>
-    ${all.length ? `<ul class="jf-cards">${shown.map(card).join("")}</ul>${all.length > 8 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: all.length })}</button>` : ""}` : `<p class="okline">${ico("check", "sm")} ${esc(tr("fh.allgood"))}</p>`}`;
+    ${all.length ? `<ul class="jf-cards">${shown.map(card).join("")}</ul>${all.length > shown.length || foot.shootAll ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: all.length })}</button>` : ""}` : `<p class="okline">${ico("check", "sm")} ${esc(tr("fh.allgood"))}</p>`}`;
 }
 
 /* Post: one Filter button for the networks and the kinds, naming what is chosen; the two rows open under it. */
@@ -160,7 +154,6 @@ Object.assign(I18N.en, {
   "jn_p.booked": "posts booked", "jn_p.until": "Booked until {d}", "jn_p.views": "views this week",
   "jn_f.days": "days until the scenes nobody has seen run out", "jn_f.gauge": "Enough for {n} days at the pace of your bookings", "jn_f.month1": "1 month", "jn_f.month2": "2 months",
   "jn_f.h": "Film these next", "jn_f.why": "Stories with the fewest scenes nobody has seen come first. The picture is from an earlier video of the same story.",
-  "jn_l.week": "{n} views this week", "jn_l.up": ", {p}% more than the week before", "jn_l.down": ", {p}% fewer than the week before", "jn_l.stop": ".", "jn_l.net": "{net} brings most of them ({p}%).",
   "jn_ai.map": "What AI does", "ft.connect": "Let Claude, Cursor or your own script use the studio",
   "jn_r.kind": "Which kind", "jn_post.filter": "Filter", 
 });
@@ -180,7 +173,6 @@ Object.assign(I18N.ja, {
   "jn_p.booked": "件を予約済み", "jn_p.until": "{d}まで予約済み", "jn_p.views": "回再生（今週）",
   "jn_f.days": "日で、まだ見せていない場面がなくなります", "jn_f.gauge": "今の予約のペースで{n}日分", "jn_f.month1": "1か月", "jn_f.month2": "2か月",
   "jn_f.h": "次に撮るもの", "jn_f.why": "まだ見せていない場面が少ない話から並びます。写真は、同じ話の前の動画のものです。",
-  "jn_l.week": "今週の再生は{n}回", "jn_l.up": "、前の週より{p}%増えました", "jn_l.down": "、前の週より{p}%減りました", "jn_l.stop": "。", "jn_l.net": "いちばん多いのは{net}（{p}%）です。",
   "jn_ai.map": "AIの役割", "ft.connect": "Claude・Cursor・自分のスクリプトからスタジオを使う",
   "jn_r.kind": "種類", "jn_post.filter": "しぼり込み", 
 });

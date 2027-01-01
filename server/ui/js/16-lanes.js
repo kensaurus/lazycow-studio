@@ -574,9 +574,10 @@ function footHead(k, list) {
   else if (foot.group === "season") { icon = SEASON_ICON[k] || "leaf"; title = SEASON_KEY[k] ? tr(SEASON_KEY[k]) : tr("f.nodate"); }
   else if (foot.group === "device") { icon = DEVICE_ICON[k] || "camera"; title = k === "unknown" ? tr("f.nocamera") : esc(k); }
   else if (foot.group === "tag") { icon = "tag"; }
-  const range = days.length ? (days[0] === days.at(-1) ? days[0] : `${days[0]} – ${days.at(-1)}`) : "";
-  return `<summary class="fhead">${ico(icon, "sm")}<b>${title}</b>
-    <span class="mps">${range && foot.group !== "month" ? mp("cal", esc(range), "h-date") : ""}${mp("layers", tr("f.count", { n: list.length }))}${vids ? mp("film", vids) : ""}${list.length - vids ? mp("image", list.length - vids) : ""}${used || !inVl.length ? mp("check", tr("f.usedn", { n: used }), used ? "s-posted" : "") : ""}${inVl.length ? mp("play", tr("f.invlogn", { v: inVlVids, p: inVl.length - inVlVids }), "s-posted") : ""}</span></summary>`;
+  // An album's cover, its day and how much of it is still new (1 Jan 2027). A pick from Google Photos has no name of its own: its day is its name.
+  const range = foot.group === "month" ? "" : pcRange(days[0], days.at(-1)), picked = foot.group === "event" && isGp(list[0]) && range, fresh = list.filter((i) => !pcUsed(i)).length;
+  return `<summary class="fhead" data-fhead="${esc(k)}">${pcMos(pcBest(list), 480)}<span class="fh-say"><b>${picked ? esc(range) : title}</b><small>${ico(icon, "sm")}${picked ? title : esc(range) || esc(tr("f.count", { n: list.length }))}</small>
+    ${pcUse(fresh, list.length - fresh)}<span class="fh-n" title="${esc([tr("f.count", { n: list.length }), tr("f.usedn", { n: used }), inVl.length ? tr("f.invlogn", { v: inVlVids, p: inVl.length - inVlVids }) : ""].filter(Boolean).join(" · "))}">${vids ? `<span>${ico("film", "sm")}${vzN(vids)}</span>` : ""}${list.length - vids ? `<span>${ico("image", "sm")}${vzN(list.length - vids)}</span>` : ""}<em>${esc(fresh === list.length ? tr("pc.allnew") : tr("pc.new", { n: vzN(fresh) }))}</em></span></span>${ico("chev-r", "sm")}</summary>`;
 }
 let anyUsedFor = null, anyUsedVal = false;  // "unused" on every tile says nothing when no clip is used yet
 function anyUsed() { if (anyUsedFor !== foot.items) { anyUsedFor = foot.items; anyUsedVal = foot.items.some((x) => x.usedIn.length || x.inVlogs?.length); } return anyUsedVal; }
@@ -627,14 +628,13 @@ function footHealth() {
   if (h.error) return `<p class="meta">${esc(h.error)}</p>`;
   const r = h.reuse || {};
   const seg = (k, cls) => (r[k] ? `<i class="${cls}" style="flex:${r[k]}" title="${esc(tr("fh." + (k === "3+" ? "more" : k)))}: ${r[k]}"></i>` : "");
-  const maxV = Math.max(1, ...h.cameras.map((c) => c.videos));
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", year: "2-digit" }) : "—");
   return `<section class="panel fh" aria-label="${esc(tr("fh.title"))}">
     ${jnFilmHtml(h)}
     <!-- BL-210 (30 Nov 2026): what to film next leads (the review: "the best idea in the product is hidden"); cameras and
          the places map fold, so the panel is not three phone screens long. -->
     <details class="fh-more"><summary>${esc(tr("p30_fh.more"))}</summary>
-    <div class="fh-stats">
+    <div class="fh-viz"><div class="fh-left"><div class="fh-stats">
       <div class="fh-stat"><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}${whyText([tr("fh.fresh", { n: h.fresh, all: h.clips }), h.more ? `${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: h.more.cap })}` : "",
         h.seconds?.usableSec ? tr("rw.seen", { a: h.seconds.shownSec.toLocaleString(), b: h.seconds.usableSec.toLocaleString(), p: h.seconds.share, o: h.seconds.open, v: h.seconds.videos }) : "", h.kinds?.reels ? tr("fh.kinds", { r: h.kinds.reels, k: h.kinds.kinds, e: h.kinds.effective, p: Math.round(h.kinds.plainShare * 100) }) : ""].filter(Boolean).join(" "))}</span>
         <span class="fh-num"><b>${h.reelsLeft}</b>${h.more ? countHtml("refresh", `+${moreReels()}`, tr("fh.moreest", { r: moreReels() })) : ""}</span>${meterHtml(h.fresh, h.clips, tr("fh.fresh", { n: h.fresh, all: h.clips }).replace(/<[^>]+>/g, ""), h.reelsLeft < 4 ? "bad" : "")}
@@ -643,11 +643,9 @@ function footHealth() {
         <div class="fh-stack" role="img" aria-label="${esc(tr("fh.reuse"))}: ${r.never || 0} / ${r.once || 0} / ${r.twice || 0} / ${r["3+"] || 0}">${seg("never", "n0")}${seg("once", "n1")}${seg("twice", "n2")}${seg("3+", "n3")}</div>
         <span class="meta fh-key"><i class="n0"></i>${tr("fh.never")} ${r.never || 0} <i class="n1"></i>${tr("fh.once")} ${r.once || 0} <i class="n2"></i>${tr("fh.twice")} ${r.twice || 0} <i class="n3"></i>${tr("fh.more")} ${r["3+"] || 0}</span></div>
     </div>
-    <div class="fh-viz">${runwayHtml(h)}${placesHtml()}</div>
+    ${runwayHtml(h)}</div>${placesHtml()}</div>
     <h4>${tr("fh.cams")}</h4>
-    <div class="fh-cams">${h.cameras.map((c) => `<div class="fh-cam"><b>${esc(c.camera)}</b>
-      <div class="bar"><i style="transform:scaleX(${(c.videos / maxV).toFixed(3)})"></i></div>
-      <span class="meta">${tr("fh.camline", { v: c.videos, p: c.photos, m: c.minutes, u: c.unused, r: c.recent })} · ${tr("fh.newest")} ${day(c.newest)}</span></div>`).join("")}</div>
+    ${vzCams(h.cameras, (c) => `${tr("vz.cam.more", { m: vzN(c.minutes), r: c.recent })} · ${tr("fh.newest")} ${day(c.newest)}`)}
     ${h.unknownCameras ? `<p class="meta">${trA("fh.unknown", { n: h.unknownCameras })} <button class="mini" data-fhcams="1" data-kind="bring">${ico("search", "sm")}${tr("fh.read")}</button></p>` : ""}
     </details>
   </section>`;

@@ -167,7 +167,8 @@ export function silentProblems(posts = [], { nets = {}, plan = {}, told = [] } =
   for (const p of posts) {
     const n = FAMILY[p.network] || p.network, at = Date.parse(p.at), s = (seen[n] ||= { out: 0, last: 0, next: false });
     if (!Number.isFinite(at)) continue;
-    if (p.status === "posted" && at <= now && now - at < 120 * DAY) { s.out++; s.last = Math.max(s.last, at); }
+    // (a booking past its time counts too: where nobody reads the network it is never marked "posted")
+    if ((p.status === "posted" || p.status === "scheduled") && at <= now && now - at < 120 * DAY) { s.out++; s.last = Math.max(s.last, at); }
     if (SENT.has(p.status) && at > now) s.next = true;
   }
   return Object.entries(seen).filter(([n, s]) => s.out >= 3 && !s.next && now - s.last >= SILENT_DAYS * DAY && !told.includes(n)).map(([n, s]) => {
@@ -194,9 +195,9 @@ export function blindProblems(reach) {
   if (!nets.length) return [];
   const names = nets.map(netName);
   return [{ id: `blind:${nets.join("+")}`, level: "info", group: "numbers", title: `No numbers come back from ${names.join(" and ")}`,
-    detail: "The studio posts there but cannot read views or clicks, so it cannot tell you whether these posts work. Look at the network's own numbers once a month.",
+    detail: "The studio posts there but does not read the views or clicks, so it cannot tell you whether these posts work. Look at the network's own numbers once a month.",
     fix: { label: "See the numbers", href: "#/results" }, dismissable: true, again: 30,
-    ja: { title: `${names.join("と")}の数字が届いていません`, detail: "投稿はしていますが、再生やクリックを読めないため、効果が分かりません。月に1度、そのサービスの画面で数字を確かめてください。", fix: "数字を見る" } }];
+    ja: { title: `${names.join("と")}の数字が届いていません`, detail: "投稿はしていますが、再生やクリックを読んでいないため、効果が分かりません。月に1度、そのサービスの画面で数字を確かめてください。", fix: "数字を見る" } }];
 }
 
 export function reachProblems(reach, { paused = true } = {}) {
@@ -360,8 +361,27 @@ export function zoneProblem(zone, now = Date.now()) {
   };
 }
 
-export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, asks = null, nets = null, plan = null, now = Date.now() } = {}) {
-  const out = [backupProblem(backup), zoneProblem(zone, now)].filter(Boolean);
+/** The catalog or a list of the person's own no longer reads (server/put-back.mjs damaged). */
+export function damagedProblems(hurt) {
+  const out = [], fix = { label: "Put a backup back", href: "#/keys/general" }, fixJa = "バックアップに戻す";
+  if (hurt?.catalog) out.push({
+    id: "damaged-catalog", level: "red", title: "The studio's catalog is damaged", dismissable: false, fix,
+    detail: "It holds your footage list, approvals, bookings and results. It cannot be read, so pages look empty. Your footage and finished videos are not touched. Press a day under Backups to put that day's copy back.",
+    ja: { title: "スタジオのカタログが壊れています", detail: "素材の一覧、承認、予約、結果が入っているファイルが読めないため、ページが空に見えます。素材と完成した動画は無事です。「バックアップ」で日を押すと、その日のコピーに戻せます。", fix: fixJa } });
+  else if (hurt?.gone) out.push({
+    id: "lost-catalog", level: "red", title: "Your earlier bookings and results are gone", dismissable: true, fix,
+    detail: `The last good copy had ${hurt.gone === 1 ? "1 post" : `${hurt.gone} posts`}, and the catalog was made anew since: now it has ${hurt.now || 0}. Your footage and finished videos are not touched. Press a day under Backups to put that day's copy back.`,
+    ja: { title: "これまでの予約と結果がなくなっています", detail: `前回の正常なコピーには投稿が${hurt.gone}件ありましたが、その後カタログが新しく作り直され、今は${hurt.now || 0}件です。素材と完成した動画は無事です。「バックアップ」で日を押すと、その日のコピーに戻せます。`, fix: fixJa } });
+  if (hurt?.files?.length) { const list = hurt.files.join(", ");
+    out.push({
+      id: `damaged-files:${list}`, level: "red", title: hurt.files.length === 1 ? `A file of yours is damaged: ${list}` : `${hurt.files.length} files of yours are damaged`, dismissable: false, fix,
+      detail: `${hurt.files.length === 1 ? "" : `${list}. `}The studio cannot read it, so what you saved there is missing. Nothing is deleted. Press a day under Backups to put that day's copy back.`,
+      ja: { title: hurt.files.length === 1 ? `ファイルが壊れています：${list}` : `${hurt.files.length}個のファイルが壊れています`, detail: `${hurt.files.length === 1 ? "" : `${list}。`}読めないため、そこに保存した内容が表示されません。削除はされていません。「バックアップ」で日を押すと、その日のコピーに戻せます。`, fix: fixJa } }); }
+  return out;
+}
+
+export function findProblems({ hurt = null, posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, asks = null, nets = null, plan = null, now = Date.now() } = {}) {
+  const out = [...damagedProblems(hurt), hurt?.catalog ? null : backupProblem(backup), zoneProblem(zone, now)].filter(Boolean);
   // 1. Booked, but the reel is not approved (bookedUnapproved): what waits, and what goes out with its old video.
   for (const { slug, days, late, posts: list } of bookedUnapproved(posts, reviews, now)) {
     const first = list[0], old = netsOf(list, "old"), waits = netsOf(list, "waits"), n = list.length;

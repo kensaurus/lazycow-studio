@@ -114,7 +114,7 @@ const src = readFileSync(new URL("../server/ui/js/64-asks.js", import.meta.url),
 function page(lang = "en") {
   const I18N = { en: {}, ja: {} }, shared = { "w.save": "Save", "w.cancel": "Cancel", "w.usedh": "Used", "w.approve": "Approve", "w.reject": "Reject", "w.retire": "Retire" };
   const ctx = { I18N, lang, page: "words", wTab: "questions", overview: { reels: [] }, document: { addEventListener() {}, querySelectorAll: () => [], querySelector: () => null }, CSS: { escape: (s) => s }, setTimeout: () => 0, clearTimeout() {}, FormData,
-    esc: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", why: (k) => `[?${ctx.tr(k)}]`, whyText: (t) => `[?${t}]`, vxType: (r) => r.type || "reel", reelName: (s) => s, jobLabel: (l) => l || "", loadingHtml: () => "loading",
+    esc: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", why: (k) => `[?${ctx.tr(k)}]`, whyText: (t) => `[?${t}]`, vxType: (r) => r.type || "reel", reelName: (s) => s, jobLabel: (l) => l || "", loadingHtml: () => "loading", mkAsk: () => "", mkAsked: () => "",
     tr: (k, v = {}) => { const t = I18N[ctx.lang][k] ?? shared[k]; assert.ok(t, k); return t.replace(/\{(\w+)\}/g, (m, n) => v[n] ?? m); }, api: () => new Promise(() => {}), post: async () => ({}), toast() {}, renderHome() {}, loadOverview() {} };
   vm.createContext(ctx);
   vm.runInContext(src + "\n;globalThis.T = { aqTabHtml, aqHtml, o3Html, o3Inner, set: (v) => { aqView = v; }, three: (s, v) => { o3[s] = v; }, found: (s, v) => { aqFound[s] = v; } };", ctx);

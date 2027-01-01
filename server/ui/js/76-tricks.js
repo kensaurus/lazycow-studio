@@ -39,11 +39,11 @@ function tkIdeasHtml() {
   const ideas = TK.got?.ideas || [], ready = tkReady();
   if (ideas.length) queueMicrotask(tkWall);
   const say = TK.err ? `<div class="empty"><b>${ico("alert", "sm")} ${esc(TK.err)}</b><button type="button" data-tkagain="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>`
-    : !TK.got ? `<div class="tk-wait"><span class="spin"></span><b>${esc(tr("tk.looking"))}</b><span class="meta">${esc(tr("tk.wait"))}</span></div>`
+    : !TK.got ? `<ol class="tk-wall mk-wall" aria-hidden="true">${MK_TRICK.map((id, i) => `<li style="--i:${i}">${mkTrick(id)}</li>`).join("")}</ol>`
     : !ideas.length ? `<div class="empty"><b>${esc(tr("tk.none"))}</b><span class="meta">${esc(tr("tk.nonewhy"))}</span><a class="btn primary" href="#/footage" data-kind="bring">${ico("plus", "sm")}${esc(tr("tk.add"))}</a></div>` : "";
-  return `<div class="tk-top"><p class="meta">${ideas.length ? esc(tr("tk.lead")) : ""}</p>${why("tk.why")}<span class="grow"></span>${ideas.length ? `<a class="btn" href="#/assistant" data-tkask="1" data-kind="open">${ico("robot", "sm")}${esc(tr("tk.ask"))}</a><button type="button" data-tkturn="1" ${TK.busy ? "disabled" : ""} data-kind="do">${TK.busy ? `<span class="spin sm"></span>` : ico("refresh", "sm")}${esc(tr("tk.other"))}</button>` : ""}</div>
+  return `<div class="tk-top">${!TK.got && !TK.err ? `<span class="mk-wait" role="status"><span class="spin sm"></span>${esc(tr("tk.looking"))} <small>${esc(tr("tk.wait"))}</small></span>` : `<p class="meta">${ideas.length ? esc(tr("tk.lead")) : ""}</p>`}${why("tk.why")}<span class="grow"></span>${ideas.length ? `<a class="btn" href="#/assistant" data-tkask="1" data-kind="open">${ico("robot", "sm")}${esc(tr("tk.ask"))}</a><button type="button" data-tkturn="1" ${TK.busy ? "disabled" : ""} data-kind="do">${TK.busy ? `<span class="spin sm"></span>` : ico("refresh", "sm")}${esc(tr("tk.other"))}</button>` : ""}</div>
     ${say || `<ol class="tk-wall${TK.busy ? " dim" : ""}">${ideas.map((g, i) => { const s = TK.got.sets[g.trick]; return `<li><button type="button" class="tk-card" data-tkuse="${i}" data-kind="make"><span class="tk-rough" data-tkcard="${i}">${ready ? "" : TK.code === "failed" ? ico("alert") : `<span class="spin"></span>`}</span>
-      <b>${esc(plIn(s.name))}</b><span class="meta">${esc(plIn(s.what))}</span><span class="tk-go">${ico("clapper", "sm")}${esc(tr("tk.use"))}</span></button></li>`; }).join("")}</ol>`}`;
+      <b>${esc(plIn(s.name))}</b><span class="meta">${esc(plIn(s.what))}</span>${mkUsed(g)}<span class="tk-go">${ico("clapper", "sm")}${esc(tr("tk.use"))}</span></button></li>`; }).join("")}</ol>`}`;
 }
 /** Every card shows its film; the first plays, and the one under the pointer or the keyboard. */
 function tkWall() {
@@ -194,14 +194,14 @@ document.addEventListener("click", (e) => {
 });
 
 Object.assign(I18N.en, {
-  "ls.lead.picture": "One picture idea carries the whole film, made from your own pictures.", "tk.lead": "Point at one to play it.", "tk.why": "People stay for a picture they have not seen before, more than for a headline. Each idea is a small stage: your pictures come out of it one by one, on the beat of the music. Ideas people have seen lately come last.",
+  "tk.lead": "Point at one to play it.", "tk.why": "People stay for a picture they have not seen before, more than for a headline. Each idea is a small stage: your pictures come out of it one by one, on the beat of the music. Ideas people have seen lately come last.",
   "tk.looking": "Looking through your pictures", "tk.wait": "Ten to twenty seconds the first time.", "tk.none": "No idea fits your pictures yet", "tk.nonewhy": "It takes three pictures or more: the same thing several times, odd small things, round things from above, or one clear thing in each picture.", "tk.add": "Add pictures", "tk.other": "Other pictures", "tk.ask": "Let the assistant write it", "tk.use": "Use this idea",
   "tk.rough": "The film as a rough", "tk.roughnote": "A rough with stills. The finished film has moving clips and sound.", "tk.roughcut": "A rough without sound. Clips give one still here.", "tk.nodraw": "The rough could not load. Reload the page.", "tk.play": "Play", "tk.pause": "Stop", "tk.go": "Go to {t}", "tk.colour": "Colours", "tk.colourn": "Colours {n}", "tk.way.in": "Go in", "tk.way.out": "Pull back",
   "tk.words": "Pictures and words", "tk.wordswhy": "The words that are here only name what is in the picture. Write your own: short, dry, and one thing nobody expects. That is where people smile.", "tk.pic": "Choose another picture", "tk.picn": "Picture {n}: choose another", "tk.wn": "Words of picture {n}", "tk.wph": "A few words", "tk.open": "First words", "tk.close": "Last words", "tk.small": "Small line",
   "tk.drafts": "{n} still to write in your own words", "tk.up": "Move up", "tk.drop": "Take out", "tk.dropask": "Take this one out? Your words for it go too.", "tk.near": "Closer", "tk.nearhow": "Press the picture to choose the middle", "tk.addpic": "Add a picture", "tk.auto": "One that fits the beat", "tk.sounds": "Sounds", "tk.on": "On",
 });
 Object.assign(I18N.ja, {
-  "ls.lead.picture": "1つの絵のアイデアで見せる動画です。あなたの写真で作ります。", "tk.lead": "カーソルを合わせると再生します。", "tk.why": "人は、見出しよりも見たことのない絵で手を止めます。どのアイデアも小さな舞台です。写真が音楽に合わせて1つずつ出てきます。最近使ったアイデアは後ろに並びます。",
+  "tk.lead": "カーソルを合わせると再生します。", "tk.why": "人は、見出しよりも見たことのない絵で手を止めます。どのアイデアも小さな舞台です。写真が音楽に合わせて1つずつ出てきます。最近使ったアイデアは後ろに並びます。",
   "tk.looking": "写真を見ています", "tk.wait": "初回は10秒から20秒ほどかかります。", "tk.none": "今の写真に合うアイデアがまだありません", "tk.nonewhy": "3枚以上必要です。同じものを何枚か、変わった小さなもの、上から見た丸いもの、1枚に1つはっきり写ったものがあると作れます。", "tk.add": "写真を追加", "tk.other": "別の写真で", "tk.ask": "アシスタントに任せる", "tk.use": "このアイデアを使う",
   "tk.rough": "動画の下書き", "tk.roughnote": "静止画の下書きです。完成した動画では映像が動き、音楽と効果音が入ります。", "tk.roughcut": "音なしの下書きです。動画の素材は1枚の静止画になります。", "tk.nodraw": "下書きを読み込めませんでした。ページを開き直してください。", "tk.play": "再生", "tk.pause": "止める", "tk.go": "{t}へ", "tk.colour": "色", "tk.colourn": "色 {n}", "tk.way.in": "中へ入る", "tk.way.out": "外へ引く",
   "tk.words": "写真と言葉", "tk.wordswhy": "今の言葉は、写っているものの名前だけです。自分の言葉に変えてください。短く、まじめな顔で、1つだけ意外なことを。そこで人は笑います。", "tk.pic": "別の写真を選ぶ", "tk.picn": "{n}枚目：別の写真を選ぶ", "tk.wn": "{n}枚目の言葉", "tk.wph": "短い言葉", "tk.open": "最初の言葉", "tk.close": "最後の言葉", "tk.small": "小さい文字",

@@ -8,8 +8,9 @@
  * NOTES: What the footage can become (vlogSuggest) is remembered here for ten minutes: only these routes ask for it or forget it.
  */
 import { randomBytes } from "node:crypto";
-import { createWriteStream, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { createWriteStream, mkdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { writeWhole } from "../recovery.mjs";
 
 /** @param {Record<string, any>} use */
 export function vlogsRoutes(use) {
@@ -47,7 +48,7 @@ export function vlogsRoutes(use) {
             out.ticks = { ...(out.ticks || {}), [k]: v };
           }
         }
-        writeFileSync(join(DATA, "vlog-youtube.json"), JSON.stringify(out, null, 1));
+        writeWhole(join(DATA, "vlog-youtube.json"), JSON.stringify(out, null, 1));
         return send(res, 200, out);
       }
       const parts = Array.isArray(b.upload) ? [...new Set(b.upload)].filter((n) => Number.isInteger(n) && n >= 1 && n <= VLOG_MAX).sort((a, b) => a - b) : [];
@@ -179,7 +180,7 @@ export function vlogsRoutes(use) {
       if (typeof b.personal === "boolean") t.personal = b.personal;
       if (typeof b.privateOk === "boolean") t.privateOk = b.privateOk;  // pictures that look private (a hospital bed, a passport) may be used
       for (const k of ["places", "animals", "captions"]) if (typeof b.overlays?.[k] === "boolean") t.overlays[k] = b.overlays[k];
-      writeFileSync(join(DATA, "vlog-trip.json"), JSON.stringify(t, null, 1));  // hints (from signs) are kept as they were
+      writeWhole(join(DATA, "vlog-trip.json"), JSON.stringify(t, null, 1));  // hints (from signs) are kept as they were
       suggestCache = new Map();  // the places show in the suggestions
       return send(res, 200, t);
     }

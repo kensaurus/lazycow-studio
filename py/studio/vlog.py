@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from studio import schemas
-from studio.config import DATA, ROOT, ffmpeg_bin, own_dir
+from studio.config import DATA, ROOT, ffmpeg_bin, own_dir, write_whole
 from studio.formats import filter_path
 from studio.media import only_footage
 
@@ -558,7 +558,7 @@ def place_hints() -> dict:
     except (OSError, ValueError):
         pass
     t["hints"] = hints
-    TRIP_FILE.write_text(json.dumps(t, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(TRIP_FILE, json.dumps(t, ensure_ascii=False, indent=1))
     if failed == len(by_day):
         raise RuntimeError("The vision model could not read the pictures (no key, over a limit, or it failed): no places were read.")
     return {"hints": hints, "days": len(by_day), "failed": failed}
@@ -965,7 +965,7 @@ def plan(parts: int = 4, minutes: float = 8.0, name: str | None = None, since: s
     out = {"made": datetime.now().isoformat(timespec="seconds"), "name": title, "parts": len(videos), "minutes": minutes, "videos": videos,
            "items": len(rows), "days": days, "style": style, "dayOf": day_no(span_days[-1])}
     if not dry:
-        PLAN_FILE.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_whole(PLAN_FILE, json.dumps(out, ensure_ascii=False, indent=1))
     return out
 
 
@@ -1055,7 +1055,7 @@ def series(target: float | None = None, band: float = SERIES_BAND, name: str | N
     p["series"] = {"target": target, "band": band, "of": N, "look": SERIES_LOOK}
     p["minutes"] = target
     if not dry:
-        PLAN_FILE.write_text(json.dumps(p, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_whole(PLAN_FILE, json.dumps(p, ensure_ascii=False, indent=1))
     return p
 
 
@@ -1144,7 +1144,7 @@ def extend(looks: list[str] | None = None, dry: bool = False, _rows: list | None
     plan_["parts"] = len(plan_["videos"])
     plan_["added"] = added
     if not dry and added:
-        PLAN_FILE.write_text(json.dumps(plan_, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_whole(PLAN_FILE, json.dumps(plan_, ensure_ascii=False, indent=1))
     return plan_
 
 
@@ -1291,7 +1291,7 @@ def fresh(count: int | None = None, dry: bool = False, _rows: list | None = None
         plan_["added"].append(n)
     plan_["parts"] = len(plan_["videos"])
     if not dry:
-        PLAN_FILE.write_text(json.dumps(plan_, ensure_ascii=False, indent=1), encoding="utf-8")
+        write_whole(PLAN_FILE, json.dumps(plan_, ensure_ascii=False, indent=1))
     return plan_
 
 
@@ -1605,7 +1605,7 @@ def name_with_eyes(plan_: dict | None = None, only: list[int] | None = None) -> 
             v["hook"] = hook
         if 0 < len(thumb.split()) <= 4 and len(thumb) <= 30:
             v["thumb"] = thumb
-    PLAN_FILE.write_text(json.dumps(plan_, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(PLAN_FILE, json.dumps(plan_, ensure_ascii=False, indent=1))
     return plan_
 
 

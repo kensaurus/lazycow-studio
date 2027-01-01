@@ -25,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, SOURCE, ffmpeg_bin, on_network, own_dir, ranch_data, shelf
+from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, SOURCE, ffmpeg_bin, on_network, own_dir, ranch_data, shelf, write_whole
 from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.opening import SNAP as OPEN_SNAP
@@ -222,7 +222,7 @@ def plan_json() -> Path:
     from studio.config import PLAN as dest
 
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_whole(dest, json.dumps(data, ensure_ascii=False, indent=2))
     for reel in reels:
         for beat in reel["beats"]:
             assert_copy(beat["ja"])
@@ -984,13 +984,33 @@ def cover_filter(src: tuple[int, int], size: tuple[int, int]) -> str:
     return f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
 
 
+def still_at(video: Path, t: float, dest: Path, args: list[str]) -> Path:
+    """One frame of a finished film as a picture. A moment after the film has ended gives its last frame: ffmpeg has no
+    frame there and says it failed (1 Jan 2027: a film whose last shot was short asked for its end card 0.3 s after its
+    end, and somebody's very first video stopped at the last step)."""
+    dest.unlink(missing_ok=True)
+    asked, why = max(0.0, t), ""
+    for at in dict.fromkeys(round(x, 2) for x in (asked, *_before_end(video, asked))):
+        r = subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", str(video), "-frames:v", "1", *args, str(dest)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, stdin=subprocess.DEVNULL)
+        if r.returncode == 0 and dest.exists() and dest.stat().st_size:
+            return dest
+        why = (r.stderr or "").strip() or why
+    raise RuntimeError(f"no picture could be taken from {video.name} at {t:.2f} s: {why[-400:] or 'no frame there'}")
+
+
+def _before_end(video: Path, asked: float):
+    """Where to look when the asked second has no frame, read only then: just before the end, a little earlier, the start."""
+    length = float(_probe(video).get("duration") or 0)
+    yield from (x for x in (length - 0.15, length - 0.6, length / 2, 0.0) if 0 <= x < asked)
+
+
 def _cover(video: Path, t: float, dest: Path, size: tuple[int, int] | None = None) -> Path:
     vf = []
     if size:
         info = _probe(video)
         vf = ["-vf", cover_filter((int(info.get("width") or 0), int(info.get("height") or 0)), size)]
-    subprocess.run([str(ffmpeg_bin()), "-y", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", *vf, "-update", "1", "-q:v", "2", str(dest)], check=True, capture_output=True, timeout=120)
-    return dest
+    return still_at(video, t, dest, [*vf, "-update", "1", "-q:v", "2"])
 
 
 def cover_at(reel: dict) -> float:

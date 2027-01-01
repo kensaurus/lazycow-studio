@@ -80,7 +80,6 @@ document.addEventListener("click", async (e) => {
   try { const j = await post("/api/perf/score-all", {}); boardJob(j); scoreBusy = tr("pa.scoring", { i: 1, n: j.of || "…" }); renderHome(true); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
 });
-const VERDICT_TONE = (v) => /helps/.test(v) ? "t-match" : /holds back/.test(v) ? "t-mismatch" : "t-unsure";
 /* One suggestion as a sentence: the look and the recipe by their names (what they do on hover), where the words sit,
    how long, when to post; tagged "not tried yet" or "worked before". */
 function nameOf(kind, id) {
@@ -101,11 +100,6 @@ function tryRow(x) {
     part("hour", x.hour && tr("res.p.hour", { v: esc(x.hour), z: esc(perfSuggest?.zone || "") }))].filter(Boolean);
   return `<li><span class="tag ${x.mode === "learned" ? "t-match" : "t-unsure"}">${tr(x.mode === "learned" ? "res.m.learned" : "res.m.explore")}</span><p>${parts.join(lang === "ja" ? "、" : ", ")}${lang === "ja" ? "" : "."}</p></li>`;
 }
-function effectRow(e) {
-  // 30 Nov 2026: under 10 posts a side the tag says the count, not a multiple (studio.learn FINDING_MIN_POSTS; 24-pace.js).
-  if (!paceEnough(e)) return `<li class="er"><span class="tag t-unsure" title="${esc(tr("pace_r.fewtip", { n: e.posts || 0, m: paceNeed(e) }))}">${esc(tr("pace_r.few", { n: e.posts || 0, m: paceNeed(e) }))}</span> <b>${esc(findLabel(e))}</b></li>`;
-  return `<li class="er"><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(findLabel(e))}${whyText(findSentence(e))}</b></li>`;
-}
 /* Why the page is still thin: rbWaitLine() (one count with What worked, BL-108). */
 /* ---------- Learn › How reels did: the answer first ----------
    The owner, 15 Nov: "the results page are long and hard to understand intuitively". Four numbers answer "is it
@@ -115,36 +109,7 @@ function effectRow(e) {
 const RES_TABS = { overview: "rb.t.overview", next: "rs.t.learn", where: "rb.t.where", posts: "rs.t.posts", youtube: "rs.t.youtube" };
 let resTab = "overview", rbFoldOpen = false;
 document.addEventListener("toggle", (e) => { if (e.target.dataset?.rbfold) rbFoldOpen = e.target.open; }, true);
-/* The week's views: weekViews() (Track B, one definition shared with Today). */
-function resTopHtml() {
-  const R = reachView, wv = weekViews(), ja = lang === "ja";
-  if (!R && !wv) return `<div class="rtiles">${loadingHtml(tr("nav.results"))}</div>`;  // BL-067: not "Loading Reading the numbers…"
-  const n = (x) => Number(x || 0).toLocaleString(ja ? "ja-JP" : "en-GB");
-  const name = (k) => NET_NAME[chOf(k)] || NET_NAME[k] || k;
-  const tile = (label, big, sub = "", title = "") => `<div class="rtile" ${title ? `title="${esc(title)}"` : ""}><span class="rlabel">${label}</span>${big}${sub ? `<span class="meta">${sub}</span>` : ""}</div>`;
-  // The tile's change line is weekViews().label (under 3 posts with views last week: no percentage, 16 Nov "▲ 1307%").
-  const best = (R?.networks || []).filter((x) => x.best).map((x) => ({ ...x.best, network: x.network })).sort((a, b) => (b.score || 0) - (a.score || 0))[0];
-  const br = best && overview.reels.find((y) => y.slug === best.slug);
-  const now = Date.now();
-  const booked = postsLog.filter((x) => isBooked(x, now))
-    .sort((a, b) => new Date(a.at) - new Date(b.at));
-  const first = booked[0], firstT = first ? new Date(first.at).getTime() : 0;
-  // One moment however it is written: YouTube and its Instagram Story are stored as 18:00+08:00, the rest as 19:00+09:00.
-  const firstNets = first ? [...new Set(booked.filter((x) => new Date(x.at).getTime() === firstT).map((x) => chOf(x.network)))] : [];
-  // 30 Nov 2026 (an outside review): views are not the goal; how many viewers stay is. "Viewers kept" leads when YouTube
-  // Analytics gives engaged views (perf.py kept_share), with the channel's other Shorts beside it; views come second.
-  const kept = typeof insView !== "undefined" ? insView?.youtube?.kept : null;
-  const keptTile = kept ? tile(tr("p30_rs.kept"), `<b class="rbig">${kept.pct} %</b>`, kept.outside ? versusHtml([[tr("in.l.studio"), kept.pct, `${kept.pct}%`], [tr("in.l.other"), kept.outside.pct, `${kept.outside.pct}%`]]) : "", `${kept.outside ? tr("p30_rs.keptvs", { o: kept.outside.pct, n: kept.n }) : tr("p30_rs.keptn", { n: kept.n })}. ${tr("p30_rs.kepthint")}`) : "";
-  return `<div class="rtiles">
-    ${keptTile}
-    ${tile(tr("rs.week"), `<b class="rbig">${wv ? n(wv.now) : "–"}</b>`, wv ? (wv.pct == null ? `<span class="${wv.tone}">${esc(wv.label)}</span>` : `<span class="${wv.tone}">${wv.pct >= 0 ? "▲" : "▼"} ${Math.abs(wv.pct)}%</span>${versusHtml([[tr("in.l.now"), wv.now, n(wv.now)], [tr("in.l.before"), wv.before, n(wv.before)]])}${netShareHtml(R?.networks)}`) : "", wv ? `${wv.label}. ${wv.foot}. ${wv.def || ""}` : tr("rs.weekhint"))}
-    ${tile(tr("rs.reactions"), `<b class="rbig">${R ? n(R.totals.reactions) : "–"}</b>`, "", R ? `${tr("rs.reactsub", { v: n(R.totals.views), p: n(R.totals.measured), d: R.days || 60 })}. ${resSayText()}` : "")}
-    ${tile(tr("rs.best"), best ? `<a class="rbest" href="#/reel/${esc(best.slug)}"><span class="mini" style="background-image:url('${br?.hook ? thumb(br.hook, 80) : ""}')"></span>
-        <span><b lang="ja" title="${esc(best.slug)}">${esc(reelName(best.slug))}</b><span class="meta">${netLogo(chOf(best.network), "sm")} ${tr(best.views != null ? "rs.bestv" : "rs.bestr", { v: n(best.views ?? best.reactions), net: esc(name(best.network)) })}</span></span></a>` : `<b class="rbig">–</b>`, best ? "" : tr("rs.nobest"))}
-    ${tile(tr("rs.next"), first ? `<b>${esc(whenText(first.at))}</b><span class="row-tight">${firstNets.map((k) => netLogo(k, "sm")).join("")}</span>` : `<b class="rbig">–</b>`,
-      first ? tr("rs.booked", { n: booked.length }) : tr("rs.nonext"))}
-  </div>`;
-}
+/* The head of Overview, the network tiles, the posters and the idea cards are pictures: 81-visual.js. */
 const resSayText = () => resNetsHtml("text");  // the same as a sentence, for the tip
 /** One sentence, then one bar per network that has views; the networks with none, or no numbers to read, on one line each. */
 function resNetsHtml(part = "") {  // "say": the sentence and the stall line (Overview); "where": the rest (Where views come from)
@@ -169,16 +134,16 @@ function resNetsHtml(part = "") {  // "say": the sentence and the stall line (Ov
   const stall = resStallHtml(stalled);
   if (part === "text") return say;
   if (part === "say" || one) return part === "where" ? "" : stall;
-  const flow = resFlowHtml(R, name, n, stall);
+  const flow = resFlowHtml(R, name, n, stall), tiles = vzTable() ? "" : vzNetsHtml(R);  // a phone has no room for the bands: the tiles are its picture, the bars stand in where there are none
   return `${part === "where" ? "" : `<p class="rsay">${esc(say)}</p>`}
     ${flow || stall}
-    <ul class="rnets" aria-label="${esc(tr("rs.where", { d: R.days || 60 }))}">${seen.map((x) => `<li title="${esc(tr("rs.bartip", { v: n(x.views), p: x.measured, net: name(x.network) }))}">
+    ${tiles ? "" : `<ul class="rnets" aria-label="${esc(tr("rs.where", { d: R.days || 60 }))}">${seen.map((x) => `<li title="${esc(tr("rs.bartip", { v: n(x.views), p: x.measured, net: name(x.network) }))}">
       <span class="rnet">${netLogo(chOf(x.network), "sm")}${esc(name(x.network))}</span><span class="rbarw"><i style="width:${(100 * x.views / top).toFixed(1)}%"></i></span>
-      <b>${n(x.views)}</b><span class="meta">${tr("rs.pct", { p: Math.max(1, Math.round(100 * x.views / all)), n: x.measured })}</span></li>`).join("")}</ul>
+      <b>${n(x.views)}</b><span class="meta">${tr("rs.pct", { p: Math.max(1, Math.round(100 * x.views / all)), n: x.measured })}</span></li>`).join("")}</ul>`}
     ${other.length && !flow ? `<p class="meta rfold">${tr("rs.other", { list: other.map((x) => `${name(x.network)} (${tr(x.reactions === 1 ? "rs.reacts1" : "rs.reacts", { r: n(x.reactions) })})`).join(sep) })}</p>` : ""}
     ${none.length && !flow ? `<p class="meta rfold">${ico("info", "sm")} ${tr("rs.zero", { list: none.map((x) => tr("rs.zeronet", { net: name(x.network), n: x.out })).join(sep) })}</p>` : ""}
     ${unread.length && !flow ? `<p class="meta rfold">${tr("rs.unread", { list: unread.map((x) => name(x.network)).join(sep) })}</p>` : ""}
-    ${resNetTable(R, name, n)}`;
+    ${tiles || resNetTable(R, name, n)}`;
 }
 /* Learn › posts in, views out: one band per network, from its posts (left, height by posts out in 60 days) to the
    views they brought (right, height by views). The story in one picture: YouTube's thin band of posts fans out into
@@ -203,7 +168,6 @@ function resFlowHtml(R, name, n, stall = "") {
   const pos = (list, h) => { let y = TOP; const m = new Map(); for (const x of list) { m.set(x.network, { y, h: h(x) }); y += h(x) + GAP; } return [m, y]; };
   const [L, lEnd] = pos(left, lh), [Rp, rEnd] = pos(right, rh);
   const H = Math.ceil(Math.max(lEnd, rEnd)) + 4;
-  const color = (k) => (CH_STYLE[chOf(k)] || CH_STYLE[k] || ["", "#555"])[1];
   const pct = (x) => Math.max(1, Math.round((100 * x.views) / (vAll || 1)));
   const rText = (x) => ({ seen: `${n(x.views)} · ${pct(x)}%`, zero: tr("rf.zero"), react: tr("rf.reacts", { n: n(x.reactions) }), unread: tr("rf.unread") })[kind(x)];
   const first = !resFlow.drawn;  // set once the bands have grown on screen (moWatch)
@@ -211,7 +175,7 @@ function resFlowHtml(R, name, n, stall = "") {
     const a = L.get(x.network), b = Rp.get(x.network), k = kind(x), x1 = LX + BW, x2 = RX, mid = (x1 + x2) / 2;
     const rib = `M${x1},${a.y} C${mid},${a.y} ${mid},${b.y} ${x2},${b.y} L${x2},${b.y + b.h} C${mid},${b.y + b.h} ${mid},${a.y + a.h} ${x1},${a.y + a.h} Z`;
     const label = `${name(x.network)}: ${tr("rf.postsn", { n: x.out })} → ${rText(x)}`;
-    return `<g class="rf-net k-${k} ${resFlow.net === x.network ? "on" : ""}" data-rfnet="${esc(x.network)}" tabindex="0" role="button" aria-expanded="${resFlow.net === x.network}" aria-controls="rfDetail" aria-label="${esc(label)}" style="--nc:${color(x.network)};--i:${i}">
+    return `<g class="rf-net k-${k} ${resFlow.net === x.network ? "on" : ""}" data-rfnet="${esc(x.network)}" tabindex="0" role="button" aria-expanded="${resFlow.net === x.network}" aria-controls="rfDetail" aria-label="${esc(label)}" style="--nc:${vzCol(x.network)};--i:${i}">
       <title>${esc(label)}</title>
       <path class="rf-rib" d="${rib}"/>
       <rect class="rf-bar" x="${LX}" y="${a.y}" width="${BW}" height="${a.h}"/>
@@ -270,7 +234,7 @@ function resNetTable(R, name, n) {
   const cell = (x) => x.hasViews ? n(Math.round(x.avgViews || 0)) : "–";
   // Folded to its one line with the leader named (layout pass, 18 Nov); opening it is remembered while the studio is open.
   const lead = rows.find((x) => x.hasViews);
-  return `<details class="rn-fold" ${rnOpen ? "open" : ""}><summary><b>${esc(tr("rs.tab.h"))}</b> <span class="meta">${esc(tr("ly_rs.sum", { n: rows.length }))}${lead ? " · " + esc(tr("ly_rs.lead", { net: name(lead.network), v: n(Math.round(lead.avgViews || 0)) })) : ""}</span></summary><table class="rntable">
+  return `<details class="rn-fold" open><summary><b>${esc(tr("rs.tab.h"))}</b> <span class="meta">${esc(tr("ly_rs.sum", { n: rows.length }))}${lead ? " · " + esc(tr("ly_rs.lead", { net: name(lead.network), v: n(Math.round(lead.avgViews || 0)) })) : ""}</span></summary><table class="rntable">
     <thead><tr><th scope="col">${esc(tr("rs.tab.net"))}</th><th scope="col">${esc(tr("rs.tab.posts"))}</th><th scope="col">${esc(tr("rs.tab.per"))}</th><th scope="col">${esc(tr("rs.tab.react"))}</th><th scope="col" class="rn-wkh" title="${esc(tr("wk.headhint"))}">${esc(tr("wk.head"))}</th><th scope="col">${esc(tr("rs.tab.best"))}</th></tr></thead>
     <tbody>${rows.map((x) => `<tr class="${x.stalled ? "stall" : ""}"><th scope="row">${netLogo(chOf(x.network), "sm")} ${esc(name(x.network))}</th>
       <td>${x.out}${x.measured !== x.out ? `<span class="meta"> (${x.measured})</span>` : ""}</td><td>${x.verdict === "unmeasured" ? "?" : cell(x)}</td><td>${n(x.reactions)}</td>${weeklyCell(x.network, n)}
@@ -366,16 +330,17 @@ function weeklyOf(net) {
   const rows = tableView.rows.filter((x) => x.network === net && x.measured && !x.retired && x.at && x.views != null);
   if (!rows.length) return null;
   const oldest = Math.max(...rows.map((x) => now - new Date(x.at).getTime()));
-  const n = Math.min(8, Math.max(2, Math.floor(oldest / W) + 1)), wk = Array(n).fill(0), posts = Array(n).fill(0);
-  for (const x of rows) { const i = Math.floor((now - new Date(x.at).getTime()) / W); if (i >= 0 && i < n) { wk[n - 1 - i] += Number(x.views) || 0; posts[n - 1 - i]++; } }
-  return { wk, posts, last: wk[n - 1], prev: wk[n - 2] };
+  const n = Math.min(8, Math.max(2, Math.floor(oldest / W) + 1)), wk = Array(n).fill(0);
+  for (const x of rows) { const i = Math.floor((now - new Date(x.at).getTime()) / W); if (i >= 0 && i < n) { wk[n - 1 - i] += Number(x.views) || 0; } }
+  return { wk };
 }
 function weeklyCell(net, fmt) {
   const w = weeklyOf(net);
   if (!w) return `<td class="rn-wk"><span class="meta">–</span></td>`;
-  const { last, prev } = w;
+  // This week against the week before as it stood at this point (perf.week_views), and only with three posts a side: one young post is no trend.
+  const side = (k) => (weekViews.raw()?.list?.[k] || []).filter((x) => x[1] === net), a = side("now"), b = side("before"), sum = (l) => l.reduce((t, x) => t + x[2], 0), last = sum(a), prev = sum(b);
   const ch = !last && !prev ? `<span class="rn-ch">${esc(tr("wk.none"))}</span>`
-    : prev < 20 ? `<span class="rn-ch">${esc(tr("wk.vs", { a: fmt(last), b: fmt(prev) }))}</span>`
+    : prev < 20 || a.length < 3 || b.length < 3 ? `<span class="rn-ch">${esc(tr("wk.vs", { a: fmt(last), b: fmt(prev) }))}</span>`
     : (() => { const d = Math.round((100 * (last - prev)) / prev); return `<span class="rn-ch ${d >= 0 ? "up" : "down"}">${d >= 0 ? "▲" : "▼"} ${Math.abs(d)}%</span>`; })();
   const label = tr("wk.aria", { net: netName(net), list: w.wk.map(fmt).join(", ") });
   return `<td class="rn-wk" title="${esc(label)}">${spark(w.wk, { w: 96, h: 24, label, cls: "rn-spark" })}${ch}</td>`;
@@ -404,6 +369,7 @@ function btData(net) {
   return { nets, counts: Object.fromEntries([...by].map(([k, l]) => [k, l.length])), list, cells };
 }
 function bestTimeHtml() {
+  if (tableView === undefined) return `<section class="sheet">${loadingHtml(tr("bt.title"))}</section>`;  // the page looked finished without it
   if (!tableView?.rows) return "";
   const d0 = btData("all");
   if (!d0.nets.length) return "";
@@ -552,10 +518,11 @@ function tableHtml() {
     return `<a href="${href}">${pic}<span class="postname">${name}</span></a>${x.best ? `<span class="bestchip">${tr("tb.best")}</span>` : ""}`;
   };
   const head = `<div class="tbtools">
-      ${nets.length > 1 ? `<div class="pnets tbnets">${["all", ...nets].map((n) => `<a href="#" role="button" data-tblnet="${esc(n)}" class="${n === tblNet ? "on" : ""}">${n === "all" ? tr("tb.all") : `${netLogo(chOf(n), "sm")}${esc(NET_NAME[chOf(n)] || NET_NAME[n] || n)}`}</a>`).join("")}</div>` : ""}
+      ${nets.length > 1 ? `<div class="pnets tbnets">${["all", ...nets].map((n) => `<a href="#" role="button" ${n === "all" ? "" : `title="${esc(NET_NAME[n] || n)}" aria-label="${esc(NET_NAME[n] || n)}"`} data-tblnet="${esc(n)}" class="${n === tblNet ? "on" : ""}">${n === "all" ? tr("tb.all") : `${netLogo(chOf(n), "sm")}<span class="tbn${nets.filter((m) => CH_STYLE[chOf(m)]?.[0] === CH_STYLE[chOf(n)]?.[0]).length > 1 ? " keep" : ""}">${esc(NET_NAME[chOf(n)] || NET_NAME[n] || n)}</span>`}</a>`).join("")}</div>` : ""}
       <span class="grow"></span>
       ${old ? `<button class="linkish" data-tblold="1">${tr(tblOld ? "tb.oldhide" : "tb.old", { n: old })}</button>` : ""}
-      <label class="meta">${tr("tb.sort")} <select data-tblsort>${["at", "views", "reactions"].map((k) => `<option value="${k}" ${k === tblSort ? "selected" : ""}>${tr(TB_SORT[k])}</option>`).join("")}</select></label></div>`;
+      <label class="meta">${tr("tb.sort")} <select data-tblsort>${["at", "views", "reactions"].map((k) => `<option value="${k}" ${k === tblSort ? "selected" : ""}>${tr(TB_SORT[k])}</option>`).join("")}</select></label>${vzSwitch()}</div>`;
+  if (!vzTable()) return `<section class="sheet tbsheet">${head}${vzPostsHtml(rows)}</section>`;
   return `<section class="sheet tbsheet">${head}
     <div class="tscroll"><table class="facts ptable"><thead><tr><th>${tr("tb.reel")}</th>${nets.length > 1 ? `<th>${tr("res.net")}</th>` : ""}<th>${tr("tb.when")}</th><th class="num">${tr("tb.views")}</th>${hasTimes ? `<th class="num" title="${esc(tr("t43_tb.timestip"))}">${esc(tr("t43_tb.times"))}</th>` : ""}
       ${cols.map(([k, label]) => `<th class="num" ${k === "avg_view_pct" ? `title="${esc(tr("tb.pcthint"))}"` : ""}>${tr(label)}</th>`).join("")}<th></th></tr></thead>
@@ -576,7 +543,7 @@ const CH_SHOWN = 12;  // videos listed before "Show all" (layout pass, 18 Nov: 2
 function channelHtml() {
   if (chanView === null) { chanView = undefined; loadChannel(false); }
   if (!chanView) return `<section class="sheet"><h2>${tr("ch.h")}</h2>${loadingHtml(tr("ch.h"))}</section>`;
-  if (!chanView.channels?.length) return chanView.error ? `<section class="sheet"><h2>${tr("ch.h")}</h2><p class="warnline">${ico("alert", "sm")} ${esc(chanView.error)}</p></section>` : "";
+  if (!chanView.channels?.length) return chanView.error ? `<section class="sheet"><h2>${tr("ch.h")}</h2><p class="warnline">${ico("alert", "sm")} ${esc(chanView.error)}</p></section>` : resTab === "youtube" ? stageHtml({ say: tr("vz.ytnone"), sub: tr("vz.ytsub"), act: `<a class="btn rp-key" href="#/accounts" data-kind="open">${ico("user")}${esc(tr("vz.ytgo"))}</a>` }) : "";
   const kinds = ["all", "short", "long", "live"];
   const fmtS = (sec) => sec == null ? "" : sec >= 3600 ? `${Math.floor(sec / 3600)}:${String(Math.floor(sec % 3600 / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   return chanView.channels.map((c) => {
@@ -587,19 +554,19 @@ function channelHtml() {
     const shown = chanAll ? items : items.slice(0, CH_SHOWN);
     const bk = c.byKind || {};
     const sum = ["short", "long", "live"].filter((k) => bk[k]).map((k) => `<div class="kstat"><b>${tr(CH_KIND[k])}</b><span>${tr("ch.kline", { n: bk[k].videos, v: Number(bk[k].views).toLocaleString(), m: Number(bk[k].median).toLocaleString(), l: Number(bk[k].likes).toLocaleString(), c: Number(bk[k].comments).toLocaleString() })}</span></div>`).join("");
-    return `<section class="sheet chsheet"><div class="row-tight sheethead"><h2>${ico("play", "sm")} ${esc(c.channel || tr("ch.h"))}</h2><span class="meta">${tr("ch.totals", { s: Number(c.subscribers || 0).toLocaleString(), v: Number(c.views || 0).toLocaleString(), n: Number(c.videos || 0).toLocaleString() })} (${esc(tr("ch.totalsscope"))})</span><span class="grow"></span>
+    return `<section class="sheet chsheet"><div class="row-tight sheethead"><h2>${ico("play", "sm")} ${esc(c.channel || tr("ch.h"))}</h2>${!vzTable() ? "" : `<span class="meta">${tr("ch.totals", { s: Number(c.subscribers || 0).toLocaleString(), v: Number(c.views || 0).toLocaleString(), n: Number(c.videos || 0).toLocaleString() })} (${esc(tr("ch.totalsscope"))})</span>`}<span class="grow"></span>
         <button class="linkish" data-chfresh="1" ${chanBusy ? "disabled" : ""} data-kind="bring">${ico(chanBusy ? "hourglass" : "refresh", "sm")}${tr("ch.fresh")}</button></div>
-      <div class="kstats">${sum}</div>
       ${c.note ? `<p class="meta warnline">${ico("info", "sm")} ${esc(c.note)}</p>` : !c.analytics ? `<p class="meta">${tr("ch.noanalytics")}</p>` : ""}
       <div class="row-tight">${made ? `<div class="seg"><button data-chmine="1" class="${mine ? "on" : ""}">${tr("ch.mine")} <span>${made}</span></button><button data-chmine="0" class="${mine ? "" : "on"}">${tr("ch.whole")} <span>${(c.items || []).length}</span></button></div>` : ""}
         ${mine ? "" : `<div class="seg">${kinds.map((k) => `<button data-chkind="${k}" class="${k === chanKind ? "on" : ""}">${tr(CH_KIND[k])}</button>`).join("")}</div>
-        <label class="meta"><input type="checkbox" data-chpriv="1" ${chanPriv ? "checked" : ""}> ${tr("ch.priv")}</label>`}</div>
-      <div class="tscroll"><table class="facts ptable"><thead><tr><th>${tr("ch.video")}</th><th>${tr("tb.when")}</th><th class="num">${tr("tb.views")}</th><th class="num" title="${esc(tr("ch.engagedhint"))}">${tr("ch.engaged")}</th><th class="num">${tr("tb.likes")}</th><th class="num">${tr("tb.comments")}</th>
+        <label class="meta"><input type="checkbox" data-chpriv="1" ${chanPriv ? "checked" : ""}> ${tr("ch.priv")}</label>`}<span class="grow"></span>${vzSwitch()}</div>
+      ${vzTable() ? `<h3 class="vz-h">${esc(tr("ch.whole"))}</h3><div class="kstats">${sum}</div>` : vzTubeHtml(c, items)}
+      ${vzTable() ? `<div class="tscroll"><table class="facts ptable"><thead><tr><th>${tr("ch.video")}</th><th>${tr("tb.when")}</th><th class="num">${tr("tb.views")}</th><th class="num" title="${esc(tr("ch.engagedhint"))}">${tr("ch.engaged")}</th><th class="num">${tr("tb.likes")}</th><th class="num">${tr("tb.comments")}</th>
         <th class="num">${tr("ch.watch")}</th><th class="num">${tr("tb.pct")}</th></tr></thead>
       <tbody>${shown.map((v) => `<tr class="${v.privacy !== "public" ? "unread" : ""}"><td class="vidcell"><a href="${escUrl(v.url)}" target="_blank" rel="noopener" class="clamp" title="${esc(v.title)}">${esc(v.title)}</a>
           <span class="meta">${tr(CH_KIND1[v.kind] || "ch.k1.long")}${v.seconds ? ` · ${fmtS(v.seconds)}` : ""}${v.privacy !== "public" ? ` · ${v.booked ? tr("ch.booked", { t: whenText(v.booked) }) : tr(CH_PRIV[v.privacy] || "ch.p.private")}` : ""}${v.slug ? ` · <a href="#/reel/${esc(v.slug)}">${esc(v.slug)}</a>` : ""}</span></td>
           <td class="meta">${esc(whenText(v.at))}</td>${numCell(v.views)}${numCell(v.engaged)}${numCell(v.likes)}${numCell(v.comments)}${numCell(v.watchMin, (m) => tr("ch.min", { m: Number(m).toLocaleString() }))}${numCell(v.avgPct, (x) => `${Math.round(x)}%`)}</tr>`).join("")}</tbody></table></div>
-      ${items.length > CH_SHOWN ? `<button class="linkish" data-chall="1">${chanAll ? tr("tb.less") : tr("tb.more", { n: items.length })}</button>` : ""}
+      ${items.length > CH_SHOWN ? `<button class="linkish" data-chall="1">${chanAll ? tr("tb.less") : tr("tb.more", { n: items.length })}</button>` : ""}` : ""}
       ${why("ch.hint", { n: c.listed })}</section>`;
   }).join("");
 }
@@ -794,22 +761,22 @@ function insCards() {
   // Engaged views when YouTube Analytics gives them (a plain view is any start or replay since March 2025).
   if (y?.kept) {
     const o = y.kept.outside, low = o ? y.kept.pct * 1.5 < o.pct : y.kept.pct < 15;
-    out.push({ pair: o && [[tr("in.l.studio"), y.kept.pct, `${y.kept.pct}%`], [tr("in.l.other"), o.pct, `${o.pct}%`]], k: "kept", tone: low ? "warn" : "info", icon: "eye", t: tr(low ? "in.keep.t" : "in.keep.tok"),
+    out.push({ pair: o && [[tr("in.l.studio"), y.kept.pct, `${y.kept.pct}%`, VZ_OURS], [tr("in.l.other"), o.pct, `${o.pct}%`, VZ_REST]], k: "kept", tone: low ? "warn" : "info", icon: "eye", t: tr(low ? "in.keep.t" : "in.keep.tok"),
       big: o ? `${y.kept.pct} %<small> ${tr("in.vs")} ${o.pct} %</small>` : `${y.kept.pct} %`,
       sub: tr(o ? "in.keep.sub" : "in.keep.subnone", { n: y.kept.n, o: o?.n || 0 }), act: tr("in.keep.do") });
   }
-  if (y?.hook) out.push({ pair: [[tr("in.l.with"), y.hook.with.median, insN(y.hook.with.median)], [tr("in.l.without"), y.hook.without.median, insN(y.hook.without.median)]], k: "hook", tone: "good", icon: "type", t: tr("in.hook.t", { p: esc(y.hook.phrase) }), big: insVs(y.hook.with.median, y.hook.without.median),
+  if (y?.hook) out.push({ pair: [[tr("in.l.with"), y.hook.with.median, insN(y.hook.with.median), VZ_OURS], [tr("in.l.without"), y.hook.without.median, insN(y.hook.without.median), VZ_REST]], k: "hook", tone: "good", icon: "type", t: tr("in.hook.t", { p: esc(y.hook.phrase) }), big: insVs(y.hook.with.median, y.hook.without.median),
     sub: tr(y.hook.metric === "engaged" ? "in.hook.subeng" : "in.hook.sub", { a: y.hook.with.n, b: y.hook.without.n }), act: tr("in.hook.do", { p: esc(y.hook.phrase) }) });
   const per = (subs, views) => (views ? (1000 * subs) / views : 0);
   if (cv?.live && cv.shorts.views && cv.live.views && per(cv.live.subs, cv.live.views) > per(cv.shorts.subs, cv.shorts.views)) {
     const sp = per(cv.shorts.subs, cv.shorts.views), lp = per(cv.live.subs, cv.live.views);
-    out.push({ pair: [["Shorts", sp, sp.toFixed(1)], [tr("in.l.live"), lp, lp.toFixed(1)]], k: "live", tone: rel.of && rel.done >= rel.of ? "good" : "warn", icon: "users", t: tr("in.live.t"),
+    out.push({ pair: [["Shorts", sp, sp.toFixed(1), netColor("youtube")], [tr("in.l.live"), lp, lp.toFixed(1), VZ_REST]], k: "live", tone: rel.of && rel.done >= rel.of ? "good" : "warn", icon: "users", t: tr("in.live.t"),
       big: `${per(cv.shorts.subs, cv.shorts.views).toFixed(1)}<small> ${tr("in.vs")} ${per(cv.live.subs, cv.live.views).toFixed(1)}</small>`,
       sub: tr("in.live.sub"), act: tr("in.live.do", { d: rel.done, n: rel.of }) });
   }
   if (y?.stalled?.length) out.push({ k: "stalled", tone: "bad", icon: "alert", t: tr(y.stalled.length === 1 ? "in.stall.t1" : "in.stall.t", { n: y.stalled.length }),
     big: `<span lang="ja">${esc(reelName(y.stalled[0].slug))}</span>`, sub: tr("in.stall.sub", { v: insN(y.stalled[0].views), m: insN(y.median) }), act: tr("in.stall.do") });
-  if (y?.watch) out.push({ k: "watch", tone: "info", icon: "eye", t: tr("in.watch.t"), big: `${y.watch.pct} %`,
+  if (y?.watch) out.push({ k: "watch", tone: "info", icon: "eye", t: tr("in.watch.t"), big: vzFilm(y.watch.pct),
     sub: tr("in.watch.sub", { n: y.watch.n, of: y.watch.seconds }), act: tr("in.watch.do") });
   const st = V.stories;
   if (st?.need) out.push({ k: "stories", tone: "warn", icon: "camera", t: tr("in.story.t"), big: tr(st.need === "permission" ? "in.story.perm" : "in.story.conn"),
@@ -821,7 +788,7 @@ function insCards() {
   if (V.outside) {
     // 14 Dec 2026: said as a finding only when the rank test says so (sure); else the plain medians, as before.
     const o = V.outside, sure = o.sure && o.ratio >= 1.5;
-    out[sure ? "unshift" : "push"]({ pair: [[tr(o.kind === "timelapse" ? "vx.one.lapse" : "in.l.other"), o.median, insN(o.median)], [tr("in.l.studio"), o.studio, insN(o.studio)]], k: "outside", tone: sure ? "warn" : "info", icon: o.kind === "timelapse" ? "clock" : "film", t: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.t" : "p42_out.t") : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
+    out[sure ? "unshift" : "push"]({ pair: [[tr(o.kind === "timelapse" ? "vx.one.lapse" : "in.l.other"), o.median, insN(o.median), VZ_REST], [tr("in.l.studio"), o.studio, insN(o.studio), VZ_OURS]], k: "outside", tone: sure ? "warn" : "info", icon: o.kind === "timelapse" ? "clock" : "film", t: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.t" : "p42_out.t") : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
       sub: sure ? tr(o.kind === "timelapse" ? "t43_lapse.sub" : "p42_out.sub", { n: o.n, s: o.studioN }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.do" : "p42_out.do") : "in.out.do") });
   }
   const tn = V.trend;
@@ -884,7 +851,7 @@ function resInsightsHtml() {
   if (open && !shown.includes(open)) shown.push(open);
   return `<section class="ins" aria-labelledby="ins-h"><div class="inshead"><h2 id="ins-h">${tr("in.h")} ${why("in.note")}</h2></div>
     <div class="incards">${shown.map((c) => `<button type="button" class="incard ${c.tone}" data-ins="${esc(c.k)}" title="${esc(String(c.sub).replace(/<[^>]+>/g, ""))}" aria-expanded="${c === open}" aria-controls="ins-detail">
-      <span class="inlabel">${ico(c.icon, "sm")}<span>${c.t}</span></span>${c.pair ? versusHtml(c.pair) : `<b class="inbig">${c.big}</b>`}<span class="indo">${ico("sparkle", "sm")}<span>${c.act}</span></span>${RB_DOES[c.k] ? `<span class="rb-does">${ico("check", "sm")} ${esc(tr(RB_DOES[c.k]))}</span>` : ""}</button>`).join("")}</div>
+      ${vzInsPic(c.k)}<span class="inlabel">${ico(c.icon, "sm")}<span>${c.t}</span></span>${c.pair ? versusHtml(c.pair) : `<b class="inbig">${c.big}</b>`}<span class="indo">${ico("sparkle", "sm")}<span>${c.act}</span></span>${RB_DOES[c.k] ? `<span class="rb-does">${ico("check", "sm")} ${esc(tr(RB_DOES[c.k]))}</span>` : ""}</button>`).join("")}</div>
     ${cards.length > 4 ? `<button type="button" class="linkish inmore" data-insmore="1">${insMore ? tr("tb.less") : tr("in.more", { n: cards.length - 4 })}</button>` : ""}
     ${open ? `<div class="indetail" id="ins-detail" role="region" aria-label="${esc(open.t.replace(/<[^>]+>/g, ""))}"><h3>${ico(open.icon, "sm")}<span>${open.t}</span><span class="grow"></span><button type="button" class="linkish" data-ins="${esc(open.k)}">${ico("x", "sm")}${tr("wz.close")}</button></h3><p class="meta">${open.sub}</p>${insDetail(open.k)}${rbTestHtml(open.k)}</div>` : ""}</section>`;
 }
@@ -921,7 +888,7 @@ const rbHash = (k) => (k === "overview" ? "#/results" : "#/results/" + k);
 // views), tone ("up" | "down" | ""), label (plain words, no HTML), foot (the short footnote), def (the full definition),
 // posts, beforePosts }.
 function weekViews() {
-  const w = tableView?.week || todayPerf?.week || weekViews.rows(tableView?.rows || todayPerf?.rows);
+  const w = weekViews.raw();
   if (!w?.now || !w.before) return null;
   const n = (x) => Number(x || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
   const b = w.before, pct = w.pct ?? null;
@@ -930,15 +897,18 @@ function weekViews() {
   return { now: w.now.views, before: b.views, pct, tone: pct == null ? "" : pct >= 0 ? "up" : "down", label, foot: tr("rb.wk.foot"), def: tr("rb.wk.def"),
     posts: w.now.posts, beforePosts: b.posts };
 }
+weekViews.raw = () => tableView?.week || todayPerf?.week || weekViews.rows(tableView?.rows || todayPerf?.rows);
+/** Where this week's views come from, for the same number: [{network, views}]. */
+weekViews.nets = () => (weekViews.raw()?.list?.now || []).map(([, network, views]) => ({ network, views }));
 /* A server from before 24 Nov sends no `week`: the same sums from the table's rows, last week as it stands now. */
 weekViews.rows = (rows) => {
   if (!rows) return null;
-  const now = Date.now(), W = 7 * 864e5, z = () => ({ views: 0, posts: 0, seen: 0, measured: 0 }), out = { now: z(), before: z() };
+  const now = Date.now(), W = 7 * 864e5, z = () => ({ views: 0, posts: 0, seen: 0, measured: 0 }), out = { now: z(), before: z(), list: { now: [], before: [] } };
   for (const x of rows) {
     const age = now - new Date(x.at).getTime();
     if (x.retired || !x.at || !(age >= 0 && age < 2 * W)) continue;
     const k = age < W ? out.now : out.before, v = Number(x.views) || 0;
-    k.posts++; k.views += v; k.seen += v > 0 ? 1 : 0; k.measured += x.measured ? 1 : 0;
+    out.list[age < W ? "now" : "before"].push([x.at, x.network, v]); k.posts++; k.views += v; k.seen += v > 0 ? 1 : 0; k.measured += x.measured ? 1 : 0;
   }
   out.pct = out.before.views > 0 && out.before.seen >= 3 ? Math.round((100 * (out.now.views - out.before.views)) / out.before.views) : null;
   return out;
@@ -983,27 +953,11 @@ function rbRejLoad() {
   rbRej = undefined;
   api(`/api/review/reasons?days=${RB_REJ_DAYS}`).then((v) => { rbRej = v || {}; }, () => { rbRej = { error: true }; }).then(() => { if (page === "results") renderHome(true); });
 }
-function rbRejLine() {
-  rbRejLoad();
-  const R = rbRej;
-  if (!R?.total) return "";
-  const sep = lang === "ja" ? "・" : " · ";
-  const by = Object.entries(R.by || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${tr("td_rv.r." + k)} ${n}`).join(sep);
-  const looks = Object.entries(R.looks || {}).filter(([k, n]) => k && n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => `${nameOf("looks", k)} ${n}`).join(sep);
-  return `<p class="rb-rej">${ico("x", "sm")}<span>${esc(tr("rb.rej.line", { d: R.days || RB_REJ_DAYS, list: by }))}${looks ? ` <b>${esc(tr("rb.rej.looks", { list: looks }))}</b>` : ""}</span>
-    <a class="linkish" href="#/review">${esc(tr("sub.review"))} ›</a></p>`;
-}
-/* Try next, each with "Make a reel like this" (the same sentence once, however often the draw repeats it). */
-function rbTryList(max = 9) {
-  const sug = perfSuggest?.suggestions || [], seen = new Set(), out = [];
-  sug.forEach((x, i) => {
-    const h = tryRow(x);
-    if (seen.has(h) || out.length >= max) return;
-    seen.add(h);
-    const sent = x.look && rbRej?.looks?.[x.look] >= 2 ? `<span class="tag t-mismatch rb-rejtag">${esc(tr("rb.rej.tag", { n: rbRej.looks[x.look], d: rbRej.days || RB_REJ_DAYS }))}</span>` : "";
-    out.push(h.replace(/<\/p><\/li>$/, `${sent}</p></li>`).replace(/<\/li>$/, `<button type="button" class="rb-make" data-rbmake="${i}" title="${esc(Object.values(x.why || {}).join("\n"))}" data-kind="make">${ico("clapper", "sm")}${esc(tr("rb.make"))}</button></li>`));
-  });
-  return out.length ? `<ol class="trylist rb-try">${out.join("")}</ol>` : "";
+/* Try next as cards, each with "Make a reel like this" (the same idea once, however often the draw repeats it). */
+function rbTryList(max = 6) {
+  const seen = new Set(), out = [];
+  (perfSuggest?.suggestions || []).forEach((x, i) => { const k = [x.look, x.recipe, x.style, x.length, x.hour].join("|"); if (seen.has(k) || out.length >= max) return; seen.add(k); out.push(vzTryCard(x, i)); });
+  return out.length ? `<ol class="vz-tries">${out.join("")}</ol>` : "";
 }
 /* "Set up this test" under an insight card that has a fair A/B test: two reels alike but for one thing, booked at the
    same hour on two days next to each other. The studio explains and opens Make reels; it never books by itself. */
@@ -1086,21 +1040,15 @@ function rbNextHtml(perfWait, vlogOnly) {
   const pv = perfView && !perfView.unavailable ? perfView : null;
   const pct = pv ? Math.min(100, Math.round(100 * (pv.measured || 0) / (pv.needed || 15))) : 0;
   return `${rbWaitLine()}
+    <section class="sheet vz-nextsec" data-anchor="try"><h2>${tr("res.next")}${perfSuggest?.note && !vlogOnly ? whyText(perfSuggest.ready == null ? perfSuggest.note : tr(perfSuggest.ready ? "res.from" : "res.fromfew", { n: perfSuggest.measured || 0, m: perfSuggest.needed || 0, p: Math.round((perfSuggest.explore || 0) * 100) })) : ""}</h2>
+      ${vlogOnly ? `<p class="meta">${tr("rs.notry")}</p>` : rbTryList() || rbNoSug()}</section>
     <div class="twocol learnrow rb-act">
-      <section class="sheet" data-anchor="try"><h2>${tr("res.next")}</h2>
-        ${vlogOnly ? `<p class="meta">${tr("rs.notry")}</p>` : rbTryList() || rbNoSug()}
-        ${perfSuggest?.note && !vlogOnly ? `<p class="meta">${esc(perfSuggest.ready == null ? perfSuggest.note : tr(perfSuggest.ready ? "res.from" : "res.fromfew", { n: perfSuggest.measured || 0, m: perfSuggest.needed || 0, p: Math.round((perfSuggest.explore || 0) * 100) }))}</p>` : ""}</section>
-      <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}</h2>
-        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b>${(pv.measured || 0) >= (pv.needed || 15) ? whyText(tr("res.measuredok", { n: pv.measured || 0, of: pv.needed || 15 })) : ""}</p>` : ""}<div class="sbar big" role="progressbar" aria-label="${esc(tr("res.learned"))}" aria-valuemin="0" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
-          ${(pv.measured || 0) >= (pv.needed || 15) ? "" : `<p class="meta">${tr("res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p>`}</div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
+      <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}${pv ? whyText([pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? findHead(pv) : "", tr("res.measuredok", { n: pv.measured || 0, of: pv.needed || 15 }), pv.method || ""].filter(Boolean).join(" ")) : ""}</h2>
+        ${!pv ? perfWait || `<p class="meta">${tr("res.soon")}</p>` : (pv.measured || 0) >= (pv.needed || 15) ? "" : `<div class="vz-sure">${meterHtml(pv.measured, pv.needed || 15)}<span>${tr("res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</span></div>`}
         ${pv?.measured >= (pv?.needed || 15) && !pv.worked?.length ? `<p class="t43-none">${ico("info", "sm")} <b>${esc(tr("t43_none"))}</b></p>` : ""}
-        ${pv?.worked?.length ? `<h3>${tr("res.worked")}${why("rb.does.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
-        ${pv?.didnt?.length ? `<h3>${tr("res.didnt")}</h3><ul class="idealist">${pv.didnt.map(effectRow).join("")}</ul>` : ""}
-        ${pv?.hints?.length ? `<details class="t43-hints"><summary>${esc(tr("t43_hints", { n: pv.hints.length }))}</summary><p class="meta">${esc(tr("t43_hintsnote", { p: learnBar() }))}</p><ul class="idealist">${pv.hints.map(effectRow).join("")}</ul></details>` : ""}
-        ${pv && !pv.worked?.length && !pv.didnt?.length && !pv.hints?.length ? `<p class="meta">${esc(tr("res.notyet"))} ${why("res.notyet.why")}</p>` : ""}
-        ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_short", { n: insN(pv.noise.postsNeeded) }))}${whyText(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: learnBar() }))}</p>` : ""}
-        ${rbRejLine()}
-        ${pv?.method ? `<details class="meta"><summary>${tr("res.how")}</summary><p>${esc(pv.method)}</p></details>` : ""}</section>
+        ${pv ? vzProof(pv) : ""}
+        ${pv && !pv.worked?.length && !pv.didnt?.length && !pv.hints?.length ? `<p class="meta">${esc(tr("res.notyet"))} ${why("res.notyet.why")}</p>` : ""}</section>
+      ${rbRejLine() ? `<section class="sheet">${rbRejLine()}</section>` : ""}
     </div>
     <div data-anchor="besttime">${bestTimeHtml()}</div>`;
 }
@@ -1163,7 +1111,6 @@ function renderResults() {
   lyKeepFocus(() => { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}<span class="grow"></span>
       ${postsLog.some((x) => x.status === "posted") ? `<button class="primary" data-perfcollect="1" ${perfBusy ? "disabled" : ""} data-kind="bring">${ico(perfBusy ? "hourglass" : "refresh", "sm")}${tr(perfBusy ? "res.collecting" : "res.collect")}</button>` : ""}</div>
     ${resTabs.length < 2 ? "" : `<nav class="itabs rb-tabs" aria-label="${esc(tr("nav.results"))}">${resTabs.map((k) => `<a href="${rbHash(k)}" class="${k === resTab ? "on" : ""}" ${k === resTab ? 'aria-current="page"' : ""}>${tr(RES_TABS[k])}${k === "posts" && tableView?.rows ? ` <span>${tableView.rows.filter((x) => !x.retired).length}</span>` : ""}</a>`).join("")}</nav>`}
-    ${resTab === "overview" ? jnLearnSay() : ""}
     ${perfCollect ? `<div class="sheet"><p class="lead">${esc(perfCollect.summary || "")}</p>
       ${(perfCollect.problems || []).map((x) => `<p class="warnline">${ico("alert", "sm")} ${esc(x.error)}</p>`).join("")}
       ${(perfCollect.notes || []).map((x) => `<p class="meta">${ico("info", "sm")} ${esc(x)}</p>`).join("")}</div>` : ""}

@@ -196,7 +196,7 @@ const WC = { tab: "", kind: "hook", ja: "", en: "" };
 function wordsEmptyHtml(tab) {
   if (tab !== WC.tab) { WC.tab = tab; WC.kind = tab === "lines" ? "line" : "hook"; }  // the tab chooses once, then the person
   const said = [...new Map(overview.reels.filter((r) => !r.house && r.hookText).map((r) => [r.hookText.replace(/\s+/g, " ").trim(), r])).entries()].slice(0, 4), hook = WC.kind === "hook";
-  return stageHtml({ say: tr(hook ? "ct.w.say" : "ct.w.sayline"), cls: "drawn t2", art: art("say", `<div class="ap ap-${WC.kind}">${artPic(2)}<p class="ap-t">${esc(WC.ja || tr(hook ? "ct.w.ex" : "ct.w.exline"))}</p></div>`),
+  return stageHtml({ say: tr(hook ? "ct.w.say" : "ct.w.sayline"), cls: "drawn t2", art: art("say", `<div class="ap ap-${WC.kind}">${pxScene(2)}<p class="ap-t">${esc(WC.ja || tr(hook ? "ct.w.ex" : "ct.w.exline"))}</p></div>`),
     more: `<form class="wc" data-waddform="1"><div class="seg" role="radiogroup" aria-label="${esc(tr("w.kind"))}">${["hook", "line"].map((k) => `<button type="button" role="radio" aria-checked="${WC.kind === k}" class="${WC.kind === k ? "on" : ""}" data-wckind="${k}">${esc(tr(k === "hook" ? "w.hook" : "w.line"))}</button>`).join("")}</div>
       <input type="hidden" name="kind" value="${WC.kind}"><textarea name="ja" rows="2" maxlength="80" required data-lyfocus="wc" data-wc="ja" aria-label="${esc(tr("ct.w.type"))}" placeholder="${esc(tr("ct.w.type"))}">${esc(WC.ja)}</textarea>
       <input name="en" maxlength="200" data-wc="en" value="${esc(WC.en)}" aria-label="${esc(tr("w.en"))}" placeholder="${esc(tr("ct.w.en"))}" ${/[^\x00-\u024f\u2000-\u206f]/.test(WC.ja) ? "" : "hidden"}>
@@ -220,8 +220,7 @@ document.addEventListener("click", async (e) => {
 });
 /** Every video says something else: the check that found nothing, shown on the lines it read. */
 function wordsSameEmpty() {
-  const said = [...new Set(overview.reels.filter((r) => !r.house && r.hookText).map((r) => r.hookText.replace(/\s+/g, " ").trim()))].slice(0, 5);
-  return stageHtml({ say: tr("ct.w.same"), sub: tr("ct.w.sames"), cls: "drawn t2", act: ctNextKey(), art: art("strips", (said.length ? said : [tr("ct.w.ex"), tr("ct.w.exline")]).map((t, i) => `<p style="--i:${i}">${ico("check")}<span>${esc(t)}</span></p>`).join("")) });
+  return stageHtml({ say: tr("ct.w.same"), sub: tr("ct.w.sames"), cls: "drawn t2", act: ctNextKey(), art: mkDiffer() });
 }
 const versionsEmptyHtml = () => stageHtml({ say: tr("ct.v.say"), sub: tr("ct.v.sub"), cls: "drawn", act: ctNextKey(), art: art("cut", `<div>${artPic(1)}<b>${esc(tr("ver.live"))}</b></div><div>${artPic(4)}<b>${esc(tr("ver.new"))}</b></div>`) });
 const photosEmptyHtml = (bar) => stageHtml({ say: tr("ct.p.say"), cls: "drawn form2", more: bar, art: art("fan", PH_STYLES.slice(0, 5).map(([id, en, ja], i) => `<i class="f-${id}" style="--i:${i}">${artPic(i)}<b>${esc(lang === "ja" ? ja : en)}</b></i>`).join("")) });

@@ -53,17 +53,11 @@
   /* Words: how worn each headline is */
   .cw-worn, .cw-fresh { display: inline-block; padding: 2px 6px; font: 700 12px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
   .cw-worn { background: var(--bad); color: #fff; } .cw-fresh { background: color-mix(in srgb, var(--meadow) 45%, var(--panel)); color: var(--text); border: 1px solid var(--ink); }
-  .cw-track { display: flex; height: 12px; border: 1px solid var(--ink); background: var(--panel); overflow: hidden; }
-  .cw-track i { display: block; height: 100%; width: calc(var(--w) * 100%); transform-origin: left; }
-  .cw-track i.o { background: var(--ink); } .cw-track i.b { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 5px); }
   .cw-num { font: 12px var(--mono); }
   .cw-res { font: 700 12px var(--mono); white-space: nowrap; } .cw-res.up { color: var(--moss); } .cw-res.down { color: var(--bad); } .cw-res.even { color: var(--text); } .cw-res.none { font-weight: 400; color: var(--mute); }
   .cw-reels { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 6px 12px 94px; }
   .cw-reels a { position: relative; width: 54px; height: 96px; background: var(--line) center/cover; border: 1px solid var(--ink); }
   .cw-reels a span { position: absolute; inset: auto 0 0; padding: 1px 3px; font-size: 12px; line-height: 1.3; background: rgb(0 0 0 / .66); color: #fff; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .cw-key i { display: inline-block; width: 14px; height: 10px; margin: 0 4px 0 10px; border: 1px solid var(--ink); vertical-align: -1px; }
-  .cw-key i.o { background: var(--ink); } .cw-key i.b { background: repeating-linear-gradient(-45deg, var(--ink) 0 2px, transparent 2px 5px); }
-  .cw.in .cw-track i { animation: moBar 640ms var(--ease-enter) backwards; animation-delay: calc(120ms + min(var(--i, 0), 24) * 35ms); }
   @media (max-width: 900px) {
     .cw-res { grid-column: 3; justify-self: end; }
     .cw-reels { padding-left: 6px; }
@@ -150,21 +144,11 @@
   .ks-nav a.on > svg { color: var(--accent); }
   .ks-nav a[hidden] { display: none; } .ks-none { margin: 6px 8px; }
   .ks-body { min-width: 0; } .ks-body > .sheet { margin-top: 0; }
-  .ks-body .fbsheet .fb-card { border: 0; padding: 0; margin: 0; background: none; }
-  .ks-body .fbsheet .fb-card > h3 { font-size: var(--fs-lg); margin-top: 0; }
-  .ab-fb { margin: 10px 0 0; }
   /* AI helpers inside Settings: one compact row per block (the Workflow page keeps the roomy rows) */
-  .ks-body .ab { padding: 6px 0; gap: 2px 14px; grid-template-columns: 30px minmax(150px, 1.1fr) minmax(220px, 1.5fr) minmax(110px, .6fr) auto; }
-  .ks-body .ab-ico { width: 30px; height: 30px; }
-  .ks-body .ab-main .meta { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-  .ks-body .ab-svc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; } .ks-body .ab-svc .wfc-tags { margin-top: 0; }
-  .ks-body .ab-svc .wfmono { font-size: 12px; }
   /* 30 Nov 2026: the compact row's fixed columns (150 + 220 + 110 px) beat the narrow-window rules and ran the page to
      595 px on a 390 px phone; narrower, the block stacks under its name as on the Workflow page. */
-  @media (max-width: 1100px) { .ks-body .ab { grid-template-columns: 30px minmax(0, 1fr) auto; } }
   @media (max-width: 760px) { .ks-body .ab { grid-template-columns: 30px minmax(0, 1fr); } }
   .ks-body .ab-acts button { min-height: 30px; padding-block: 3px; }
-  .ks-body .ab-head { margin-bottom: 6px; }
   /* in-page tabs with a count, master-detail with a sticky side panel, compact tables, a pager */
   .ly-tabs { margin: 4px 0 12px; } .ly-tabs a { gap: 7px; }
   .ly-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: var(--r); background: var(--panel2); color: var(--mute); font: 600 12px/18px var(--mono, var(--ui)); text-align: center; }
@@ -188,19 +172,15 @@
   .ly-sort:focus-visible { box-shadow: var(--focus); }
   .wt tbody tr { cursor: pointer; } .wt tbody tr:hover { background: var(--panel2); } .wt tbody tr.on { background: color-mix(in srgb, var(--pop) 22%, var(--panel)); box-shadow: inset 3px 0 0 var(--accent); }
   .wt tbody tr.worn { box-shadow: inset 4px 0 0 var(--bad); } .wt tbody tr.worn.on { box-shadow: inset 4px 0 0 var(--bad), inset 0 0 0 1px var(--accent); }
-  .wt-mark { width: 64px; } @media (min-width: 701px) { .wt-text { max-width: 0; width: 46%; } } @media (max-width: 700px) { .wt-mark { width: 1px; padding-inline: 6px 0; } .wt-text { max-width: 250px; } } .wt-text .wja { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (min-width: 701px) { .wt-text { max-width: 0; width: 46%; } } @media (max-width: 700px) { .wt-text { max-width: 250px; } } .wt-text .wja { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wt-text .meta { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wt-bar { width: 150px; } .wt-bar .cw-track { height: 9px; } .wt-bar .cw-num { font-size: 12px; } .wt tr.worn .cw-track { border-color: var(--bad); } .wt tr.worn .cw-track i.o { background: var(--bad); }
+  .wt-bar { width: 150px; } .wt-bar .cw-num { font-size: 12px; }
   .wt-act { text-align: right; } .wt-act button { min-height: 28px; padding-block: 2px; }
   .ly-wt .note { margin: 4px 0 8px; }
   .ly-pager { display: inline-flex; align-items: center; gap: 4px; } .ly-pager .meta { margin-right: 4px; white-space: nowrap; }
   .ly-filters { gap: 10px; margin-bottom: 8px; }
   .ly-find { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--mute); }
   .ly-find input { border: 0; background: transparent; padding: 6px 0; min-width: 180px; font: inherit; color: var(--text); box-shadow: none; } .ly-find input:focus { outline: none; } .ly-find:focus-within { box-shadow: var(--focus); }
-  @media (min-width: 761px) { .ly-table.wtable td { padding-block: 4px; } .ly-table.wtable td:nth-child(2) { max-width: 0; width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ly-table.wtable td:nth-child(2) > div { display: inline; white-space: nowrap; } }
-  .ly-table.wtable .wja { font-weight: 600; margin-right: 12px; }
-  .ly-table.wtable .chip { padding-block: 0; } .ly-table.wtable button { min-height: 26px; padding-block: 1px; }
   /* Reels: one row of cards per open group, folded groups show their first pictures, the waiting four in one row */
   @media (min-width: 1200px) { .rgroup .reels { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
   /* The four waiting cards: their buttons float over the card on hover, as in the groups below (no 4-button stack each) */
@@ -359,8 +339,6 @@
   em.td-new { font-style: normal; color: var(--ok, #2a8); font-weight: 600; }
   .topnav .chip.td-navnew { margin-left: 4px; }
   .td-phnext { white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
-  .ph-list .td-phout { display: block; font-size: 12px; color: var(--ok, #2a8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ph-list .td-phout.td-phbooked { color: var(--mute); }
   table.td-logt td { padding-top: 5px; padding-bottom: 5px; vertical-align: middle; }
   table.td-logt td:not(:last-child) { white-space: nowrap; }
   table.td-logt td:last-child { max-width: 0; width: 55%; }

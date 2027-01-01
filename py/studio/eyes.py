@@ -17,7 +17,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from studio.config import DATA, own_llm
+from studio.config import DATA, own_llm, write_whole
 from studio.db import connect
 
 SETTINGS = DATA / "eyes.json"
@@ -76,7 +76,7 @@ def save_settings(change: dict) -> dict:
             raise EyesError("perRun: clips per run, 1 to 500")
         cur["perRun"] = n
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(cur, indent=1), encoding="utf-8")
+    write_whole(SETTINGS, json.dumps(cur, indent=1))
     return status()
 
 

@@ -65,7 +65,7 @@
   .count, time, .num, .dur, .chip.dur, #syncInfo, #newsNext, .edate small, .wtile b, .tile-stat b, .seg button span, .pnets a span, .itabs .chip { font-family: var(--mono); }
 
   /* Surfaces: no floating cards. A section is a ruled block: an ink rule on top, hairlines inside. */
-  .panel, .sheet, .rtool, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .wdup, .accerr {
+  .panel, .sheet, .rtool, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .accerr {
     background: transparent; border: 1px solid var(--line); }
   .wtile, .tile-stat { border-left: 0; border-right: 0; border-bottom: 0; border-top: 2px solid var(--ink); padding: 10px 2px; }
   .wtile b, .tile-stat b { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
@@ -235,7 +235,7 @@
   .palbtn::before { color: var(--t-green); font-weight: 700; }
   .palbtn kbd, header kbd { background: transparent; color: var(--t-amber); border: 1px solid var(--t-amber); box-shadow: none !important; }
   #helpBtn { font-family: var(--mono); }
-  #newsBtn { font-family: var(--mono); } 
+  #newsBtn { font-family: var(--mono); }
   #newsBtn .ndot { background: var(--t-red); }
   #syncBtn, #sysBtn, #lang { font: 600 12px/1 var(--mono); }
   header .sysdot.ok, header .sysdot { box-shadow: 0 0 6px currentColor; }
@@ -289,8 +289,6 @@
   .stage .mode.chip, .aspects, .aspects .toggle { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-line); font: 700 12px/1 var(--mono); }
   .aspects .toggle.on, .aspects .toggle:has(input:checked) { background: var(--t-amber); color: var(--t-bg); }
   .tag:not(.tile .tag) { color: var(--ink); background: transparent; border: 1px solid var(--line); }
-  .wtable tr.w-retired { opacity: 1 !important; } .wtable tr.w-retired .wja { color: var(--mute); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 60%, transparent); }
-  .wtable tr.w-retired .chip, .wtable tr.w-retired .meta { color: var(--mute) !important; }
   .tl-empty { opacity: 1; color: var(--mute); }
   .blk.text.end { background: var(--moss); color: var(--bg); border-color: var(--moss); }
   /* Results: side-by-side sheets start level; a stacked bar per network; suggestions as a small spec. */
@@ -443,7 +441,7 @@
   :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .wsbox > .dh b, .modal .dialog > h3, .panel > .fh-head:first-child h3, .panel.collect > summary h3, .colgrid h4) {
     text-transform: none !important; letter-spacing: 0 !important; font: 700 13.5px/1.3 var(--ui, system-ui); }
   /* P1: a card is its picture and its headline; the network row is logos only (the date is on the picture). */
-  .rcard .netsum .nwords { display: none; } 
+  .rcard .netsum .nwords { display: none; }
   .rcard .body { gap: 6px; }
   /* S3: the replace backlog, quietly. */
   /* S4: the page title alone, after its section number. */
@@ -483,17 +481,9 @@
   /* Phones and small tablets: each place is a small block: name and files, then kind, then where (as a table it ran
      about 80 px past a 768 px screen and the whole page slid sideways). Words' table scrolls inside itself instead. */
   @media (max-width: 760px) {  /* a phone: one card per line, nothing to scroll sideways */
-    .wtable, .wtable tbody, .wtable tr, .wtable td { display: block; } .wtable thead { display: none; }
-    .wtable tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-    .wtable td { padding: 0; min-width: 0; } .wtable td:nth-child(n+2) { grid-column: 2; } .wtable td:last-child { justify-self: start; } }
+  }
   /* Results: suggestions as sentences. */
-  .trylist { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-  .trylist li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
-  .trylist li:last-child { border-bottom: 0; } .trylist p { margin: 0; line-height: 1.55; } .trylist p::first-letter { text-transform: uppercase; } .trylist b[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
   /* General & AI: spend and balance under each key. */
-  .kl-use { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; font-size: 13.5px; }
-  .kl-use .bar { flex: 0 0 140px; height: 8px; background: var(--panel3); overflow: hidden; } .kl-use .bar i { display: block; height: 100%; background: var(--moss); transform-origin: left; }
-  .kl-use .bar.low i { background: var(--bad); }
   .credhead { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
   .kl-more { margin: 8px 0 0; } .kl-more label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   /* Posting: bookings with older words, one ruled list. */
@@ -601,12 +591,11 @@
   @keyframes bdpulse { 50% { opacity: .35; } } html.mo-calm .bd-live::before { animation: none; }
   .bjl { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 2px; }
   .bj { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 140px auto; gap: 12px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
-  .bjl.recent .bj { grid-template-columns: 18px minmax(120px, 220px) 1fr 90px; }
   .bj-name { font: 600 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bj-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bj-t { text-align: right; font: 12px var(--mono); color: var(--mute); white-space: nowrap; }
   .bj-bar { overflow: hidden; } .bj-bar i { display: block; height: 100%; transform-origin: left; }
-  .bj.s-queued .bj-bar i { background: var(--line); } .bj.s-error .bj-ic, .bj.s-error .bj-what { color: var(--bad); } .bj.s-done .bj-ic { color: var(--moss); }
-  @media (max-width: 760px) { .bj { grid-template-columns: 1fr 70px; } .bj .bj-what, .bj .bj-bar { grid-column: 1 / -1; } .bjl.recent .bj { grid-template-columns: 18px 1fr auto; } .bjl.recent .bj .bj-t { grid-row: 1; grid-column: 3; white-space: nowrap; } .bjl.recent .bj .bj-what { grid-column: 2 / -1; } }
+  .bj.s-queued .bj-bar i { background: var(--line); } .bj.s-error .bj-what { color: var(--bad); }
+  @media (max-width: 760px) { .bj { grid-template-columns: 1fr 70px; } .bj .bj-what, .bj .bj-bar { grid-column: 1 / -1; } }
   /* P2: one sentence where a choice has consequences; elsewhere the page speaks through its controls (? has the help). */
   #home .intro:not(.keep) { display: none; }
   .panel > .fh-head:first-child .meta, .panel.collect > summary .meta { display: none; }
@@ -627,7 +616,7 @@
   /* Search is a prompt: a dark input row with the green caret, the list on paper below. */
   .palhead input { background: transparent; border: 0; }
   .palhead input::placeholder { opacity: 1; }
-  .palhead svg { color: var(--t-green); } 
+  .palhead svg { color: var(--t-green); }
   /* The bell's panel drops from the header, so it is part of the frame: dark, paper text, amber countdowns. */
   .newspanel .meta, .newspanel p { color: var(--t-dim); }
   .newspanel b, .newspanel h3, .newspanel h4 { color: var(--t-fg); }
@@ -748,7 +737,6 @@
   .outbooked table { width: 100%; } .outbooked .netcell { white-space: nowrap; } .outbooked .nextcell { white-space: nowrap; font: 600 12.5px var(--mono); }
   .outbooked th { white-space: nowrap; }
   .twocol.learnrow { align-items: stretch; } .twocol.learnrow > .sheet { height: 100%; box-sizing: border-box; }
-  .learnprog { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); } .learnprog p { margin: 0 0 8px; }
   .importsheet { margin-top: 14px; } .importsheet > summary { cursor: pointer; }
   .outbooked td { vertical-align: middle; }
   @media (max-width: 760px) {

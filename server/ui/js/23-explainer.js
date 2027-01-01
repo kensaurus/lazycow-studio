@@ -316,14 +316,14 @@ function exFilmHtml(doc) {
   const sc = doc?.scenes || [], times = exeTimes(sc), total = Math.max(1, times.length ? times[times.length - 1].b : 1), msgs = exeMsgs(EX.res);
   // The ruler spans the film and a little more (at least 30 s), so a 22 s film fills the strip; 15 and 60 s are marked.
   const sh = exSheet(EX.sel), span = Math.max(30, Math.ceil((total + 3) / 5) * 5), stepT = span <= 30 ? 5 : 15;
-  const ticks = Array.from({ length: Math.floor(span / stepT) + 1 }, (_, k) => k * stepT);
+  const ticks = Array.from({ length: Math.floor(span / stepT) + 1 }, (_, k) => k * stepT), r = overview.reels.find((x) => x.slug === EX.sel), vid = r?.rendered && !busyJob(r) && EX.text === EXE.loaded ? reelVid(r) : "";  // its own pictures, while the script is the one that was rendered
   return `<div class="exfilm" id="exFilm">
     <div class="exruler" aria-hidden="true">${ticks.map((t) => `<span style="left:${(100 * t) / span}%">${t}s</span>`).join("")}<i class="exband" style="left:${(100 * 15) / span}%;width:${(100 * (Math.min(60, span) - 15)) / span}%"></i></div>
     <div class="exstrip"><div class="exopts" role="listbox" aria-orientation="horizontal" aria-label="${esc(tr("exe.t.board"))}">${sc.map((s, i) => {
       const [icon, color] = EXE_KIND[s?.kind] || ["info", "#555"], m = msgs.filter((x) => x.scene === i), e = m.filter((x) => x.lv === "err").length, w = m.length - e;
       const crop = sh ? exSheetCrop(sh, i, 54) : "";
       return `<div class="exblock${i === EXE.scene ? " sel" : ""}" id="exb${i}" role="option" aria-selected="${i === EXE.scene}" tabindex="${i === EXE.scene ? 0 : -1}" draggable="true" data-exi="${i}" style="--w:${(100 * (Number(s?.sec) || 0)) / span}%;--k:${color}" title="${esc(`${i + 1}. ${tr(`exe.k.${s?.kind}`)} · ${s?.sec}s · ${String(s?.ja || "").replace(/\*/g, "")}`)}">
-        <span class="exb-th" style="${crop}">${crop ? "" : ico(icon, "sm")}</span>
+        <span class="exb-th" style="${crop}"${crop || !vid ? "" : mkShot(vid, (times[i].a + times[i].b) / 2)}>${crop ? "" : ico(icon, "sm")}</span>
         <span class="exb-txt"><b>${i + 1} ${esc(tr(`exe.k.${s?.kind}`))}</b><span lang="ja">${esc(String(s?.ja || "").replace(/\*/g, "").replace(/\n/g, " "))}</span><i>${s?.sec}s</i></span>
         ${e ? `<em class="exbad" title="${esc(m.filter((x) => x.lv === "err").map((x) => x.text).join("\n"))}">${e}</em>` : w ? `<em class="exwarn" title="${esc(m.map((x) => x.text).join("\n"))}">${w}</em>` : ""}</div>`;
     }).join("")}</div><button type="button" class="exadd" data-exaddkind="1" aria-expanded="${EXE.kindPick}" aria-label="${esc(tr("exe.addscene"))}" title="${esc(tr("exe.addscene"))}">${ico("plus", "sm")}</button></div>

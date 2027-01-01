@@ -67,7 +67,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from studio import cvio, fallback, schemas
-from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, own_dir, ranch_data, shelf, write_private
+from studio.config import DATA, RANCH, ROOT, _parse_env, computer_key, computer_keys_ok, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, own_dir, ranch_data, shelf, write_private, write_whole
 from studio.lock import only
 from studio.onerow import one_row
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
@@ -143,13 +143,37 @@ LABEL_NOTE = ("This reel has AI-made content (an AI voice, AI music or an AI-mov
 
 # ---------- keys, caps ----------
 
-def _env(name: str) -> str:
-    """The studio's own .env wins (Settings saves there, read fresh each call); the environment is the fallback."""
+KEY_ENVS = {n for names in registry.key_envs().values() for n in names if not n.startswith("STUDIO_")}  # STUDIO_…: nobody else's
+
+
+def _own_env(name: str) -> str:
     for p in (ENV_FILE, ENV_FILE.with_name(".env.local")):
         v = _parse_env(p).get(name, "").strip()
         if v:
             return v
-    return os.environ.get(name, "").strip()
+    return ""
+
+
+def _env(name: str) -> str:
+    """The studio's own .env wins (Settings saves there, read fresh each call); the environment is the fallback. A key there is
+    another program's until a person says the studio may use it (config.computer_keys_ok)."""
+    return _own_env(name) or (computer_key(name) if name in KEY_ENVS else os.environ.get(name, "").strip())
+
+
+def computer_keys() -> dict:
+    """Keys in this computer's environment that the studio has none of its own for: {"used": yes or no, "found": [provider]}."""
+    found = [pid for pid, names in registry.key_envs().items()
+             if not any(_own_env(n) for n in names) and any(os.environ.get(n, "").strip() for n in names if n in KEY_ENVS)]
+    if os.environ.get("FIRECRAWL_API_KEY", "").strip() and not _own_env("FIRECRAWL_API_KEY"):
+        found.append("firecrawl")
+    return {"used": computer_keys_ok(), "found": found}
+
+
+def use_computer_keys(req: dict) -> dict:
+    if not isinstance(req.get("on"), bool):
+        raise AiError("on: true or false.", "bad_input", 400)
+    _upsert_env("STUDIO_COMPUTER_KEYS", "1" if req["on"] else "0")
+    return computer_keys()
 
 
 def fal_key() -> str:
@@ -175,9 +199,9 @@ def _scrub(text) -> str:
     text = str(text)
     for names in registry.key_envs().values():
         for name in names:
-            k = _env(name)
-            if k and len(k) >= 8:
-                text = text.replace(k, "…")
+            for k in (_own_env(name), os.environ.get(name, "").strip()):
+                if len(k) >= 8:
+                    text = text.replace(k, "…")
     text = re.sub(r"sk-or-[A-Za-z0-9_-]{8,}", "sk-or-…", text)
     text = re.sub(r"\b(r8|sk)_[A-Za-z0-9]{20,}", r"\1_…", text)   # Replicate, ElevenLabs
     text = re.sub(r"[0-9a-f]{8}-[0-9a-f-]{27,}:[0-9a-f]{16,}", "…", text)
@@ -331,7 +355,7 @@ def _read(path: Path):
 
 def _write(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(path, json.dumps(data, ensure_ascii=False, indent=1))
 
 
 def fal_prices(endpoints: list[str]) -> dict:
@@ -2021,7 +2045,7 @@ def status(req: dict | None = None) -> dict:
     have = {p: bool(key_for(p)) for p in KEY_NAMES}
     keys = {p: v for p, v in have.items() if v or registry.provider(p).get("core")}
     # Ready also with only your own vision model: the reviewer then works from still frames (review_basis "frames").
-    return {"ready": any(have.values()) or review_basis() == "frames", "keys": keys, "caps": c, "spent": {"total": s["total"], "today": s["today"], "perReel": per},
+    return {"ready": any(have.values()) or review_basis() == "frames", "keys": keys, "computerKeys": computer_keys(), "caps": c, "spent": {"total": s["total"], "today": s["today"], "perReel": per},
             "byTool": by_tool, "room": {"total": round(c["total"] - s["total"], 4), "today": round(c["daily"] - s["today"], 4)},
             "tools": [{"tool": t, "provider": c[0], "model": c[1], "labelRequired": TOOLS[t][2], "what": TOOLS[t][3]}
                       for t in ORDER for c in [TOOLS[t][:2] if t == "review" else _choice_cap(registry.tools()[t]["capability"])]],
@@ -2484,7 +2508,7 @@ def voices(req: dict) -> dict:
 
 
 ACTIONS = {"status": status, "estimate": estimate, "run": run, "review": review, "last-review": last_review,
-           "check-key": check_key, "save-key": save_key, "save-caps": save_caps, "credits": credits,
+           "check-key": check_key, "save-key": save_key, "computer-keys": use_computer_keys, "save-caps": save_caps, "credits": credits,
            "save-llm": save_llm, "llm-presets": llm_presets, "providers": providers_view, "select": select, "save-price": save_price,
            "voices": voices,
            # When a service runs out (studio.fallback): each service's health, the backup lists and the problems they

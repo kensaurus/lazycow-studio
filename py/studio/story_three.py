@@ -43,11 +43,9 @@ def check(video: Path) -> float:
 
 
 def _frame(video: Path, at: float, dest: Path) -> Path:
-    from studio.config import ffmpeg_bin
+    from studio.reels import still_at
 
-    subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-ss", f"{max(0.0, at):.2f}", "-i", str(video), "-frames:v", "1", "-q:v", "2", str(dest)],
-                   check=True, capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
-    return dest
+    return still_at(video, at, dest, ["-q:v", "2"])
 
 
 def _close(video: Path, sec: float, tmp: Path) -> Path:

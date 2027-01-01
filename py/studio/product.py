@@ -46,7 +46,7 @@ from pathlib import Path
 
 from studio import applink, film, film_story, natural_voice, paid_voice, pictures, reading, voice, voice_models
 from studio import product_encoding as pe
-from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin, on_network
+from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin, on_network, write_whole
 
 PRESETS: dict = json.loads((ROOT / "shared" / "product-presets.json").read_text(encoding="utf-8"))["presets"]
 HOME = DATA / "product"
@@ -820,7 +820,7 @@ def _fetch(req: dict, source: _Source, manifest: dict, shown: str, say) -> dict:
     if stories:
         kit["stories"] = stories
     _keep_mushi(kit, _had(home))
-    (home / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_whole(home / "kit.json", json.dumps(kit, ensure_ascii=False, indent=2))
     say(f"PROGRESS {steps}/{steps} kit ready", flush=True)
     return kit_view(name)
 
@@ -1099,7 +1099,7 @@ def _save_kit(kit: dict) -> dict:
     home = HOME / kit["name"]
     _shelve(home)  # made from the kit as it was: kept as earlier videos
     shutil.rmtree(home / "renders", ignore_errors=True)
-    (home / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_whole(home / "kit.json", json.dumps(kit, ensure_ascii=False, indent=2))
     return kit_view(kit["name"])
 
 

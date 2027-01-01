@@ -23,7 +23,7 @@ import re
 import statistics
 import sys
 
-from studio.config import DATA
+from studio.config import DATA, write_whole
 
 SETTINGS = DATA / "plancheck.json"
 LEVELS = ("warn", "refuse", "off")
@@ -67,7 +67,7 @@ def save_settings(req: dict) -> dict:
     if cur["same_fix"] < cur["same_look"]:
         raise ValueError("same_fix must be at least same_look")
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(cur, indent=2) + "\n", encoding="utf-8")
+    write_whole(SETTINGS, json.dumps(cur, indent=2) + "\n")
     return view()
 
 

@@ -13,7 +13,7 @@ We answer within 7 days, agree a fix date with you, and credit you in the CHANGE
 ## What counts
 
 - Anything that lets another program, web page or person on your network act on the studio without your token: post, approve, read keys, read footage outside your folders.
-- A reel posted without a person's approval. The studio must never do that.
+- A reel posted without a person's approval. The studio must never do that. (One switch, off at first, lets explainers that pass every check be approved by themselves: a person's approval given in advance.)
 - A key, token or sign-in leaving your computer anywhere other than the provider it belongs to, or being written to a log.
 - The Wi-Fi drop box (`server/dropbox.mjs`) accepting files from outside your private network, or writing outside its folder.
 

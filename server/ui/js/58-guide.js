@@ -192,7 +192,7 @@ function trTipHtml() {
 function trPanel() {
   const s = GD.v.steps.find((x) => x.id === GD.step), t = gdT(s), i = GD.v.steps.indexOf(s);
   return `<section class="tr-panel s-${s.id}" aria-labelledby="trH"><h2 id="trH"><i>${i + 1}</i>${esc(t.goal)}</h2>${s.skip ? `<p class="tr-skip">${esc(tr("ct.f.made"))}</p>` : ""}
-    <ol>${t.do.map((d) => `<li>${esc(d)}</li>`).join("")}</ol>${trTipHtml()}<p class="tr-go">${gdFilm(GD.v.films?.steps[s.id], "tr-film")}${ctKey(ctHref(s.go), { footage: "plus", make: "clapper", review: "eye", post: "cal", learn: "wave" }[s.id], tr(`gd.go.${s.id}`))}</p></section>`;
+    <ol>${t.do.map((d) => `<li>${esc(d)}</li>`).join("")}</ol>${rdWay(s.id)}${trTipHtml()}<p class="tr-go">${gdFilm(GD.v.films?.steps[s.id], "tr-film")}${ctKey(ctHref(s.go), { footage: "plus", make: "clapper", review: "eye", post: "cal", learn: "wave" }[s.id], tr(`gd.go.${s.id}`))}</p></section>`;
 }
 /** The map itself; Today shows it too, to a project that has nothing yet. */
 function trMapHtml() {

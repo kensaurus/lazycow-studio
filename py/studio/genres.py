@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 
-from studio.config import DATA, ROOT
+from studio.config import DATA, ROOT, write_whole
 
 PRESETS = ROOT / "shared" / "genre-presets.json"
 GENRE_FILE = DATA / "theme-genres.json"
@@ -78,7 +78,7 @@ def _read() -> dict:
 
 def _write(data: dict) -> None:
     GENRE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    GENRE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(GENRE_FILE, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def defaults(key: str) -> dict:

@@ -7,6 +7,7 @@ import json
 import re
 import math
 import random
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -911,12 +912,40 @@ def test_the_channel_answer_carries_the_history(tmp_path, monkeypatch):
     cache.parent.mkdir(parents=True, exist_ok=True)
     before = cache.read_text(encoding="utf-8") if cache.exists() else None
     try:
-        cache.write_text(json.dumps({"channels": [], "at": NOW.isoformat(), "_at": _time.time()}), encoding="utf-8")
+        cache.write_text(json.dumps({"channels": [], "at": NOW.isoformat(), "_at": _time.time(), "_v": perf.CHANNEL_V}), encoding="utf-8")
         got = perf.channel()
         assert [r["subscribers"] for r in got["history"]] == [18]
         assert "history" not in json.loads(cache.read_text(encoding="utf-8"))  # the cache stays the channel read only
     finally:
         cache.write_text(before, encoding="utf-8") if before is not None else cache.unlink()
+
+
+def test_a_video_on_two_pages_of_the_list_is_counted_once(monkeypatch, tmp_path):
+    """1 Jan 2027: YouTube's list of uploads moved while it was read, 12 of 179 videos came twice, and the views of Shorts were too high."""
+    from studio import config
+    from studio import youtube as y
+
+    pages = {None: (["a", "b"], "2"), "2": (["b", "c"], None)}
+
+    def answer(self, url):
+        q = dict(urllib.parse.parse_qsl(url.split("?", 1)[1]))
+        if "/channels" in url:
+            return 200, {"items": [{"snippet": {"title": "T"}, "statistics": {}, "contentDetails": {"relatedPlaylists": {"uploads": "UU"}}}]}
+        if "/playlistItems" in url:
+            ids, tok = pages[q.get("pageToken")]
+            return 200, {"items": [{"contentDetails": {"videoId": i}} for i in ids], **({"nextPageToken": tok} if tok else {})}
+        return 200, {"items": [{"id": i, "contentDetails": {"duration": "PT20S"}, "status": {"uploadStatus": "processed", "privacyStatus": "public"},
+                                "statistics": {"viewCount": "10"}} for i in q["id"].split(",")]}
+
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    monkeypatch.setattr(perf, "_channel_history_file", lambda: tmp_path / "channel-history.jsonl")
+    monkeypatch.setattr(y, "channel_accounts", lambda: [{"id": "main"}])
+    monkeypatch.setattr(y, "use", lambda *_: None)
+    monkeypatch.setattr(perf.YouTube, "_get", answer)
+    monkeypatch.setattr(perf.YouTube, "analytics", lambda self: False)
+    ch = perf.channel({"fresh": True})["channels"][0]
+    assert [v["id"] for v in ch["items"]] == ["a", "b", "c"]
+    assert ch["byKind"]["short"]["videos"] == 3 and ch["byKind"]["short"]["views"] == 30
 
 
 def test_youtube_is_read_from_its_own_posts_not_pooled_with_networks_at_zero():
@@ -978,6 +1007,8 @@ def test_week_views_compares_like_with_like_and_leaves_out_replaced_uploads():
     assert w["before"] == {"views": 420, "posts": 3, "seen": 3, "measured": 3}, "last week's posts as they were 7 days ago"
     assert w["beforeNow"] == 900 + 250 + 70
     assert w["pct"] == round(100 * (430 - 420) / 420)
+    for k in ("now", "before"):  # the chart is drawn from these: it must add up to the number above it
+        assert sum(v for _, _, v in w["list"][k]) == w[k]["views"] and len(w["list"][k]) == w[k]["posts"]
     thin = perf.week_views(posts[:3], {}, now, reads)
     assert thin["before"]["seen"] == 1 and thin["pct"] is None, "one post with views is no base for a percentage"
 

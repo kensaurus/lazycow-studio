@@ -209,12 +209,6 @@ themeBtnPaint();
 function themeDark() { const v = themePref(); return v === "dark" || (v === "auto" && matchMedia("(prefers-color-scheme: dark)").matches); }
 function themeColor() { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeDark() ? "#13140f" : "#fffdf6"); }
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() === "auto") themeApply("auto"); });  // the computer turned dark, or light again
-function themeFieldset() {
-  const p = themePref();
-  const opt = (v) => `<label class="moopt${p === v ? " on" : ""}"><input type="radio" name="studio-theme" value="${v}" data-themepick ${p === v ? "checked" : ""}><b>${ico({ auto: "refresh", light: "sun", dark: "moon" }[v], "sm")} ${esc(tr("d_th." + v))}</b><span class="meta">${esc(tr("d_th." + v + "d"))}</span></label>`;
-  return `<fieldset class="moset" data-anchor="theme"><legend>${esc(tr("d_th.label"))}</legend>${["auto", "light", "dark"].map(opt).join("")}</fieldset>
-    <p class="meta">${ico("info", "sm")} ${esc(tr(matchMedia("(prefers-color-scheme: dark)").matches ? "d_th.sysdark" : "d_th.syslight"))} ${esc(tr(themeDark() ? "d_th.nowdark" : "d_th.nowlight"))}</p>`;
-}
 document.addEventListener("change", (e) => {
   const r = e.target.closest?.("[data-themepick]"); if (!r) return;
   themeApply(r.value);
