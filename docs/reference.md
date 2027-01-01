@@ -28,7 +28,7 @@ No terminal, no Node, no Python to install first. Just like 1997, minus the CD.
 
 1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) (or a named version from [Releases](https://github.com/kensaurus/lazycow-studio/releases)) and unzip it somewhere you will keep it.
 2. Open **README.TXT** first. Yes, really. It has the steps, and some jokes.
-3. Double-click **Start Lazycow** (Mac, the first time: open **Start Lazycow.command** once, then System Settings › Privacy & Security › **Open Anyway**; right-click › Open stopped working in macOS 15). If Windows says "Windows protected your PC", choose **More info › Run anyway**: the file is new, not bad. You can read every line in [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1). On Linux, open a terminal in the unzipped folder and run `bash scripts/bootstrap/linux.sh` (or skip the zip: `npx lazycow install` does all of it).
+3. Double-click **Start Lazycow** (Mac: open **Start Lazycow.command**, press **Done** when macOS stops it, then within an hour System Settings › Privacy & Security › **Open Anyway**; right-click › Open stopped working in macOS 15. Linux: right-click **Start Lazycow.sh** › **Run as a Program**). If Windows says "Windows protected your PC", choose **More info › Run anyway**: the file is new, not bad. You can read every line in [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1). On Linux, open a terminal in the unzipped folder and run `bash scripts/bootstrap/linux.sh` (or skip the zip: `npx lazycow install` does all of it).
 4. Press **Set it up**. The line under the button says where your finished videos will be kept, and changes it. (Mac and Linux: a 1997-style setup screen asks where to keep the studio's work and where your footage is.) It downloads pinned copies of Node, Python and ffmpeg (each checked against its SHA-256, kept in your user folder, no admin rights). It takes 10 to 30 minutes and downloads about 1.3 GB in all: about 0.65 GB during setup, and the 0.6 GB footage-search model the first time it searches.
 5. The studio opens and asks what you do ([what to write](use-cases.md)). Next time, double-click **Lazycow Studio** on your desktop.
 
@@ -36,7 +36,7 @@ Windows 10/11 (64-bit), a Mac with Apple silicon and macOS 14+, or 64-bit Linux 
 
 ### Update, repair, remove
 
-**Update.** Close the studio, then run this where Node 20 or newer is installed:
+**Update.** In the studio: **Settings › This computer › Update Lazycow**. A window opens, does the work and opens Lazycow again; nothing else is needed. (From 0.72. It is offered where Start Lazycow installed the studio.) The same from a terminal, where Node 20 or newer is installed:
 
 ```
 npx lazycow@latest update
@@ -50,11 +50,11 @@ It downloads the newest version, checks it, and replaces the program's own files
 
 **Remove.** Nothing is installed for the whole computer. **First find your reels.** Open `.env` in the studio folder: the line `STUDIO_DATA=` names the folder that holds your reels, bookings and settings. With the suggested folders it is `Lazycow Studio` in your user folder, which can be **the same folder as the program**. Copy out what you want to keep: `renders` has the finished videos, and a [backup](handbook.md#backups-and-putting-one-back) has the plans, bookings and settings. Look for a `footage` or `imports` folder there too: the setup can make one for videos you bring in.
 
-Then close the studio and delete:
+Then close the studio (**Settings › This computer › Close Lazycow completely**: closing its window is not enough, it goes on in the background for your booked posts) and delete:
 
 1. The studio folder, and the folder `STUDIO_DATA` named if it is another one.
-2. The runtimes: `%LOCALAPPDATA%\Lazycow` on Windows, `~/Library/Application Support/Lazycow` on a Mac, `~/.local/share/Lazycow` on Linux.
-3. The shortcut **Lazycow Studio**: on the desktop (Windows, Mac), in the Start menu (Windows), or `~/.local/share/applications/lazycow-studio.desktop` (Linux).
+2. The runtimes: `%LOCALAPPDATA%\Lazycow` on Windows, `~/Library/Application Support/Lazycow` on a Mac, `~/.local/share/Lazycow` on Linux. And `.lazycow` in your user folder: the list of your projects, and the log.
+3. The shortcut **Lazycow Studio**: on the desktop (Windows, Mac), in the Start menu (Windows), or `~/.local/share/applications/lazycow-studio.desktop` (Linux). If you switched on **Start with Windows**, switch it off first (**Post › Schedule**), or delete `Lazycow Studio.vbs`-like entry in the Startup folder.
 
 Videos you keep in other folders are not touched. Posts already booked on a network stay there: take them back first with **Post › Schedule**.
 

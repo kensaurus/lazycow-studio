@@ -32,7 +32,7 @@ const logs = () => [join(lc, "setup.log"), join(home, ".lazycow", "server.log")]
 
 // 1. Unpack, with what a double-click on the zip uses.
 if (sys === "darwin") execFileSync("ditto", ["-x", "-k", zip, downloads]);
-else if (sys === "win32") execFileSync("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${downloads.replaceAll("'", "''")}'`]);
+else if (sys === "win32") execFileSync("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${downloads.replaceAll("'", "''")}'`], { env: { ...process.env, PSModulePath: undefined } });
 else execFileSync("unzip", ["-q", zip, "-d", downloads]);
 let root = join(downloads, readdirSync(downloads).find((n) => n.startsWith("Lazycow Studio")) || "");
 note("unpacked", root.slice(work.length + 1));
@@ -43,7 +43,7 @@ if (sys !== "win32") {
 
 // 2. Open the start file. No terminal is attached, so every question takes its suggestion, as Enter would.
 const run = () => sys === "win32"
-  ? spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(root, "scripts", "bootstrap", "windows.ps1"), "-Yes"], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] })
+  ? spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(root, "scripts", "bootstrap", "windows.ps1"), "-Yes"], { env: { ...env, PSModulePath: undefined }, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] })
   : sys === "darwin" ? spawnSync(join(root, "Start Lazycow.command"), [], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] })
     : spawnSync(join(root, "Start Lazycow.sh"), [], { env, encoding: "utf8", cwd: home, timeout: 30 * 60e3, stdio: ["ignore", "inherit", "inherit"] });
 const first = run();

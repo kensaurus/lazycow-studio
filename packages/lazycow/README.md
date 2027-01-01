@@ -128,7 +128,7 @@ Prefer to click? Download the zip from [Releases](https://github.com/kensaurus/l
 
 ## Update, repair, remove
 
-Close the studio first.
+An open studio is closed for it (from 0.72; an older one asks you to restart the computer first).
 
 | | Run |
 |:--|:--|

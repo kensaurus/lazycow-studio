@@ -107,7 +107,7 @@ import { assemblePage, linkedPage, packed, pageFile, pageFiles, withNets, withRe
 import { CALENDAR_RX, createCalendar } from "./calendar.mjs";
 import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns, spareCount } from "./py.mjs";
-import { firstStartRead, musicLater, waitsForMusic } from "./first-start.mjs";
+import { firstStartRead, musicLater, shareMusic, waitsForMusic } from "./first-start.mjs";
 import { keepPrevious, previousOf } from "./previous.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
@@ -611,6 +611,7 @@ function createWorkspace(b, fill, { back } = {}) {
     try { Object.assign(entry, fill(data, source)); }
     catch (err) { try { rmSync(data, { recursive: true, force: true }); } catch { /* a file is held: it stays, off the list */ } throw err; }
   }
+  try { shareMusic(DATA, data); } catch (e) { console.error(`[music] the new project starts without: ${e.message}`); }
   w.list.push(entry);
   writeWorkspaces(w);
   return entry;
@@ -2160,6 +2161,7 @@ const MUSIC = musicLater(DATA);
 const musicCount = () => { try { return readdirSync(join(DATA, "audio", "music")).filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a)$/i.test(f)).length; } catch { return 0; } };
 if (!QUIET && MUSIC.due()) setTimeout(() => {
   const job = startTask("music", "music", ["audio", "--seed"], (j) => {
+    if (j.cancelled) return;  // put aside for something a person pressed: the note stays, the next start fetches the rest
     if (musicCount()) MUSIC.done();
     else { j.label = "no music came: tried again at the next start"; broadcast("job", j, true); }
     pump(); saveQueue();
@@ -2766,6 +2768,14 @@ function leave() {
   Promise.race([closeHelper().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]).finally(() => setTimeout(() => process.exit(0), 300));
 }
 
+/** The free music is fetched again at the next start of this project, so it never holds up a person: "1 job is still running (music)"
+    was the answer to the first press of a newcomer, for up to five minutes. */
+function dropMusic() {
+  const j = jobs.get("music");
+  if (j?.status !== "running") return;
+  MUSIC.leave(); j.cancelled = true; j.status = "cancelled"; j.ended = Date.now(); killTree(j.child);
+}
+
 /* ---------- helpers ---------- */
 const records = manifestReader(RENDERS, HOUSE);
 const manifests = records.all, manifestOf = records.one;
@@ -3107,7 +3117,7 @@ const ROUTES = [
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, manifestOf, reviewRows, send, allowed, body, shareLink }),
   workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump, createWorkspace,
-    forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
+    forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, dropMusic, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, askWorker, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload, diskGuard }),
   pullsRoutes({ ask, send, body }),
   tricksRoutes({ ask, askWorker, send, body }),
@@ -3253,6 +3263,7 @@ async function answer(req, res) {
     }
     if (req.method === "POST" && url.pathname === "/api/restart") {
       const b = await body(req);
+      dropMusic();
       // Every child dies with this process's pipes: an upload or footage import is never cut off, and a
       // render only with force (it is stopped first, so no orphan writes into a reel the new server re-renders).
       const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
@@ -3282,6 +3293,7 @@ async function answer(req, res) {
        delete it: "Close the studio first", with nothing to close. Work that must not be cut off is named and refused, as for a restart. */
     if (req.method === "POST" && url.pathname === "/api/stop") {
       // Another copy that is being opened asks this too: it never closes a studio that runs from a git clone.
+      dropMusic();
       if ((await body(req)).by === "start" && existsSync(join(ROOT, ".git"))) return send(res, 409, { error: "This studio runs from a git clone. Close it where you started it.", code: "clone" });
       const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
       const other = busy.find((j) => !["build", "remix"].includes(j.kind) && j.slug !== "helper-perf");

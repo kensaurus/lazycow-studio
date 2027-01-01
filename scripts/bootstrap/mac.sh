@@ -3,7 +3,7 @@
 # Downloads one pinned copy of Node, uv (which brings Python) and, if you say yes, ffmpeg; checks each against the
 # SHA-256 in versions.json; keeps them in ~/Library/Application Support/Lazycow. No admin password, nothing system-wide.
 # Apple silicon (M1 or newer) and macOS 14 or newer: torch has no builds for Intel Macs any more.
-# Tried on clean Macs (macOS 14, 15 and 26) before each release: .github/workflows/first-install.yml.
+# Tried on clean Macs (macOS 15 and 26) before each release: .github/workflows/first-install.yml.
 # --yes takes every suggestion and asks nothing (npx lazycow install --yes).
 # --force (or LAZYCOW_FORCE=1) carries on when the step 1 check (doctor.sh) says BLOCKED.
 set -u
