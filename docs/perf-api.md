@@ -23,7 +23,8 @@ Rules:
 | YouTube | API, hourly | views, likes and comments. With the Analytics scope, from 48 h on: watch time, average % viewed, average seconds viewed, shares, subscribers gained, and engaged views (in `extra`). |
 | Facebook | API, hourly | plays (`blue_reels_play_count`, no replays), reach, average seconds watched, total watch time, follows, comments, shares and likes. Replays and total plays are in `extra`. Needs `read_insights`. |
 | Bluesky | public API, hourly | likes, replies (in `comments`), reposts + quotes (in `shares`) and bookmarks (in `saves`). There are no views. |
-| TikTok, X, Pinterest, Google Maps, LinkedIn | the browser helper in your Chrome (`POST /api/perf/collect-browser`, and hourly while it is connected) | what each post's own page shows: X views, likes, replies, reposts, bookmarks; the others whatever their pages' own data holds. |
+| TikTok, Pinterest, Google Maps, LinkedIn | the browser helper in your Chrome, only where you turned reading on (Settings › Accounts): `POST /api/perf/collect-browser`, and hourly while it is connected | whatever each network's own pages hold. |
+| X | its paid API once connected, else numbers you type in. Your Chrome never opens X: its rules forbid scripting its website. | views, likes, replies, reposts, bookmarks |
 | TikTok, X, Pinterest, Google Maps, LINE, LinkedIn, Threads, Instagram | `POST /api/perf/manual` or `POST /api/perf/import` | whatever you type or the export has. |
 
 **Checkpoints.** A post is read once at each checkpoint: `1h`, `24h`, `72h`, `7d` and `28d` after it went out. The
@@ -313,11 +314,11 @@ The browser helper stores through the same code with `"source": "browser"`, plus
 
 ## `POST /api/perf/collect-browser`
 
-Reads the numbers of every live TikTok, X, Pinterest, Google Maps and LinkedIn post whose current checkpoint has no
-reading yet, off each network's own pages in **your Chrome** (the browser helper, [helper.md](helper.md)). **Read only:**
+Reads the numbers of every live TikTok, Pinterest, Google Maps and LinkedIn post whose current checkpoint has no
+reading yet, on the networks where a person turned reading on (`POST /api/channels/set` `{id, reads: true}`; off at first), off each network's own pages in **your Chrome** (the browser helper, [helper.md](helper.md)). **Read only:**
 it opens pages, reads them and closes its tabs. It never posts, likes or follows.
 
-Body: `{ "networks": ["x", "tiktok"] }`. The field is optional; leave it out for all five. A network asked for by name is
+Body: `{ "networks": ["pinterest", "tiktok"] }`. The field is optional; leave it out for all that are on. A network asked for by name is
 also searched for posts marked missing in the last 31 days (three days without a name).
 
 Reply: the queued job (one helper job runs at a time; the same request while it runs returns that job).
@@ -329,7 +330,7 @@ Reply: the queued job (one helper job runs at a time; the same request while it 
 Progress comes over `/api/events` (`job`) and `GET /api/job?slug=helper-perf`. When it ends, `job.result` is:
 
 ```json
-{ "stored": [ { "post_id": 13, "network": "x", "slug": "aerial360-1108", "checkpoint": "24h",
+{ "stored": [ { "post_id": 13, "network": "tiktok", "slug": "aerial360-1108", "checkpoint": "24h",
                 "views": 456, "likes": 10, "comments": 3, "shares": 2, "saves": 1 } ],
   "left": [ { "post_id": 18, "network": "pinterest", "slug": "aerial360-1108", "state": "missing",
               "message": "Pinterest: the post was not found on its page." } ],
@@ -342,10 +343,10 @@ Progress comes over `/api/events` (`job`) and `GET /api/job?slug=helper-perf`. W
     ends in an error when nothing else was read either. LINE and Google posts stop here, because they show no numbers;
   - `signin`: Chrome is signed out of that site;
   - `failed`: the page broke, with the reason.
-- A post read for the first time also gets its own link in the posting log (X status, pin, video), so the next read goes straight to it.
+- A post read for the first time also gets its own link in the posting log (pin, video), so the next read goes straight to it.
 - The hourly timer starts this job too, but only while the helper is already connected to your Chrome. It never opens a
   connect page or asks for a click.
-- `400 bad_input` when `networks` names none of the five.
+- `400 bad_input` when `networks` names none it can read; `409 reading_off` when reading is off for one it names, or everywhere.
 
 Python's read-only list behind it: `python -m studio.perf needs` (`{networks?}` → `{needsNumbers}`: the rows
 `collect` lists, plus LINE posts, and Google posts up to 7 days old, not yet seen live. It reads no network and does not

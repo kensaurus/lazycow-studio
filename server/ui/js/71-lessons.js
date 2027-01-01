@@ -8,7 +8,7 @@
 Object.assign(I18N.en, {
   "ls.tongue": "Which language do you teach?", "ls.t": "In its own letters", "ls.read": "How it sounds", "ls.means": "What it means", "ls.tone": "Tones, one for each syllable", "ls.toneoff": "Take the last one off",
   "ls.ex": "Fill in an example", "ls.exnote": "Example words were checked by AI, not by a teacher. Read them before you teach from them.", "ls.maybe": "if you like", "ls.scenes": "What it makes", "ls.busy": "Writing the scenes…",
-  "ls.lead.play": "Fill in a few short lines.", "ls.lead.language": "Write the words you teach.", "ls.voicewhy": "Record a line and your own voice is used, here and in every later video with the same words. Lines without a recording use the computer's voice when it has one for that language.",
+  "ls.voicewhy": "Record a line and your own voice is used, here and in every later video with the same words. Lines without a recording use the computer's voice when it has one for that language.",
   "ls.rec": "{n} of {m} recorded", "ls.novoice": "No {l} voice on this computer: these lines are silent until you record them.", "ls.hear": "Hear it", "ls.drop": "Remove the recording", "ls.learnvoice": "Voice for {l}", "ls.nolv": "Only what I record",
   "ls.paid": "{n} · about ${p} per 1,000 letters", "ls.hearpaid": "Hear one line (costs less than a cent, paid once)", "ls.keep": "Start new {l} lessons with this voice", "ls.addv": "Add a voice by its ID", "ls.vid": "{n} voice ID", "ls.vname": "What to call it", "ls.vsave": "Add", "ls.vidwhy": "In ElevenLabs open the voice, press the three dots and choose Copy voice ID. Pick one whose first language is the one you teach: it has no foreign accent.", "ls.getv": "Get a {l} voice ({n})", "ls.cost": "The computer reads the rest for about ${p}, paid once",
   "ls.answer": "The right one", "ls.who": "Who", "ls.a": "Left", "ls.b": "Right", "ls.lines": "Record your voice", "ls.err": "Could not read the lines.",
@@ -18,7 +18,7 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ja, {
   "ls.tongue": "教える言語", "ls.t": "その言語の文字で", "ls.read": "読み方", "ls.means": "意味", "ls.tone": "声調（音節ごとにひとつ）", "ls.toneoff": "最後のひとつを消す",
   "ls.ex": "例を入れてみる", "ls.exnote": "例のことばはAIが確認したもので、先生の確認は受けていません。教える前に読んでみてください。", "ls.maybe": "なくてもOK", "ls.scenes": "できあがる場面", "ls.busy": "場面を書いています…",
-  "ls.lead.play": "短い文をいくつか書くだけ。", "ls.lead.language": "教えたいことばを書きましょう。", "ls.voicewhy": "録音した行は自分の声になり、同じことばが出てくる次の動画でも使われます。録音のない行は、その言語の声がこのパソコンにあれば、その声が読みます。",
+  "ls.voicewhy": "録音した行は自分の声になり、同じことばが出てくる次の動画でも使われます。録音のない行は、その言語の声がこのパソコンにあれば、その声が読みます。",
   "ls.rec": "{m}行のうち{n}行を録音済み", "ls.novoice": "このパソコンには{l}の声がありません。録音するまで、次の行は無音です。", "ls.hear": "聞く", "ls.drop": "録音を消す", "ls.learnvoice": "{l}の声", "ls.nolv": "自分の録音だけ",
   "ls.paid": "{n}・1,000文字で約${p}", "ls.hearpaid": "1行だけ聞く（1セント未満、支払いは1回だけ）", "ls.keep": "これからの{l}レッスンはこの声で始める", "ls.addv": "IDで声を追加", "ls.vid": "{n}の声のID", "ls.vname": "呼び名", "ls.vsave": "追加", "ls.vidwhy": "ElevenLabsで声を開き、「…」から「Copy voice ID」を選びます。教える言語が母語の声なら、外国語なまりがありません。", "ls.getv": "{l}の声を使う（{n}）", "ls.cost": "残りの行はコンピューターが約${p}で読みます（支払いは1回だけ）",
   "ls.answer": "これが正解", "ls.who": "話す人", "ls.a": "左", "ls.b": "右", "ls.lines": "声を録音する", "ls.err": "セリフを読み込めませんでした。",
@@ -26,7 +26,7 @@ Object.assign(I18N.ja, {
   "exe.f.word": "ことば", "exe.f.words": "ことば", "exe.f.options": "答えの候補", "exe.f.answer": "正解の番号", "exe.f.lines.talk": "セリフ", "exe.f.parts": "部品", "exe.f.whole": "合わせると",
 });
 
-const LS = { group: "", learn: "", words: {}, at: "", lines: null, linesFor: "", rec: null, err: "", play: null };
+const LS = { group: "", learn: "", words: {}, lines: null, linesFor: "", rec: null, err: "", play: null };
 const LS_INK = ["#2f80ed", "#8a5cf6", "#e5484d", "#f0a020", "#18a058", "#d6409f"];  // the tones' colours in the film (src/lesson.tsx)
 const lsGroups = () => PL.view?.groups || [];
 const lsTongue = (id) => (PL.view?.tongues || []).find((x) => x.id === id);
@@ -54,9 +54,6 @@ function lsTones(names, all, h = 26, each = 34) {
 const lsToneKeys = (attr, names, all) => `<span class="ls-tones" role="group" aria-label="${esc(tr("ls.tone"))}">${Object.keys(all).map((n) => `<button type="button" ${attr}="${esc(n)}" data-kind="quiet" title="${esc(n)}" aria-label="${esc(n)}">${lsTones([n], all, 22, 30)}</button>`).join("")}<span class="ls-now">${names?.length ? `${lsTones(names, all, 22, 24)}<button type="button" class="icon" ${attr}="-" title="${esc(tr("ls.toneoff"))}" aria-label="${esc(tr("ls.toneoff"))}">${ico("x", "sm")}</button>` : ""}</span></span>`;
 
 /* ---------- the start page ---------- */
-function lsTabsHtml(now) {
-  return lsGroups().length < 2 ? "" : `<div class="ls-tabs" role="tablist">${lsGroups().map((g) => `<button type="button" role="tab" aria-selected="${g.id === now}" class="${g.id === now ? "on" : ""}" data-lsgroup="${g.id}">${ico(g.icon)}<b>${esc(plIn(g.name))}</b><span>${esc(plIn(g.about))}</span></button>`).join("")}</div>`;
-}
 /** What stands under the recipe cards for a playful template or a lesson. */
 function lsFormHtml(r) {
   const teach = r.group === "language", learn = teach ? lsLearn() : "", T = lsTongue(learn), w = LS.words, rtl = learn === "ar" ? ' dir="rtl"' : "";
@@ -68,25 +65,14 @@ function lsFormHtml(r) {
       ${f.tones && T?.tones ? lsToneKeys(`data-lstone="${k}" data-v`, v.tones, T.tones) : ""}</div></div>`;
   };
   const has = !!r.examples?.[learn];
-  return `<div class="pl-two ls-two"><form class="pl-form" data-lsform="1">
+  return `<form class="pl-form" data-lsform="1">
       ${teach ? `<label class="ls-line" for="lsLearn"><span>${esc(tr("ls.tongue"))}</span><select id="lsLearn"><option value="">…</option>${(PL.view.tongues || []).map((x) => `<option value="${x.id}" ${x.id === learn ? "selected" : ""}>${esc(plIn(x.name))}${x.say ? ` · ${esc(x.say)}` : ""}</option>`).join("")}</select></label>` : ""}
-      ${teach && !learn ? "" : `${Object.entries(r.fields).map(row).join("")}
+      ${teach && !learn ? mkTongues() : `${Object.entries(r.fields).map(row).join("")}
       ${teach ? "" : `<label class="ls-line" for="pl-look"><span>${esc(tr("pl.look"))} ${why("pl.lookwhy")}</span><input id="pl-look" data-pllook maxlength="160" value="${esc(PL.look)}" placeholder="${esc(tr("pl.lookph"))}" autocomplete="off"></label>`}
       ${LS.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(LS.err)}</p>` : ""}
-      <div class="ls-go"><button type="submit" class="primary" ${PL.busy ? "disabled" : ""} data-kind="make">${PL.busy === "go" ? `<span class="spin sm"></span>${esc(tr("ls.busy"))}` : `${ico("clapper", "sm")}${esc(tr("pl.go"))}`}</button>${has ? `<button type="button" data-lsex="1" data-kind="quiet">${ico("sparkle", "sm")}${esc(tr("ls.ex"))}</button>${teach ? why("ls.exnote") : ""}` : ""}</div>`}</form>
-    <aside class="ls-side" id="lsSide">${lsSideHtml(r, T)}</aside></div>${exAddHtml()}`;
-}
-/** The word as the film shows it, and the scenes in a row. */
-function lsSideHtml(r, T) {
-  const keys = Object.entries(r.fields).filter(([, f]) => f.type === "word").map(([k]) => k), k = keys.includes(LS.at) ? LS.at : keys.find((x) => LS.words[x]?.t) || keys[0], v = LS.words[k] || {};
-  const lines = Object.entries(r.fields).filter(([x, f]) => f.type !== "word" && !/why$|^(press|question|answer)$/.test(x) && LS.words[x]).map(([x]) => LS.words[x]);
-  const card = keys.length ? `<div class="ls-card"><b lang="${esc(LS.learn)}">${esc(v.t || T?.say || "…")}</b>${v.read ? `<i>${esc(v.read)}</i>` : ""}<span>${lsTones(v.tones, T?.tones, 40, 52)}${esc(v.ja || tr("ls.means"))}</span></div>`
-    : `<div class="ls-card tiles"><b>${esc(LS.words.question || plIn(r.name))}</b>${lines.slice(0, 4).map((x) => `<span>${esc(x)}</span>`).join("")}</div>`;
-  const kinds = (r.scenes || []).map((s) => s.make?.kind || s.kinds?.[0]).filter((x) => EXE_KIND[x]);
-  return `${card}<h3>${esc(tr("ls.scenes"))}</h3><ol class="ls-scenes">${kinds.map((x) => `<li style="--k:${EXE_KIND[x][1]}">${ico(EXE_KIND[x][0])}<span>${esc(tr(`exe.k.${x}`))}</span></li>`).join("")}</ol>`;
+      <div class="ls-go"><button type="submit" class="primary" ${PL.busy ? "disabled" : ""} data-kind="make">${PL.busy === "go" ? `<span class="spin sm"></span>${esc(tr("ls.busy"))}` : `${ico("clapper", "sm")}${esc(tr("pl.go"))}`}</button>${has ? `<button type="button" data-lsex="1" data-kind="quiet">${ico("sparkle", "sm")}${esc(tr("ls.ex"))}</button>${teach ? why("ls.exnote") : ""}` : ""}</div>`}</form>`;
 }
 const lsRecipe = () => (PL.view?.recipes || []).find((x) => x.id === PL.recipe);
-function lsSide() { const box = document.getElementById("lsSide"), r = lsRecipe(); if (box && r) box.innerHTML = lsSideHtml(r, lsTongue(LS.learn)); }
 
 /* ---------- a lesson scene in the editor ---------- */
 const LS_KINDS = new Set(["word", "tones", "turn", "quiz", "talk", "build", "rank"]);
@@ -224,10 +210,9 @@ document.addEventListener("input", (e) => {
   const d = e.target.dataset;
   if (!d?.lsf || page !== "explainer") return;
   const [k, p] = d.lsf.split(".");
-  if (p) { LS.words[k] = { ...(typeof LS.words[k] === "object" ? LS.words[k] : {}), [p]: e.target.value }; LS.at = k; } else LS.words[k] = e.target.value;
-  LS.err = ""; lsSide();
+  if (p) LS.words[k] = { ...(typeof LS.words[k] === "object" ? LS.words[k] : {}), [p]: e.target.value }; else LS.words[k] = e.target.value;
+  LS.err = "";
 });
-document.addEventListener("focusin", (e) => { const k = e.target.dataset?.lsf; if (k?.includes(".") && page === "explainer") { LS.at = k.split(".")[0]; lsSide(); } });
 document.addEventListener("change", (e) => {
   if (page !== "explainer") return;
   if (e.target.id === "lsLearn") { LS.learn = e.target.value; LS.words = {}; LS.err = ""; try { localStorage.setItem("lsLearn", LS.learn); } catch { /* a private window keeps nothing */ } renderHome(true); return; }
@@ -242,9 +227,9 @@ document.addEventListener("click", async (e) => {
     LS.group = d.lsgroup; LS.err = ""; PL.err = "";
     const first = PL.view.recipes.find((x) => lsGroupOf(x) === d.lsgroup);
     if (first) PL.recipe = first.id;
-    LS.words = {}; LS.at = ""; renderHome(true);
-  } else if (d.lsex) { LS.words = exClone(lsRecipe()?.examples?.[lsRecipe().group === "language" ? LS.learn : ""] || {}); LS.err = ""; LS.at = ""; renderHome(true); }
-  else if (d.lstone) { const v = LS.words[d.lstone] = { ...(LS.words[d.lstone] || {}) }; v.tones = d.v === "-" ? (v.tones || []).slice(0, -1) : [...(v.tones || []), d.v].slice(0, 8); LS.at = d.lstone; renderHome(true); }
+    LS.words = {}; renderHome(true);
+  } else if (d.lsex) { LS.words = exClone(lsRecipe()?.examples?.[lsRecipe().group === "language" ? LS.learn : ""] || {}); LS.err = ""; renderHome(true); }
+  else if (d.lstone) { const v = LS.words[d.lstone] = { ...(LS.words[d.lstone] || {}) }; v.tones = d.v === "-" ? (v.tones || []).slice(0, -1) : [...(v.tones || []), d.v].slice(0, 8); renderHome(true); }
   else if (d.lsedit) { const doc = exClone(exDoc()), was = exGet(doc, `${d.lsedit}.tones`) || [], next = d.v === "-" ? was.slice(0, -1) : [...was, d.v].slice(0, 8); exSetPath(doc, `${d.lsedit}.tones`, next.length ? next : undefined); exCommit(doc); }
   else if (d.lsrec != null) lsRecord(line(d.lsrec).line);
   else if (d.lshear != null) { const x = line(d.lshear); LS.play?.pause(); LS.play = new Audio(`/api/explainers/voice?file=${encodeURIComponent(x.file)}&v=${x.v || 0}`); LS.play.play().catch(() => {}); }
@@ -262,7 +247,7 @@ document.addEventListener("submit", async (e) => {
   const at = EX.at, r = lsRecipe();
   try {
     const v = await post("/api/pulls/script", { recipe: r.id, fields: LS.words, look: PL.look, learn: r.group === "language" ? LS.learn : "", lang: plLang() });
-    if (EX.sel === "new" && EX.at === at && EX.start) { EX.start = false; EX.res = null; EXE.scene = 0; EXE.view = "live"; EXE.tab = "board"; LS.words = {}; LS.at = ""; LS.shut = false; PL.look = ""; PL.open = ""; exCommit(v.script, false); }
+    if (EX.sel === "new" && EX.at === at && EX.start) { EX.start = false; EX.res = null; EXE.scene = 0; EXE.view = "live"; EXE.tab = "board"; LS.words = {}; LS.shut = false; PL.look = ""; PL.open = ""; exCommit(v.script, false); }
   } catch (err) { LS.err = err.message; }
   PL.busy = ""; if (page === "explainer" && atHome()) renderHome(true);
 });

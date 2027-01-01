@@ -124,16 +124,20 @@ Pinterest's booking page is not checked: the studio knows no place on it that re
 `POST /api/perf/collect-browser` ([perf-api.md](perf-api.md)) reads how each post did off the network's own pages,
 in your Chrome. It runs as one helper job, read-only. Each reading is stored like a typed one, marked `browser`.
 
+**Off until you turn it on,** network by network (Settings › Accounts › a network › View counts). Most networks' rules forbid
+collecting information by script, also when nothing is posted ([network-rules.md](network-rules.md)). **X is never opened:** connect its
+[API](integrations.md#x), or type the numbers in. LINE shows no counts; its message list is looked at only to see that a message
+your Chrome booked was sent.
+
 | Network | Where it reads | How it finds the post |
 | --- | --- | --- |
-| X (until its [API](integrations.md#x) is connected) | the post's page, or your profile's timeline | its link, else its time (within 20 min) and opening words. The counts come from the post's buttons and its views link (views, likes, replies, reposts, bookmarks), in English or Japanese. A post with no counts at all is reported as a failed read |
 | TikTok | the TikTok Studio content list, then the video's analytics page when its id is known | the list's own data, by video id, time or caption |
 | Pinterest | the pin's page | the pin id in the log's link; the page's own data: plays, saves by other people, comments. A picture Pin has no plays |
 | Google Maps | the listing's posts page | the page's data, by time or text |
 | LinkedIn | the page's admin post list (the log's link) | the page's data, by time or text |
 
 When a post is found for the first time, its own link goes into the posting log. The hourly timer starts this job
-only while the helper is already connected to your Chrome. What cannot be read is listed with the reason, and stays
+only for the networks that are on, and only while the helper is already connected to your Chrome. What cannot be read is listed with the reason, and stays
 in the to-do list for typing or a CSV.
 
 ## Plan a week

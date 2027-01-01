@@ -19,31 +19,23 @@ function plainChip(l) {
 }
 function plainGroup(g) { return plainView?.groups?.[g]?.[lang === "ja" ? "ja" : "en"] || (g === "own" ? tr("pl_w.own") : g); }
 function plainTabHtml(kept) {
-  if (!plainView) { plainLoad(); return `<p class="note">${ico("hourglass", "sm")} ${esc(tr("w.loading"))}</p>`; }
+  if (!plainView) { plainLoad(); return loadingHtml(tr("ly_w.t.plain")); }
   if (plainView.error) return `<div class="accerr" role="alert">${ico("alert", "sm")}<span>${esc(plainView.error)}</span></div>`;
   const V = plainView, flagged = kept.filter((l) => l.tells?.length && l.status !== "retired");
   const seg = `<div class="seg" role="radiogroup" aria-label="${esc(tr("pl_w.level"))}">${V.levels.map((v) =>
     `<button role="radio" aria-checked="${V.level === v}" class="${V.level === v ? "on" : ""}" data-pllevel="${v}">${esc(tr("pl_w.l." + v))}</button>`).join("")}</div>`;
-  const checked = plainChecked ? (plainChecked.items[0].tells.length
-    ? `<ul class="pl-found">${plainChecked.items[0].tells.map((t) => `<li><b>“${esc(t.found)}”</b> <span class="meta">${esc(plainGroup(t.group))}</span><br>${esc(t.why)} <i>${esc(t.fix)}</i></li>`).join("")}</ul>`
-    : `<p class="meta">${ico("check", "sm")} ${esc(tr("pl_w.clean"))}</p>`) : "";
-  const pats = V.tells.map((t) => `<tr><td><label class="pl-sw"><input type="checkbox" data-pltog="${esc(t.id)}" ${t.on ? "checked" : ""}> ${esc(plainGroup(t.group))}</label></td>
-      <td>${t.examples.map((x) => `<code>${esc(x)}</code>`).join(" ")}</td><td class="meta">${esc(t.why)}</td></tr>`).join("");
   const own = V.extra.map((e, i) => `<li><code>${esc(e.phrase)}</code>${e.why ? ` <span class="meta">${esc(e.why)}</span>` : ""} <button class="linkbtn" data-plrm="${i}">${esc(tr("pl_w.remove"))}</button></li>`).join("");
-  return `<section class="panel pl"><div class="row"><h3>${ico("type")} ${esc(tr("pl_w.h"))}</h3><span class="grow"></span>${seg}</div>
-      <p class="note">${esc(tr("pl_w.l." + V.level + ".hint"))}</p>
-      <form class="pl-try" data-pltry="1"><label>${esc(tr("pl_w.try"))}<textarea name="t" rows="2" maxlength="2000" data-pldraft="t" data-lyfocus="plt" placeholder="${esc(tr("pl_w.tryph"))}">${esc(plainDraft.t)}</textarea></label>
-        <button type="submit" data-kind="do">${ico("search", "sm")}${esc(tr("pl_w.check"))}</button></form>${checked}
+  return `<div class="mk-plain"><div><section class="panel pl"><div class="row"><h3>${ico("type")} ${esc(tr("pl_w.h"))}${why("pl_w.l." + V.level + ".hint")}</h3><span class="grow"></span>${seg}</div>
+      <form class="pl-try" data-pltry="1"><label>${esc(tr("pl_w.try"))}<textarea name="t" rows="3" maxlength="2000" data-pldraft="t" data-lyfocus="plt" placeholder="${esc(tr("pl_w.tryph"))}">${esc(plainDraft.t)}</textarea></label>
+        <button type="submit" data-kind="do">${ico("search", "sm")}${esc(tr("pl_w.check"))}</button></form>${mkCheck(V)}
       <h4>${esc(tr("pl_w.flagged", { n: flagged.length }))}</h4>
-      ${flagged.length ? `<ul class="pl-found">${flagged.slice(0, 30).map((l) => `<li><span class="wja">${esc(l.ja.replace(/\n/g, " "))}</span> ${plainChip(l)}<br><span class="meta">${esc(l.tells[0].fix)}</span></li>`).join("")}</ul>`
-        : `<p class="meta">${ico("check", "sm")} ${esc(tr("pl_w.none"))}</p>`}
-      <details class="pl-more"><summary>${esc(tr("pl_w.patterns", { n: V.tells.filter((t) => t.on).length, of: V.tells.length }))}</summary>
-        <div class="tablewrap"><table class="ly-table"><tbody>${pats}</tbody></table></div></details>
-      <details class="pl-more" ${V.extra.length ? "open" : ""}><summary>${esc(tr("pl_w.ownh", { n: V.extra.length }))}</summary>
+      ${flagged.length ? `<ul class="mk-flag">${flagged.slice(0, 30).map((l) => `<li>${mkLinePic(l)}<div><p class="wja" lang="ja">${mkFound(l.ja.replace(/\n/g, " "), l.tells.map((t) => t.found))}</p>${plainChip(l)}<small>${esc(l.tells[0].fix)}</small></div></li>`).join("")}</ul>`
+        : `<p class="mk-clean">${ico("check")} ${esc(tr("pl_w.none"))}</p>`}</section>${planSetHtml()}</div>
+    <section class="panel pl"><div class="row"><h3>${ico("eye")} ${esc(tr("mk.p.pats"))}</h3></div><details class="mk-patbox"${innerWidth > 1000 ? " open" : ""}><summary>${esc(tr("mk.p.on", { n: V.tells.filter((t) => t.on).length, of: V.tells.length }))}</summary>${mkPatterns(V)}</details>
+      <h4>${esc(tr("pl_w.ownh", { n: V.extra.length }))}</h4>
         ${own ? `<ul class="pl-own">${own}</ul>` : ""}
         <form class="row wrap" data-pladd="1"><input name="phrase" maxlength="60" required data-pldraft="phrase" data-lyfocus="plp" value="${esc(plainDraft.phrase)}" placeholder="${esc(tr("pl_w.phrase"))}" aria-label="${esc(tr("pl_w.phrase"))}">
-          <input name="why" maxlength="200" data-pldraft="why" data-lyfocus="plw" value="${esc(plainDraft.why)}" placeholder="${esc(tr("pl_w.why"))}" aria-label="${esc(tr("pl_w.why"))}"><button type="submit" data-kind="do">${ico("plus", "sm")}${esc(tr("pl_w.add"))}</button></form></details>
-    </section>${planSetHtml()}`;
+          <input name="why" maxlength="200" data-pldraft="why" data-lyfocus="plw" value="${esc(plainDraft.why)}" placeholder="${esc(tr("pl_w.why"))}" aria-label="${esc(tr("pl_w.why"))}"><button type="submit" data-kind="do">${ico("plus", "sm")}${esc(tr("pl_w.add"))}</button></form></section></div>`;
 }
 async function plainSave(change) {
   try { plainView = await post("/api/words/tells", change); wordsView = null; toast(`${ico("check", "sm")} ${esc(tr("pl_w.saved"))}`, 2500); }
@@ -221,7 +213,7 @@ Object.assign(I18N.en, {
   "pl_w.clean": "No signs found.",
   "pl_w.flagged": "Lines in the bank with a sign ({n})",
   "pl_w.none": "None of your lines reads as machine-written.",
-  "pl_w.patterns": "Patterns checked ({n} of {of})",
+  
   "pl_w.ownh": "Your own phrases ({n})",
   "pl_w.own": "Your list",
   "pl_w.phrase": "A phrase to flag",
@@ -266,7 +258,7 @@ Object.assign(I18N.ja, {
   "pl_w.clean": "兆候は見つかりませんでした。",
   "pl_w.flagged": "兆候のある文（{n}）",
   "pl_w.none": "機械が書いたように読める文はありません。",
-  "pl_w.patterns": "チェックするパターン（{of}中{n}）",
+  
   "pl_w.ownh": "自分のリスト（{n}）",
   "pl_w.own": "自分のリスト",
   "pl_w.phrase": "印を付けたい言い回し",

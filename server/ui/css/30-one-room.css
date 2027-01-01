@@ -55,8 +55,7 @@ html:not(.mo-calm) .rp-film button img { transition: transform .5s var(--out); }
 /* No words on the bare floor: what a page says stands on a sheet, a pill or in the bar. */
 #home > .jn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; } #home > .jn-bar > .p30-health { order: 9; margin: 0 0 0 auto; padding: 8px 16px; border-radius: var(--r); background: var(--panel); color: var(--ink); font: 600 14px/1.35 var(--ui); display: flex; align-items: center; gap: 8px; max-width: none; border: 0; } #home > .jn-bar > .p30-health.warn { background: #ffe1dc; color: #7a1408; }
 #home .ph-cap { background: var(--panel); border-radius: var(--r); padding: 14px 16px; } #home .ph-cap pre { border: 0; padding: 0; margin: 0 0 12px; background: none; }
-#home > :is(p, .note, .meta, .jn-say) { background: var(--panel); color: var(--ink); border-radius: var(--r); padding: 12px 18px; margin: 0 0 12px; max-width: none; box-sizing: border-box; }
-#home > .jn-say { font: 700 clamp(18px, 1.5vw, 26px)/1.35 var(--ui); }
+#home > :is(p, .note, .meta) { background: var(--panel); color: var(--ink); border-radius: var(--r); padding: 12px 18px; margin: 0 0 12px; max-width: none; box-sizing: border-box; }
 #home > .jn-bar > .p30-health a { color: inherit; font-weight: 600; white-space: nowrap; }
 @media (max-width: 760px) { #home > .jn-bar > .p30-health { border-radius: var(--r); margin: 0; } }
 #home :is(.calnav, .jp-legend, .lnkey, .rb-fold > summary, .f-groupby):not(#_) { background: var(--panel); color: var(--ink); --mute: #55544c; border-radius: var(--r); padding: 8px 14px; box-sizing: border-box; } #home .calnav :is(h3, .meta, button) { color: var(--ink); } :root[data-theme="dark"] #home :is(.calnav, .jp-legend, .lnkey, .rb-fold > summary) { --mute: #cfcdc4; }
@@ -117,7 +116,6 @@ html.mo-calm .fj-roll img:first-child { opacity: 1; }  /* standing still, the fi
 .po-1 { position: relative; align-self: center; justify-self: center; display: flex; align-items: center; gap: 22px; padding: 28px 0 28px 28px; } .po-1 > img { height: min(62dvh, 640px); aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--r); } .po-1 > div { display: grid; gap: 12px; } .po-1 .logo-ch:not(#_) { width: 60px; height: 60px; border-radius: 50%; } .po-1 .logo-ch:not(#_) svg { width: 52%; height: 52%; }
 @media (max-width: 960px) { .po-1 { padding: 0 16px 20px; justify-self: start; } .po-1 > img { height: 38dvh; } .po-1 .logo-ch:not(#_) { width: 40px; height: 40px; } }
 #home .su-ctl select:not(#_) { max-width: 236px; width: max-content; } #home .su-ctl select::picker-icon { flex: none; }  /* its arrow stood outside the box */
-#home .brandform:not(#_) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px 18px; } #home .brandform label > .meta { display: block; margin-bottom: 4px; } #home .brandform button.primary { justify-self: start; min-width: 200px; }
 #home .fj:not(#_) { position: relative; isolation: isolate; } #home .fj:not(#_)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--sec); } :root[data-theme="dark"] #home .fj:not(#_)::before { content: none; }  /* square corners: a round panel's cannot be undone from here */
 :root[data-sec="review"] #home .fj-say .big:not(#_) { background: var(--sun) !important; color: #111 !important; }  /* black on the black of Review */
 /* A phone: the lamp sits in the header, where "?" was (Help is in the ... menu too). Floating low it lay on the main key and on form fields. */

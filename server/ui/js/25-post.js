@@ -35,8 +35,21 @@ function amcrRow(n, row) {
       <p class="meta">${esc(tr(sp.chrome ? "p30_am.onhint" : "p30_am.offhint", { n: name }))}</p>${rule}`;
   const line = n === "line-oa" ? `<label class="amcr-line">${esc(tr("p30_am.friends"))} <input type="number" min="0" step="1" inputmode="numeric" data-amcfriends="line-oa" value="${sp.friends || ""}" placeholder="0" style="width:7em"></label>
     <p class="meta">${esc(tr(sp.friends ? "p30_am.friendscost" : "p30_am.friendshint", { n: sp.friends || 0 }))}</p>` : "";
-  return row(tr("p30_am.h"), v + line, "amc-chrome");
+  // Reading the view counts is a choice of its own, off until turned on (server/autoplan.mjs readOn); X has none.
+  const reads = "reads" in sp ? row(tr("p30_am.readh"), `<label class="amcr-sw"><input type="checkbox" data-amcreads="${esc(n)}" ${sp.reads ? "checked" : ""}> ${esc(tr("p30_am.read", { n: name }))}</label>
+      <p class="meta">${esc(tr(sp.reads ? "p30_am.readon" : "p30_am.readoff", { n: name }))}</p>`, "amc-reads") : "";
+  return row(tr("p30_am.h"), v + line, "amc-chrome") + reads;
 }
+document.addEventListener("change", async (e) => {
+  const c = e.target.closest?.("[data-amcreads]"); if (!c) return;
+  const name = NET_NAME[c.dataset.amcreads] || c.dataset.amcreads;
+  c.disabled = true;
+  try {
+    channelsSpec = await post("/api/channels/set", { id: c.dataset.amcreads, reads: c.checked });
+    toast(`${ico("check", "sm")} ${esc(tr(c.checked ? "p30_am.readsaidon" : "p30_am.readsaidoff", { n: name }))}`, 4000);
+  } catch (err) { c.checked = !c.checked; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  c.disabled = false; renderHome(true);
+});
 document.addEventListener("change", async (e) => {
   const f = e.target.closest?.("[data-amcfriends]"); if (!f) return;
   const friends = Math.max(0, Math.floor(Number(f.value) || 0));
@@ -56,14 +69,12 @@ document.addEventListener("change", async (e) => {
 /* Settings › General › Chrome link (30 Nov 2026 review: "grants standing control of a signed-in browser; the page does not
    say what the helper may touch or how to stop it at once"): what it may do, its last ten actions, and Unlink now. */
 var clRecent = null;
-function clRecentHtml(b) {
+function clRecentHtml() {
   if (clRecent === null) { clRecent = undefined; api("/api/helper/recent").then((r) => { clRecent = r.rows || []; if (page === "keys") renderHome(true); }, () => { clRecent = []; }); }
-  const rows = clRecent || [];
-  const st = (r) => (r.status === "done" ? "okline" : ["failed", "error"].includes(r.status) ? "bad" : "meta");
-  return `${why("p30_cl.may")}
-    ${b.connected || b.autoConnect ? `<div class="row"><button type="button" data-clunlink="1" data-kind="drop">${ico("x", "sm")}${esc(tr("p30_cl.unlink"))}</button>${why("p30_cl.unlinkhint")}</div>` : ""}
-    <details class="cl-recent"><summary>${esc(tr("p30_cl.recent", { n: rows.length }))}</summary>
-      ${rows.length ? `<ol class="hm-list">${rows.map((r) => `<li><b class="hm-when">${esc(whenText(r.ended))}</b><span class="${st(r)}">${esc(r.what)}</span><span class="meta">${esc(WN.plain(r.last))}</span></li>`).join("")}</ol>` : `<p class="meta">${esc(tr("p30_cl.none"))}</p>`}</details>`;
+  if (!clRecent) return `<p class="st-say2">–</p>`;
+  const tone = (r) => (r.status === "done" ? "good" : ["failed", "error"].includes(r.status) ? "bad" : "none");
+  const list = (rows) => `<ol class="st-lates">${rows.map((r) => `<li class="t-${tone(r)}"><i aria-hidden="true">${ico({ good: "check", bad: "x" }[tone(r)] || "clock", "sm")}</i><span>${esc(jobName(r.what))}</span><time>${esc(whenText(r.ended))}</time>${r.last ? `<small title="${esc(WN.plain(r.last))}">${esc(WN.plain(r.last))}</small>` : ""}</li>`).join("")}</ol>`, more = clRecent.slice(5);
+  return clRecent.length ? `${list(clRecent.slice(0, 5))}${more.length ? `<details><summary>${esc(tr("p30_cl.more", { n: more.length }))}</summary>${list(more)}</details>` : ""}` : `<p class="st-say2">${esc(tr("p30_cl.none"))}</p>`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-clunlink]"); if (!b) return;
@@ -92,13 +103,12 @@ Object.assign(I18N.en, {
   "p30_am.h": "Who posts it",
   "p30_mk.over": "Make {n} reels: your footage supports about {k}",
   "p30_mk.sure": "Yes, make {n}: clips will repeat",
-  "p30_cl.may": "The helper works only in tabs of its own, on the networks set to \"Your Chrome posts it\", and only for approved reels; it never closes your tabs or reads your passwords.",
+  "p30_cl.may": "The helper works only in tabs of its own. It posts only on the networks set to \"Your Chrome posts it\", and only approved reels. It reads view counts only on the networks where you turned that on. It never opens X, closes your tabs or reads your passwords.",
   "p30_cl.unlink": "Unlink now",
   "p30_cl.unlinkhint": "Forgets the key and lets go of your Chrome at once; nothing is booked through Chrome until you link it again.",
   "p30_cl.unlinked": "Unlinked. The studio no longer uses your Chrome.",
-  "p30_cl.recent": "What it did lately ({n})",
-  "p30_cl.none": "Nothing yet.",
-  "p30_rs.kept": "Viewers kept",
+  "p30_cl.more": "{n} more", "p30_cl.none": "Nothing yet.",
+ 
   "p30_rs.keptvs": "your other Shorts: {o} % · {n} studio Shorts",
   "p30_rs.keptn": "over {n} studio Shorts",
   "p30_rs.kepthint": "Of the people who started a studio Short, the share who kept watching (YouTube's engaged views), the middle Short of the last weeks. The number to raise before posting more.",
@@ -108,6 +118,12 @@ Object.assign(I18N.en, {
   "p30_am.offhint": "You post it: the file and the words wait in Posting, and the studio reminds you at the time.",
   "p30_am.never": "You post it. {n}'s rules forbid scripting its website and name permanent suspension. The studio can post through its paid service instead.",
   "p30_am.terms": "{n}'s rules",
+  "p30_am.readh": "View counts",
+  "p30_am.read": "Your Chrome reads {n}'s view counts (at your own risk)",
+  "p30_am.readon": "Once an hour the studio opens your own posts on {n} in your Chrome and reads their counts. The same rule covers this: the account could be limited or closed.",
+  "p30_am.readoff": "Off: the studio does not open {n} to read counts, so it cannot tell you how these posts do. Type the numbers in under Learn › Every post.",
+  "p30_am.readsaidon": "Your Chrome reads {n}'s view counts from now on.",
+  "p30_am.readsaidoff": "The studio no longer reads {n}'s view counts.",
   "p30_am.saidon": "Your Chrome posts on {n} from now on.",
   "p30_am.saidoff": "You post it on {n}: nothing is booked there by the studio.",
   "p30_am.friends": "Friends on your LINE account",
@@ -121,18 +137,23 @@ Object.assign(I18N.ja, {
   "p30_am.h": "投稿するのは",
   "p30_mk.over": "{n}本作る：素材で作れるのは約{k}本",
   "p30_mk.sure": "{n}本作る：同じクリップが重なります",
-  "p30_cl.may": "ヘルパーは自分で開いたタブだけで、「Chromeで投稿」にしたSNSで、承認済みのリールだけを扱います。あなたのタブを閉じたり、パスワードを読んだりはしません。",
+  "p30_cl.may": "ヘルパーは自分で開いたタブだけを使います。投稿するのは「Chromeで投稿」にしたSNSの、承認済みのリールだけです。再生数を読むのは、読み取りをオンにしたSNSだけです。Xは開きません。あなたのタブを閉じたり、パスワードを読んだりもしません。",
   "p30_cl.unlink": "今すぐ連携を切る",
   "p30_cl.unlinkhint": "キーを消し、すぐにChromeから離れます。もう一度つなぐまで、Chromeでの予約はしません。",
   "p30_cl.unlinked": "連携を切りました。スタジオはもうChromeを使いません。",
-  "p30_cl.recent": "最近の操作（{n}）",
-  "p30_cl.none": "まだありません。",
-  "p30_rs.kept": "見続けた人の割合",
+  "p30_cl.more": "ほか{n}件", "p30_cl.none": "まだありません。",
+ 
   "p30_rs.keptvs": "ほかのショート：{o} %・スタジオのショート{n}本",
   "p30_rs.keptn": "スタジオのショート{n}本",
   "p30_rs.kepthint": "スタジオのショートを見始めた人のうち、見続けた人の割合（YouTubeのエンゲージ ビュー）。最近のショートの中央値です。本数を増やす前に上げたい数字です。",
   "p30_wn.older": "1週間より前のもの（{n}）",
   "p30_am.on": "{n}はChromeで自動投稿する（自己責任）",
+  "p30_am.readh": "再生数",
+  "p30_am.read": "{n}の再生数をChromeで読む（自己責任）",
+  "p30_am.readon": "1時間に1回、Chromeで{n}の自分の投稿を開いて、再生数などを読みます。これも上の規約の対象です。アカウントが制限されたり、停止されたりすることがあります。",
+  "p30_am.readoff": "オフ：{n}を開いて数字を読むことはありません。そのため、投稿の効果は分かりません。数字は「分析」の投稿一覧で入力できます。",
+  "p30_am.readsaidon": "これから{n}の再生数をChromeで読みます。",
+  "p30_am.readsaidoff": "{n}の再生数は読まなくなりました。",
   "p30_am.onhint": "サインイン済みのChromeで、{n}の予約画面にスタジオが入力します。{n}の規約はサイト上のスクリプト操作を禁じており、アカウントが制限・停止されることがあります。",
   "p30_am.offhint": "ご自身で投稿します。ファイルと文章は「投稿」に用意され、時間になるとお知らせします。",
   "p30_am.never": "ご自身で投稿します。{n}のルールはサイトのスクリプト操作を禁じ、永久凍結もあり得るとしています。有料サービスにつなげば、スタジオから投稿できます。",
@@ -149,8 +170,8 @@ Object.assign(I18N.ja, {
 /* AI money (30 Nov 2026 capture: "$9.77 of $23.00, all AI so far" beside "$14.96 November"): two different sums, now
    named. The spending limit counts the AI tools used on reels (py/studio/ai.py spent, purpose "ai…"); the month counts
    every paid call (reviews, words, moving photos, music). */
-Object.assign(I18N.en, { "key.alltime": "AI tools on reels so far (what this limit counts)", "d_cm.title": "Every paid AI call this month" });
-Object.assign(I18N.ja, { "key.alltime": "リール用AIツールの累計（この上限が数える分）", "d_cm.title": "今月の有料AIすべて" });
+Object.assign(I18N.en, { "d_cm.title": "Every paid AI call this month" });
+Object.assign(I18N.ja, { "d_cm.title": "今月の有料AIすべて" });
 /* Posting health (BL-216, 30 Nov 2026 review: "Runs by itself" is true only with the computer on): one line on Posting.
    Posts the studio sends itself (queued) need this computer on and the studio running at their time; YouTube and the
    networks that hold their own schedule do not. Amber when a post failed or went missing in the last 7 days. */

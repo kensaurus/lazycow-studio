@@ -34,11 +34,12 @@ function webHtml() {
       <p class="meta"><button class="linkbtn" data-wsrun="1">${esc(tr("idea.again"))}</button>${why("ws_x.speedwhy")}</p>`;
   } else if (s === "videos") {
     const list = v.videos || [], cur = list[Math.min(site.pick, list.length - 1)];
-    body = !list.length ? `<div class="iempty"><p>${esc(tr("ws_x.novideos"))}</p></div>` : `<div class="ws-md">
-      <ol class="ws-list" role="listbox" aria-label="${esc(tr("ws_x.videos"))}">${list.map((x, i) => `<li><button role="option" aria-selected="${x === cur}" class="${x === cur ? "on" : ""}" data-wspick="${i}">${esc(x.title)}</button></li>`).join("")}</ol>
-      <div class="ws-detail"><p><b>${esc(cur.title)}</b> <a href="${escUrl(cur.url || "")}" target="_blank" rel="noopener">${ico("link", "sm")}</a>${why("ws_x.howpaste")}</p>
+    body = !list.length ? "" : `<div class="ws-md">
+      <ol class="ws-list" role="listbox" aria-label="${esc(tr("ws_x.videos"))}">${list.map((x, i) => `<li><button role="option" aria-selected="${x === cur}" class="${x === cur ? "on" : ""}" data-wspick="${i}">${vzImg(shCover(x.slug, 120) || x.jsonld?.thumbnailUrl?.[0])}<span>${esc(x.title)}</span></button></li>`).join("")}</ol>
+      <div class="ws-detail"><section class="rd-site"><h3>${esc(tr("rd.look"))}</h3><div class="rd-web big" aria-hidden="true"><s></s><u></u><u></u><span>${vzImg(shCover(cur.slug, 480) || cur.jsonld?.thumbnailUrl?.[0])}${ico("play")}</span><u></u><u></u><u></u></div></section>
+        <section><h3>${esc(tr("rd.paste"))} <a href="${escUrl(cur.url || "")}" target="_blank" rel="noopener" aria-label="YouTube: ${esc(cur.title)}">${ico("link", "sm")}</a>${why("ws_x.howpaste")}</h3><p><b>${esc(cur.title)}</b></p>
         <textarea readonly rows="12" class="ws-code" aria-label="${esc(tr("ws_x.snippet"))}">${esc(cur.snippet)}</textarea>
-        <div class="row">${wsCopy("video", tr("ws_x.copy"))}</div></div></div>`;
+        <div class="row">${wsCopy("video", tr("ws_x.copy"))}</div></section></div></div>`;
   } else if (s === "llms") {
     body = `${why("ws_x.llmswhy")}${(v.missing || []).length ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("ws_x.missing", { list: v.missing.join("; ") }))}</p>` : ""}
       <textarea readonly rows="14" class="ws-code" aria-label="llms.txt">${esc(v.text)}</textarea><div class="row">${wsCopy("llms", tr("ws_x.copy"))}</div>`;
@@ -48,6 +49,7 @@ function webHtml() {
       ${v.rows.slice(0, 25).map((r) => `<tr><td>${esc(r.query)}</td><td>${r.clicks}</td><td>${r.impressions}</td><td>${r.position}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${why("ws_x.searchwhy")}`;
   }
+  if (s === "videos" && v && !v.error && !(v.videos || []).length && site.busy !== s) body = rdNone("w", "#/posting");
   return `<section class="rtool ion" id="tool-website"><div class="rtool-head">${kTile({ icon: "globe", hue: 160 })}<div><h2>${esc(tr("ws_x.h"))}${why("ws_x.hint")}</h2></div></div>
     <div class="seg ws-seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${s === k}" class="${s === k ? "on" : ""}" data-wsseg="${k}">${esc(tr(l))}</button>`).join("")}</div>
     <div class="toolout" aria-live="polite">${body}</div></section>`;
@@ -71,13 +73,15 @@ function mnHtml() {
     const kinds = ["all", "question", "complaint", "visit", "praise", "mention"].filter((k) => k === "all" || v.count?.[k]);
     const items = v.items.filter((m) => site.mnKind === "all" || m.kind === site.mnKind);
     body = `<p><b>${esc(tr(v.items.length === 1 ? "ws_x.mn.n1" : "ws_x.mn.n", { n: v.items.length, d: v.days || 14 }))}</b>${v.cached ? ` <span class="chip">${ico("clock", "sm")}${esc(tr("idea.cached"))}</span>` : ""}</p>
+      ${rdMentDays(v.items, v.days || 14)}
       ${kinds.length > 1 ? `<div class="seg" role="radiogroup">${kinds.map((k) => `<button role="radio" aria-checked="${site.mnKind === k}" class="${site.mnKind === k ? "on" : ""}" data-mnkind="${k}">${esc(tr("ws_x.mk." + k))}${k !== "all" ? ` ${v.count[k]}` : ""}</button>`).join("")}</div>` : ""}
       ${!v.sorted && v.items.length ? `<p class="meta">${esc(tr("ws_x.mn.unsorted"))}</p>` : ""}
       ${(v.failed || []).map((f) => `<p class="meta warnline">${ico("alert", "sm")} ${esc(f)}</p>`).join("")}
-      ${items.length ? `<ol class="bsr-list">${items.slice(0, 30).map((m) => `<li class="bsr-post"><div class="bsr-who">${netLogo(chOf(m.network), "sm")}<b>${esc(m.who || m.handle || "")}</b>${m.kind ? `<span class="chip">${esc(tr("ws_x.mk." + m.kind))}</span>` : ""}</div>
+      ${items.length ? `<ol class="bsr-list">${items.slice(0, 30).map((m) => `<li class="bsr-post k-${esc(m.kind || "")}"><div class="bsr-who">${netLogo(chOf(m.network))}<b>${esc(m.who || m.handle || "")}</b>${m.kind ? `<span class="chip">${esc(tr("ws_x.mk." + m.kind))}</span>` : ""}</div>
         <p class="bsr-text">${esc(m.text)}</p>${m.todo && m.todo !== "nothing" ? `<p class="meta">${ico("check", "sm")} ${esc(m.todo)}</p>` : ""}
         <div class="bsr-foot"><span class="meta">${esc(m.at ? ago(m.at) : "")}</span><a class="btn" href="${escUrl(m.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("ws_x.open"))}</a></div></li>`).join("")}</ol>`
-        : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}`;
+        : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}
+      ${(v.terms || []).length ? `<p class="rd-terms"><b>${esc(tr("rd.terms"))}</b>${v.terms.map((t) => `<span>${ico("search", "sm")}${esc(t)}</span>`).join("")}</p>` : ""}`;
   }
   return `<section class="rtool ion" id="tool-mentions">${head}<div class="toolout" aria-live="polite">${body}</div></section>`;
 }
@@ -108,7 +112,7 @@ Object.assign(I18N.en, {
   "ws_x.tab": "For your website", "ws_x.tabhint": "Embeds, video data, llms.txt and Google searches for your own site.",
   "ws_x.h": "For your website", "ws_x.hint": "Copy these into your own site. Nothing here is posted.",
   "ws_x.videos": "Video embeds", "ws_x.llms": "llms.txt", "ws_x.searches": "Google searches", "ws_x.reading": "Reading…",
-  "ws_x.novideos": "No reel is out on YouTube yet: embeds show here once one is.",
+
   "ws_x.howpaste": "Paste this into the page the video belongs on. The second part tells Google what the video is, so the page can show as a video result.",
   "ws_x.snippet": "Embed and video data", "ws_x.copy": "Copy", "ws_x.copied": "Copied",
   "ws_x.llmswhy": "llms.txt is a short file at your website's root (yoursite/llms.txt) that AI assistants read to learn what your place is. Built only from your own name, link, facts with sources and videos.",
@@ -129,7 +133,7 @@ Object.assign(I18N.ja, {
   "ws_x.tab": "自分のサイト用", "ws_x.tabhint": "自分のサイトに貼る埋め込み・動画データ・llms.txtと、Google検索の言葉。",
   "ws_x.h": "自分のサイト用", "ws_x.hint": "自分のサイトにコピーして使います。ここから投稿はされません。",
   "ws_x.videos": "動画の埋め込み", "ws_x.llms": "llms.txt", "ws_x.searches": "Google検索", "ws_x.reading": "読み込み中…",
-  "ws_x.novideos": "YouTubeに出ているリールはまだありません。出たらここに埋め込みが出ます。",
+
   "ws_x.howpaste": "動画を載せたいページに貼ってください。後半はGoogleに動画の内容を伝え、動画として検索結果に出やすくします。",
   "ws_x.snippet": "埋め込みと動画データ", "ws_x.copy": "コピー", "ws_x.copied": "コピーしました",
   "ws_x.llmswhy": "llms.txtはサイトの一番上（サイト/llms.txt）に置く短いファイルで、AIアシスタントが場所について読むものです。自分の名前・リンク・出典つきの事実・動画だけで作ります。",

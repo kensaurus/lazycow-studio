@@ -63,7 +63,8 @@ def test_a_backup_put_back_gives_the_same_studio(studio):
     assert (studio / "projects" / "made-later.json").is_file()  # made since the backup: kept
     # What was there before the restore can be put back too.
     backup.restore(out["before"])
-    assert posting.posts() == []
+    assert [p["status"] for p in posting.posts()] == ["scheduled"], "YouTube has this booking: no copy of the log can make it unknown"
+    assert not (studio / "words.json").read_text(encoding="utf-8").count("hooks")
 
 
 def test_keys_sign_ins_and_renders_are_not_in_a_backup(studio):
@@ -99,6 +100,74 @@ def test_only_the_newest_are_kept_and_only_this_projects(studio, monkeypatch):
     assert backup._own_name() == own, "saving a setting keeps whose backups these are"
     backup.make()
     assert len(backup.backups()) == 3 and all(f.is_file() for f in others)
+
+
+def test_copies_of_an_emptied_catalog_never_push_out_the_good_ones(studio):
+    good = backup.make()
+    backup.save_settings({"keep": 1})
+    backup.catalog_path().unlink()
+    with db.connect():
+        pass  # a new, empty one
+    assert backup.lost() == 1, "known before the next copy"
+    posting.record("new-1", "youtube", "planned", "2030-01-02T19:00+09:00")  # the day's plan goes on by itself
+    for _ in range(4):
+        out = backup.make()
+    have = {b["name"]: b["good"] for b in backup.status()["backups"]}
+    assert out["lost"] == 1 and have == {good["name"]: True, out["name"]: False}, "the good one stays, the newer ones take turns"
+    backup.restore(good["file"])
+    assert backup.lost() == 0
+    assert "lost" not in backup.make() and len(backup.backups()) == 1, "tidied again once the posts are back"
+
+
+def test_plans_a_person_deleted_are_no_lost_catalog(studio):
+    backup.save_settings({"keep": 1})
+    backup.make()
+    with db.connect() as con:
+        con.execute("DELETE FROM posts")
+    assert backup.lost() == 0
+    assert "lost" not in backup.make() and len(backup.backups()) == 1
+
+
+def test_an_older_empty_copy_put_back_is_no_lost_catalog(studio):
+    with db.connect() as con:
+        con.execute("DELETE FROM posts")
+    empty = backup.make()
+    time.sleep(1.1)
+    posting.record("bread-1", "youtube", "scheduled", "2030-01-01T19:00+09:00")
+    backup.make()
+    backup.restore(empty["file"])
+    assert backup.lost() == 0 and "lost" not in backup.make()
+
+
+def test_while_a_list_is_damaged_the_copies_from_before_stay(studio):
+    good = backup.make()
+    backup.save_settings({"keep": 1})
+    (studio / "data" / "themes.json").write_text('{"themes": {"a"', encoding="utf-8")
+    for _ in range(4):
+        out = backup.make()
+    assert [b["name"] for b in backup.backups()] == [out["name"], good["name"]] and out["hurt"] is True
+    (studio / "data" / "themes.json").write_text("{}", encoding="utf-8")
+    assert "hurt" not in backup.make() and len(backup.backups()) == 1
+
+
+def test_undo_does_not_send_a_post_a_second_time(studio):
+    with db.connect() as con:
+        con.execute("DELETE FROM posts")
+    posting.record("bread-1", "bluesky", "queued", "2030-01-01T10:30+09:00")
+    made = backup.make()
+    way_back = backup.restore(made["file"])["before"]
+    with db.connect() as con:  # it goes out after the restore
+        con.execute("UPDATE posts SET status = 'posted', url = 'https://bsky.app/x'")
+    backup.restore(way_back)
+    assert [(p["slug"], p["status"]) for p in posting.posts()] == [("bread-1", "posted")]
+
+
+def test_only_a_few_ways_back_are_kept(studio):
+    made = backup.make()
+    first = backup.restore(made["file"])["before"]
+    for _ in range(7):
+        backup.restore(made["file"])
+    assert len(backup.status()["before"]) == backup.KEEP_BEFORE and not Path(first).exists()
 
 
 def test_a_missing_disk_is_said_and_remembered(studio):

@@ -74,4 +74,4 @@ function footLeftHtml() {
 /* Names of the two bars on a Results card. */
 Object.assign(I18N.en, { "in.l.studio": "Studio", "in.l.other": "Your others", "in.l.with": "With", "in.l.without": "Without", "in.l.live": "Live", "in.l.before": "Before", "in.l.now": "Now" });
 Object.assign(I18N.ja, { "in.l.studio": "スタジオ", "in.l.other": "ほかの投稿", "in.l.with": "あり", "in.l.without": "なし", "in.l.live": "ライブ", "in.l.before": "前", "in.l.now": "今" });
-Object.assign(I18N.en, { "key.spentshort": "{n} spent", p42_short: "Needs about {n} posts a side to tell apart" }); Object.assign(I18N.ja, { "key.spentshort": "{n}使用", p42_short: "差を見分けるには、それぞれ約{n}件の投稿が必要" });
+Object.assign(I18N.en, { p42_short: "Needs about {n} posts a side to tell apart" }); Object.assign(I18N.ja, { p42_short: "差を見分けるには、それぞれ約{n}件の投稿が必要" });

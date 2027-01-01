@@ -21,7 +21,7 @@ import json
 import os
 import re
 
-from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, SPEC
+from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, SPEC, write_whole
 
 __all__ = ["RANCH", "brand", "home_place", "copy_rules", "save_brand", "end_card", "BRAND_FILE"]
 
@@ -169,7 +169,7 @@ def save_brand(fields: dict) -> dict:
                             "names": [str(n).strip() for n in (p.get("names") or []) if str(n).strip()][:10],
                             "awayEvents": [str(e).strip() for e in (p.get("awayEvents") or []) if str(e).strip()][:50]}
     BRAND_FILE.parent.mkdir(parents=True, exist_ok=True)
-    BRAND_FILE.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(BRAND_FILE, json.dumps(out, ensure_ascii=False, indent=2) + "\n")
     return {**brand(), "place": home_place(), "rules": copy_rules()}
 
 

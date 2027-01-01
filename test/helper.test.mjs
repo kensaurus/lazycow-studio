@@ -11,8 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  ownBrowsers, tiktokHeard, tiktokRowAt, tiktokRows, onSite, wrongTikTok, linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek as weekOf, postFor, postObjects, xCountText,
-  lineAccount, lineRadios, missingLines, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, zonedIso,
+  ownBrowsers, tiktokHeard, tiktokRowAt, tiktokRows, onSite, wrongTikTok, linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, planWeek as weekOf, postFor, postObjects,   lineAccount, lineRadios, missingLines, pinByTitle, scheduleRefusal, splitTags, tiktokLabels, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -54,23 +53,6 @@ test("LINE: the project's own account is opened, another one stops the post, a n
 /* ---------- performance readers ---------- */
 test("counts read the way sites print them", () => {
   assert.deepEqual(["1,234", "1.2K", "3.4M", "1.5万", "2億", "12", "", "abc", null].map(countOf), [1234, 1200, 3400000, 15000, 200000000, 12, null, null, null]);
-});
-
-test("X's action bar label gives replies, reposts, likes, bookmarks and views, in English and Japanese", () => {
-  assert.deepEqual(parseXLabel("3 replies, 2 reposts, 10 likes, 1 bookmark, 4,567 views"), { comments: 3, shares: 2, likes: 10, saves: 1, views: 4567 });
-  assert.deepEqual(parseXLabel("12 likes, 1.2K views"), { likes: 12, views: 1200 });
-  assert.deepEqual(parseXLabel("3 件の返信、2 件のリポスト、10 件のいいね、1 件のブックマーク、456 件の表示"), { comments: 3, shares: 2, likes: 10, saves: 1, views: 456 });
-  assert.deepEqual(parseXLabel(""), {});
-});
-
-test("X's page since 11 Dec: counts on the buttons and the views link, after the video player's own label", () => {
-  // Read off a post of 7 Dec on 16 Dec 2026 (X's own doubled "件の" included).
-  const ja = { labels: ["もっと見る", "動画", "一時停止", "ミュートを解除", "64回", "0件の返信。返信する\n", "0件の件のリポスト。リポストする", "3件のいいね。いいねする\n", "0 件のブックマーク。ブックマーク", "共有"],
-    links: ["19:00 · 2026年12月7日", "64 表示回数"] };
-  assert.deepEqual(parseXLabel(xCountText(ja)), { comments: 0, shares: 0, likes: 3, saves: 0, views: 64 });
-  const en = { labels: ["Video", "0 Replies. Reply", "2 reposts. Repost", "1 Like. Like", "0 Bookmarks. Bookmark", "Share post"], links: ["7:00 PM · Dec 7, 2026", "1.2K\nViews"] };
-  assert.deepEqual(parseXLabel(xCountText(en)), { comments: 0, shares: 2, likes: 1, saves: 0, views: 1200 });
-  assert.deepEqual(parseXLabel(xCountText({ labels: ["動画", "共有"], links: ["19:00 · 2026年12月7日"] })), {}, "only the player's label: no counts, not zeros");
 });
 
 test("post objects are found in a site's own data, with counts one level down and rates as percentages", () => {
@@ -535,20 +517,6 @@ test("LINE: the audience and send-time radios are found by their labels, not by 
   assert.deepEqual(lineRadios(page([["x", "a"], ["x", "b"]])), { all: -1, later: -1 });
 });
 
-test("X: the signed-in account from the profile link, else from the account button", () => {
-  assert.equal(xHandle("/examplecamp", ""), "examplecamp");
-  assert.equal(xHandle(null, "Mountain Camp\n@examplecamp"), "examplecamp", "the account button when the link is missing");
-  assert.equal(xHandle("/i/flow/login", "Log in"), null, "a sign-in page names no account");
-  assert.equal(xHandle("", ""), null);
-});
-
-test("X: a post's time from its id (X no longer shows a <time> on the profile)", () => {
-  // 2126654841493786997: the profile showed it as "Nov 28" (2026).
-  assert.equal(new Date(xIdTime("2126654841493786997")).toISOString().slice(0, 10), "2026-11-28");
-  assert.equal(xIdTime(""), null);
-  assert.equal(xIdTime("examplehandle"), null);
-});
-
 test("Pinterest: an unlinked pin is found on the account's page by its title, never by a guess", () => {
   const pins = [
     { id: "1", title: "区画がないから、好きな場所に張る。いちばん近い民家まで、道のりで約10km。｜Mountain Camp" },
@@ -624,7 +592,7 @@ test("a site without a sign-in cookie is signed out when your Chrome was asked t
   assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: false, at, by: "extension" } }, now), { "line-oa": false });
   assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: false, at } }, now), {}, "the helper's own old window says nothing about your Chrome");
   assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: false, at: "2026-12-25T07:00:00Z", by: "extension" } }, now), {}, "too long ago to know");
-  assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: true, at, by: "extension" }, x: { signedIn: false, at, by: "extension" }, gone: { signedIn: false, at, by: "extension" } }, now), {}, "X has a cookie that says it");
+  assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: true, at, by: "extension" }, threads: { signedIn: false, at, by: "extension" }, gone: { signedIn: false, at, by: "extension" } }, now), {}, "Threads has a cookie that says it");
 });
 test("a sign-out neither hides a network that could not be read nor is cleared by another one's read", () => {
   const line = { network: "line-oa", state: "signin" }, x = { network: "x", state: "unreadable", unread: true };

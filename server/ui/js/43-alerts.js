@@ -27,29 +27,6 @@ async function loadAlerts() {
   AL.v = await api("/api/alerts").catch((e) => ({ error: e.message }));
   alDraw();
 }
-function alertsRow(row) {
-  loadAlerts();
-  const v = AL.v;
-  if (!v || v.error) return row("bell", tr("al.h"), esc(v?.error || "…"));
-  const bad = v.last && !v.last.ok, why1 = bad ? (lang === "ja" && v.last.ja?.error) || v.last.error || "" : "";
-  const said = [v.on ? tr("al.on", { h: v.address.host }) : tr("al.off"), bad ? tr("al.failed", { e: why1 }) : v.last ? tr("al.last", { t: whenText(v.last.at) }) : ""].filter(Boolean).join(" · ");
-  const ctl = (v.address.set ? `<label class="switch"><input type="checkbox" data-alon="1" ${v.on ? "checked" : ""}><span>${esc(tr("al.turn"))}</span></label>
-      <button type="button" data-altest="1" ${AL.busy ? "disabled" : ""} data-kind="send">${AL.busy ? `<span class="spin"></span> ${esc(tr("al.sending"))}` : `${ico("send", "sm")}${esc(tr("al.test"))}`}</button>` : "")
-    + `<button type="button" data-alopen="1" data-kind="${AL.open ? "quiet" : "open"}" aria-expanded="${AL.open}">${ico("gear", "sm")}${esc(tr(AL.open ? "al.close" : "al.setup"))}</button>`;
-  return row("bell", tr("al.h"), `${bad ? `${ico("alert", "sm")} ` : ""}${esc(said)}${why("al.what")}`, ctl) + (AL.open ? alertsSetup(v) : "");
-}
-function alertsSetup(v) {
-  const kind = AL.kind || v.kind, phone = kind === "ntfy", same = kind === v.kind, set = same && v.address.set;
-  const sub = (label, value, ctl) => `<li class="ev-row ev-sub"><span></span><b>${esc(label)}</b><span class="ev-val">${value}</span><span class="ev-ctl">${ctl}</span></li>`;
-  const day = (d) => new Date(Date.UTC(2026, 10, 15 + d)).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "long", timeZone: "UTC" });  // 15 Nov 2026 is a Sunday
-  const tick = (e) => `<label class="switch"><input type="checkbox" data-alevent="${e}" ${v.events[e] ? "checked" : ""}><span>${esc(tr(`al.e.${e}`))}</span></label>`;
-  return sub(tr("al.to"), `${esc(tr(phone ? "al.ntfyhow" : "al.hookhow"))}${why(phone ? "al.ntfywhy" : "al.hookwhy")}`,
-    `<select data-alkind="1" aria-label="${esc(tr("al.to"))}">${["ntfy", "webhook"].map((k) => `<option value="${k}" ${k === kind ? "selected" : ""}>${esc(tr(`al.${k}`))}</option>`).join("")}</select>`)
-    + sub(tr("al.address"), esc(set ? tr("al.saved", { h: v.address.host }) : ""), `<input type="text" id="alAddress" value="${esc(AL.address)}" placeholder="${esc(tr(phone ? "al.topicph" : "al.hookph"))}" aria-label="${esc(tr("al.address"))}" autocomplete="off" spellcheck="false">${phone ? `<button type="button" data-alrandom="1" data-kind="do">${ico("sparkle", "sm")}${esc(tr("al.random"))}</button>` : ""}`)
-    + sub(tr("al.key"), esc(set && v.key.set ? tr("al.keyset") : ""), `<input type="password" id="alKey" value="${esc(AL.key)}" placeholder="${esc(tr(phone ? "al.token" : "al.secret"))}" aria-label="${esc(tr(phone ? "al.token" : "al.secret"))}" autocomplete="new-password">
-      <button type="button" data-alsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("al.save"))}</button>${set ? `<button type="button" data-alremove="1" data-kind="drop">${esc(tr("al.remove"))}</button>` : ""}`)
-    + `<li class="ev-row ev-sub al-what"><span></span><b>${esc(tr("al.about"))}</b><span class="ev-ctl">${Object.keys(v.events).slice(0, -1).map(tick).join("")}<span class="al-film">${tick("film.next")}<select data-alday="1" aria-label="${esc(tr("al.day"))}">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}" ${d === v.filmDay ? "selected" : ""}>${esc(day(d))}</option>`).join("")}</select></span></span></li>`;
-}
 async function alSave(change, said = "al.ok") {
   try { AL.v = await post("/api/alerts", { lang, ...change }); toast(`${ico("check", "sm")} ${esc(tr(said))}`, 4000); return true; }
   catch (e) { toast(`${ico("alert", "sm")} ${esc(e.message)}`, 9000); return false; }

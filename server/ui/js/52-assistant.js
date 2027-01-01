@@ -48,7 +48,7 @@ const asLogin = () => (as.v?.folder ? (/Windows/.test(navigator.userAgent) ? `$e
 function asAsk() {
   const V = as.v, job = as.job, J = V.jobs[job], n = Math.min(as.n[job] || AS_START[job], J.most), off = V.busy || as.busy || !["ready", "unknown"].includes(V.state);
   if (job === "reels") asDays();
-  const card = ([id, icon]) => `<button type="button" class="as-job${id === job ? " on" : ""}" data-asjob="${id}" aria-pressed="${id === job}">${ico(icon)}<b>${esc(tr("as_v.j." + id))}</b><span>${esc(tr("as_v.s." + id))}</span></button>`;
+  const card = ([id, icon]) => `<button type="button" class="as-job${id === job ? " on" : ""}" data-asjob="${id}" aria-pressed="${id === job}">${ico(icon)}${pcJobArt(id)}<b>${esc(tr("as_v.j." + id))}</b><span>${esc(tr("as_v.s." + id))}</span></button>`;
   return `<h2>${ico("sparkle", "sm")} ${esc(tr("as_v.what"))}${why("as_v.whatwhy")}</h2><div class="as-jobs" role="group" aria-label="${esc(tr("as_v.what"))}">${AS_JOBS.map(card).join("")}</div>
     <div class="as-form"><label>${esc(tr("as_v.n." + job))}<select data-asn>${Array.from({ length: J.most }, (_, i) => `<option ${i + 1 === n ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label>
       ${job === "reels" ? `<label>${esc(tr("as_v.day"))}<select data-asday><option value="">${esc(tr("as_v.anyday"))}</option>${(as.days || []).map((d) => `<option value="${esc(d.where)}" ${d.where === as.where ? "selected" : ""}>${esc(hapWhen(d.where))} · ${esc(tr("as_v.newn", { n: d.new }))}</option>`).join("")}</select></label>` : ""}
@@ -91,11 +91,16 @@ function asRuns() {
       <ol class="as-steps" data-keepscroll="as">${asSteps(r.steps).map((s) => `<li class="${s.bad ? "bad" : s.done ? "ok" : "on"}">${ico(AS_ICON[s.tool] || "gear", "sm")}<b>${esc(tr("as_v.t." + asKey(s.tool)))}${s.times > 1 ? ` ×${s.times}` : ""}</b><span class="meta">${esc(s.about)}</span>${s.done || s.bad ? ico(s.bad ? "alert" : "check", "sm") : `<span class="spin"></span>`}</li>`).join("") || `<li class="on">${ico("hourglass", "sm")}<b>${esc(tr("as_v.starting"))}</b></li>`}</ol></div>`;
   }
   if (!V.runs.length) return `<h2>${ico("clock", "sm")} ${esc(tr("as_v.last"))}</h2><p class="meta">${esc(tr("as_v.none"))}</p>`;
-  const open = V.runs.find((x) => x.id === as.open) || V.runs[0];
+  const open = V.runs.find((x) => x.id === as.open) || V.runs.find((x) => (x.said || x.made.length) && Date.now() - x.at < 864e5);  // yesterday's report is opened by a press
+  // Each job as what came of it: the videos it made or looked at, or the lines it wrote.
+  const reelOf = (s) => (overview.reels || []).find((y) => (y.slug === s || `story-${y.slug}` === s) && y.hook);
+  const shows = (x) => { const l = [...new Set([...x.made, ...(x.items || []).map((i) => i.name)].map(reelOf).filter(Boolean))], words = x.job === "lines" ? (x.items || []).slice(0, 3) : [];
+    return l.length ? `<span class="as-shot n${Math.min(4, l.length)}">${l.slice(0, 4).map((r) => `<img src="${thumb(r.hook, 200)}&v=${r.updated || 0}" alt="" loading="lazy">`).join("")}</span>` : words.length ? `<span class="as-shot words">${words.map((w) => `<q>${esc(w.name)}</q>`).join("")}</span>` : `<span class="as-shot none">${ico(AS_JOBS.find((j) => j[0] === x.job)?.[1] || "robot")}</span>`; };
+  const brought = (x) => (x.state === "error" ? tr("as_v.e." + asKey(x.why)) : x.made.length ? `${tr("pc.made")} ${x.made.length}` : x.lines ? tr("pc.wrote", { n: x.lines }) : x.items?.length ? `${tr("pc.looked")} ${x.items.length}` : tr("pc.nothing"));
   const state = (x) => (x.state === "done" ? "ok" : x.state === "stopped" ? "wait" : "bad");
-  return `<h2>${ico("clock", "sm")} ${esc(tr("as_v.last"))}</h2><div class="as-two"><ul class="as-list" data-keepscroll="asl">${V.runs.map((x) => `<li><button type="button" class="${x === open ? "on" : ""} ${state(x)}" data-asrun="${x.id}" aria-pressed="${x === open}">${ico(AS_JOBS.find((j) => j[0] === x.job)?.[1] || "robot", "sm")}<b>${esc(tr("as_v.j." + x.job))}</b><span class="meta">${ago(new Date(x.at).toISOString())}</span></button></li>`).join("")}</ul>
-    <div class="as-said">${open.state === "error" ? `<p class="cn-fix bad">${ico("alert", "sm")}<span>${esc(tr("as_v.e." + asKey(open.why)))}${open.ends ? ` ${esc(tr("as_v.until", { t: asWhen(open.ends) }))}` : ""}</span></p>` : open.state === "stopped" ? `<p class="meta">${esc(tr("as_v.stopped"))}</p>` : ""}
-      ${made(open) && !open.items?.length ? `<div class="as-out">${made(open)}</div>` : ""}${open.said ? `<div class="as-text${open.items?.length ? " short" : ""}">${esc(open.said.replace(/\*\*|^#+ /gm, ""))}</div>` : ""}${asItems(open)}</div></div>`;
+  const report = (x) => (x !== open ? "" : `<li class="as-rep"><div class="as-said">${open.state === "error" ? `<p class="cn-fix bad">${ico("alert", "sm")}<span>${esc(tr("as_v.e." + asKey(open.why)))}${open.ends ? ` ${esc(tr("as_v.until", { t: asWhen(open.ends) }))}` : ""}</span></p>` : open.state === "stopped" ? `<p class="meta">${esc(tr("as_v.stopped"))}</p>` : ""}
+      ${made(open) && !open.items?.length ? `<div class="as-out">${made(open)}</div>` : ""}${open.said ? `<div class="as-text${open.items?.length ? " short" : ""}">${esc(open.said.replace(/\*\*|^#+ /gm, ""))}</div>` : ""}${asItems(open)}</div></li>`);
+  return `<h2>${ico("clock", "sm")} ${esc(tr("as_v.last"))}</h2><ul class="as-list">${V.runs.slice(0, 12).map((x) => `<li><button type="button" class="${x === open ? "on" : ""} ${state(x)}" data-asrun="${x.id}" aria-pressed="${x === open}">${shows(x)}<span class="as-cap"><b>${ico(AS_JOBS.find((j) => j[0] === x.job)?.[1] || "robot", "sm")}${esc(tr("as_v.j." + x.job))}</b><small>${esc(x.state === "stopped" && !x.made.length ? tr("pc.stop") : brought(x))}</small><small>${esc(ago(new Date(x.at).toISOString()))}</small></span></button></li>${report(x)}`).join("")}</ul>`;
 }
 function asPaint() {
   const box = document.getElementById("asBox");
@@ -107,9 +112,11 @@ function asPaint() {
   for (const [id, html] of [["asAsk", asAsk()], ["asWho", asWho()], ["asRuns", asRuns()]]) {
     const el = document.getElementById(id);
     if (el.asHtml === html) continue;
+    const held = el.contains(document.activeElement) ? focusHeld() : null;
     const typing = el.contains(document.activeElement) && document.activeElement.matches("input"), list = el.querySelector("[data-keepscroll]")?.scrollTop;
     if (typing && el.asHtml) continue;  // never under somebody's fingers; the next change draws it
     el.innerHTML = html; el.asHtml = html;
+    focusBack(held);
     const again = el.querySelector("[data-keepscroll]");
     if (again) again.scrollTop = V.now ? again.scrollHeight : list || 0;
   }
@@ -131,7 +138,7 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const d = b.dataset;
   if (d.asjob) { as.job = d.asjob; lsSet("lc.as.job", as.job); asPaint(); return document.querySelector(`[data-asjob="${as.job}"]`)?.focus(); }
-  if (d.asrun) { as.open = Number(d.asrun); asPaint(); return document.querySelector(`[data-asrun="${d.asrun}"]`)?.focus(); }
+  if (d.asrun) { as.open = Number(d.asrun); asPaint(); document.querySelector(`[data-asrun="${d.asrun}"]`)?.focus({ preventScroll: true }); return document.querySelector(".as-rep")?.scrollIntoView({ block: "nearest", behavior: moCalm() ? "auto" : "smooth" }); }
   if ("asfresh" in d) return asLoad(true);
   if ("asstop" in d) return asDo({ action: "stop" });
   asDo({ action: "start", job: as.job, n: as.n[as.job] || AS_START[as.job], lang, ...(as.job === "reels" && as.where ? { where: as.where } : {}), ...(as.job !== "check" && as.wish.trim() ? { wish: as.wish.trim() } : {}) });

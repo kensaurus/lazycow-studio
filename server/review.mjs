@@ -42,7 +42,7 @@ import { shelfPrefix, shelveOld } from "./shelf.mjs";
 import { bringHomeAtStart } from "./bring-home.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, renderedSince, REPLACEABLE, SOON_MS, YT_PER_DAY } from "./swap.mjs";
-import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, asksFirst, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
+import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, mayRead, NET_RULES, NO_CHROME, READ_NETS, readOn, withReads, asksFirst, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
 import { netName, networkId, pageNets, SIGNIN as SIGNIN_NETS, usePlugins } from "./networks.mjs";
 import { pluginChannels } from "./plugins.mjs";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
@@ -97,6 +97,7 @@ import { createStore as problemStore, backupsDue, bookedUnapproved, findProblems
 import { limitMs, pythonService } from "./service.mjs";
 import { ownDir, STORE } from "./own.mjs";
 import { dailyShorts } from "./daily.mjs";
+import { askPutBack, damaged, fromBackup, lastPutBack, putBackAtStart, saysDamaged } from "./put-back.mjs";
 import { dueGate, dueNow, fileStamp, MOST_STARTS, passingFailure, resumable, shorterLog, silentFor, waitLonger, writeWhole } from "./recovery.mjs";
 import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
@@ -128,7 +129,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "own.mjs", "bring-home.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "calendar.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "own.mjs", "bring-home.mjs", "recovery.mjs", "put-back.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "calendar.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 /* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
@@ -277,6 +278,8 @@ const TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".jpg": "image/j
   ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".flac": "audio/flac", ".json": "application/json" };
 const ENV = { ...process.env, PYTHONPATH: join(ROOT, "py"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
 for (const [key, value] of Object.entries(FILE_ENV)) if (key.startsWith("STUDIO_") && !process.env[key]) ENV[key] = value;
+// A backup somebody asked to put back: now, before anything of the project is read (server/put-back.mjs).
+if (!QUIET) putBackAtStart({ data: DATA, py: PY, cwd: ROOT, env: ENV, project: ACTIVE_WS?.id || "main" });
 const PYTHON = pythonRunner({ py: PY, cwd: ROOT, env: ENV, kill: killTree, spares: spareCount(ENV.STUDIO_SPARES, QUIET ? 0 : 2) });  // ENV is read at each call: saving a key changes it
 
 /** The long videos of this project: the plan (parts, days, chapters) and, per part, what was built and any job. */
@@ -692,6 +695,7 @@ function channelsView() {
     // Your Chrome posts it only where you turned that on (autoplan.mjs chromeOn); the network's own rule goes with it.
     if (c.id === "line-oa" && Number(o.line?.friends) > 0) c.friends = Math.floor(Number(o.line.friends));  // LINE's monthly messages (lineRoom)
     if (CHROME_NETS.includes(c.id) || NO_CHROME.includes(c.id)) { c.chrome = chromeOn(c.id, o, existsSync(own) || RANCH); c.chromeNever = NO_CHROME.includes(c.id); c.rule = NET_RULES[c.id] || null; }
+    if (READ_NETS.includes(c.id)) c.reads = readOn(c.id, o);  // your Chrome reads its view counts: off until turned on
   }
   const hours = bookingHours(spec, AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone, learnedBand);  // when Plan posts books each one
   for (const c of spec.channels) c.hours = hours[c.id];
@@ -709,7 +713,7 @@ function chromeRefusal(network) {
   if (!CHROME_NETS.includes(network)) return "";
   return chromeNets().includes(network) ? "" : `Your Chrome does not post on ${name}: it is set to "You post it" (Settings › Accounts). The file and the words are ready in Posting.`;
 }
-function setNetwork(id, { on, account, trial, chrome, friends }) {
+function setNetwork(id, { on, account, trial, chrome, friends, reads }) {
   const own = join(DATA, "networks.json"), existed = existsSync(own) || RANCH;
   let o = existsSync(own) ? JSON.parse(readFileSync(own, "utf8")) : {};
   // The Chrome list is written out the first time the file is written, from what it means now (30 Nov 2026 review: on a
@@ -728,6 +732,7 @@ function setNetwork(id, { on, account, trial, chrome, friends }) {
   if (typeof account === "string") o = withAccount(o, id, account.trim() ? cleanName(account) : "");
   if (id === "instagram" && trial !== undefined) { if (typeof trial === "boolean") o.igTrial = trial; else delete o.igTrial; }
   if (typeof chrome === "boolean") o = withChrome(o, id, chrome, existed);
+  if (typeof reads === "boolean") o = withReads(o, id, reads);
   if (id === "line-oa" && friends !== undefined) { if (friends > 0) o.line = { ...(o.line || {}), friends }; else delete o.line; }
   writeWhole(own, JSON.stringify(o, null, 2));
 }
@@ -965,16 +970,16 @@ async function tickPerf() {
   try { await perf("collect", { timer: true }); } catch { /* offline or a network refused; the next hour tries again */ }
   forgetSharedReads(); tellChanged();  // the scores and the forecasts are made of these numbers, also those an open page read ahead
   warmPerf();
-  // The networks without an API (TikTok, Pinterest, Google Maps, LinkedIn; X until its API is connected): read in your Chrome, but only while the
-  // helper is already connected to it. The timer never opens a connect page or asks for a click.
-  if (extensionConnected()) { startPerfBrowser({ why: "timer" }); checkBooked().catch(() => {}); }
+  // The networks without an API (TikTok, Pinterest, Google Maps, LinkedIn): read in your Chrome only where a person turned that on (mayRead), and only
+  // while the helper is already connected to it. The timer never opens a connect page or asks for a click. X is never opened.
+  if (extensionConnected()) { if (mayRead(channelsView().channels).length) startPerfBrowser({ why: "timer" }); checkBooked().catch(() => {}); }
 }
 /* Once a day: are the LinkedIn bookings still good on LinkedIn? It drops a post whose video it could not keep and only
    its own scheduled list says so (three lost between 22 Nov and 13 Dec 2026, one more caught before its day). */
 let bookedChecked = 0;
 async function checkBooked() {
   const pageId = LINKEDIN_PAGE;
-  if (!pageId || Date.now() - bookedChecked < 20 * 3600e3) return null;
+  if (!pageId || Date.now() - bookedChecked < 20 * 3600e3 || !chromeNets().includes("linkedin")) return null;  // part of booking there: only where your Chrome posts
   const all = (await ask({ cmd: "posts" })).filter((p) => p.network === "linkedin");
   const rows = all.filter((p) => p.status === "scheduled" && Date.parse(p.at) > Date.now() + 10 * 60e3);
   if (!rows.length) return null;
@@ -1214,7 +1219,7 @@ setInterval(tickAuto, 10 * 60_000);
 const AI_TIMEOUT = { status: 60_000, estimate: 120_000, review: 300_000, "last-review": 30_000, "check-key": 40_000, "save-key": 40_000, "save-caps": 20_000, credits: 60_000, "save-llm": 40_000, "llm-presets": 20_000, providers: 30_000, select: 40_000, "save-price": 20_000, voices: 40_000,
   workflow: 60_000, "workflow-apply": 60_000, "workflow-undo": 60_000, "spend-month": 30_000, health: 40_000, "health-reset": 30_000, fallback: 40_000 };
 const AI_TOOLS = ["review", "sharpen", "slowmo", "living", "foley", "behind", "music", "voice"];
-const AI_SETTINGS = ["fal_key", "openrouter_key", "together_key", "keys", "ai_reel_cap_usd", "ai_total_cap_usd", "daily_usd_budget", "llm"];
+const AI_SETTINGS = ["fal_key", "openrouter_key", "together_key", "keys", "computer_keys", "ai_reel_cap_usd", "ai_total_cap_usd", "daily_usd_budget", "llm"];
 /* The AI provider registry (shared/ai-providers.json, docs/ai-api.md): ids are checked here, names and models by py/studio/ai.py. */
 const AI_PROVIDER_RX = /^[a-z0-9][a-z0-9-]{1,29}$/;
 const AI_CAPABILITIES = ["voice", "music", "sfx", "upscale", "slowmo", "img2video", "bg-cut", "llm", "vision"];
@@ -2400,7 +2405,7 @@ function startPerfBrowser({ networks = [], why = "asked" } = {}) {
     const ms = manifests();
     // A post that could not be read waits longer each time (1, 2, 4 hours, at most a day). A person who asks gets them all.
     const later = perfTries(), wait = (n) => `${n.post_id} ${n.checkpoint}`;
-    const wanted = needsNumbers.filter((n) => PERF_NETWORKS.includes(n.network)), now = why === "timer" ? wanted.filter((n) => later.ready(wait(n))) : wanted;
+    const may = mayRead(channelsView().channels), wanted = needsNumbers.filter((n) => PERF_NETWORKS.includes(n.network) && may.includes(n.network)), now = why === "timer" ? wanted.filter((n) => later.ready(wait(n))) : wanted;
     const items = now.map((n) => {
       const what = (() => { try { return postFor(ms.find((m) => m.slug === n.slug), n.network); } catch { return null; } })();
       return { ...n, hint: what?.text?.split("\n").find((l) => l.trim()) || "" };
@@ -2530,7 +2535,12 @@ let problemsRunning = null;
 async function tickProblems() {
   if (problemsRunning) return problemsRunning;
   problemsRunning = (async () => {
-    const posts = await ask({ cmd: "posts" }).catch(() => []);
+    let broken = false;
+    const posts = await ask({ cmd: "posts" }).catch((e) => { broken = saysDamaged(e); return []; });
+    const lastCopy = backupFile(DATA, "backup-last.json"), told = fromBackup(lastCopy, lastPutBack(DATA));
+    const gone = lastCopy?.catalog ? Number(await ask({ cmd: "backup_lost" }).catch(() => 0)) || 0 : 0;
+    const hurt = { ...damaged(DATA), gone, now: Array.isArray(posts) ? posts.length : 0 };
+    if (broken || told.catalog) hurt.catalog = true;
     const reviews = await reviewRows().catch(() => []);
     let parts = [];
     try { parts = vlogsView().parts || []; } catch { /* no long videos here */ }
@@ -2549,7 +2559,7 @@ async function tickProblems() {
     try { readErrs = readErrors(DATA); } catch { /* no numbers read yet */ }
     for (const id of supersededHelperRuns(PROBLEMS.open(), Array.isArray(posts) ? posts : [])) PROBLEMS.clear(id);  // over: the network booked fine since
     const asks = await ask({ cmd: "asks" }).catch(() => null);  // questions a reel still has to answer
-    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, nets: Object.fromEntries((channelsView().channels || []).map((c) => [c.id, { off: !!c.off, hand: "chrome" in c && !c.chrome && !connections?.[c.id]?.connected, api: NO_CHROME.includes(c.id) }])), plan: st?.plan || null, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
+    if (PROBLEMS.checked(findProblems({ hurt, posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, nets: Object.fromEntries((channelsView().channels || []).map((c) => [c.id, { off: !!c.off, hand: "chrome" in c && !c.chrome && !connections?.[c.id]?.connected, api: NO_CHROME.includes(c.id) }])), plan: st?.plan || null, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...lastCopy, ...(told.mended ? { ok: true } : {}), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
     ALERTS.tick();  // tells the person away from the computer (server/notify.mjs): not waited for, never throws
   })().finally(() => { problemsRunning = null; });
   return problemsRunning;
@@ -2744,6 +2754,9 @@ const MANIFEST = JSON.stringify({
 });
 /* Hand the port to a fresh copy of this server (new code on disk), then leave. The new one retries until the port is free. */
 function restartSelf() {
+  // In a container this process is the container: a child would be killed with it, half way through what it began. Its restart
+  // policy (compose.yaml) starts the new one.
+  if (process.platform === "linux" && process.ppid <= 1 && (existsSync("/.dockerenv") || existsSync("/run/.containerenv"))) return leave();
   mkdirSync(RENDERS, { recursive: true });
   const log = join(RENDERS, "server.log");
   // The new server writes to server.log, so a start that fails on the new code leaves its reason there. A log another
@@ -2996,7 +3009,20 @@ const wsEnv = (id) => (id === (ACTIVE_WS?.id || "main") ? ENV : projectEnv(wsOf(
 const projectFiles = projectRoutes({ home: HOME_DIR, result: PYTHON.result, envOf: wsEnv, list: () => workspacesView().list, elsewhere: () => otherStudios, create: createWorkspace, bring: importProject,
   forget: forgetWorkspace, backup: (id) => backupPy("now", undefined, wsOf(id), wsEnv(id)), body, send, turn: pvTurn, color: () => WS_COLORS[readWorkspaces().list.length % WS_COLORS.length],
   path: folderArg, busy: (id) => (id === (ACTIVE_WS?.id || "main") ? [...jobs.values()].filter((j) => ["product", "explainer", "build", "remix"].includes(j.kind)) : []) });
-const extras = extraRoutes({ send, body, footMapPy, seenPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
+/** Put a backup back: a note for the next start, then the restart. Only when nothing is at work, which would be cut off. */
+async function putBack(name) {
+  if (QUIET) return { code: 409, error: "This is a second studio, for looking only. Put the copy back in the main one." };
+  const s = await backupPy("status");
+  const copy = [...(s.backups || []), ...(s.before || [])].find((b) => b.name === name);
+  if (!copy) return { code: 404, error: "That copy is not in the backup folder any more." };
+  dropMusic();
+  const busy = [...jobs.values()].find((j) => (j.status === "queued" || j.status === "running") && j.slug !== "helper-perf");
+  if (busy) return { code: 409, error: `${busy.slug} is being worked on (${busy.label || busy.kind}). Put the copy back when it is finished, or stop it first.` };
+  askPutBack(DATA, copy);
+  setTimeout(() => restartSelf(), 300);
+  return { code: 200, restarting: true, name };
+}
+const extras = extraRoutes({ putBack, lastPutBack: () => lastPutBack(DATA), send, body, footMapPy, seenPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
 /* Alerts to a phone or a webhook (server/notify.mjs): what it tells comes from the Problems list and Today's reels. */
 const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, quiet: QUIET, vault: (action, input) => pyRun("studio.alert_key", action, input, 30_000, "Alerts"),
   project: () => workspacesView().list.find((x) => x.id === (ACTIVE_WS?.id || "main")) || { id: "main", name: "Main" },

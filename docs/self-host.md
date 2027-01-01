@@ -310,6 +310,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_READY` | A project's approved-files folder (set per project by itself). |
 | `STUDIO_PROJECTS` | A project's reel files folder (set per project by itself). |
 | `STUDIO_RANCH` | The original workspace switch (the ranch overlay, not in a public copy); leave empty. |
+| `STUDIO_COMPUTER_KEYS` | `1`: also use API keys this computer has in its environment for other programs; `0`: never. Empty: only on a server (`STUDIO_HOST`), where the environment is the studio's own. |
 | `FAL_KEY` | fal.ai, for AI touches (slow motion, sharpen, music, voice, living photo). |
 | `OPENROUTER_API_KEY_PARKED` | The AI reviewer's OpenRouter key (kept apart from paid tagging). |
 | `STUDIO_PAID_TAGGING` | `on` turns paid tagging on with the reviewer's key. |

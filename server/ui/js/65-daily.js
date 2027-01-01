@@ -60,7 +60,7 @@ function dlDays(c) {
   const by = Object.fromEntries(c.runs.map((r) => [r.day, r])), last = new Date(`${c.day}T12:00:00Z`);
   return `<span class="dl-days">${Array.from({ length: 7 }, (_, i) => new Date(last - (6 - i) * 864e5).toISOString().slice(0, 10)).map((d) => {
     const r = by[d] || { day: d }, tip = dlSays(r), mark = { made: ico("check", "sm"), nothing: "–", failed: ico("alert", "sm") }[r.state] || "";
-    const inside = `<span aria-hidden="true">${mark}</span><span class="sr">${esc(tip)}</span>`;
+    const pic = r.state === "made" ? shCover(r.slug, 120) : "", inside = `${pic ? `<img src="${esc(pic)}" alt="" loading="lazy">` : ""}<small aria-hidden="true">${esc(new Date(`${d}T12:00:00`).toLocaleDateString(vzL(), { weekday: "narrow" }))}</small><span aria-hidden="true">${mark}</span><span class="sr">${esc(tip)}</span>`;
     return r.state === "made" ? `<a class="dl-d made" href="#/reel/${esc(r.slug)}" title="${esc(tip)}">${inside}</a>` : `<span class="dl-d ${r.state || "none"}" title="${esc(tip)}">${inside}</span>`;
   }).join("")}</span>`;
 }

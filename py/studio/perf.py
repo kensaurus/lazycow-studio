@@ -54,6 +54,7 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from studio.config import write_whole
 from studio.db import connect
 from studio.posting import aware as _when  # a posts.at value as a moment
 
@@ -971,7 +972,7 @@ def collect(req: dict | None = None) -> dict:
     for x in problems:
         last[x["network"]] = {"error": x["error"], "code": x.get("code"), "at": now.isoformat(timespec="seconds")}
     st.update(last_run=time.time(), last_at=now.isoformat(timespec="seconds"), problems=last, gone=gone)
-    _state_path().write_text(json.dumps(st), encoding="utf-8")
+    write_whole(_state_path(), json.dumps(st))
     return {"ran": True, "at": now.isoformat(timespec="seconds"), "read": len(stored), "stored": stored, "skipped": skipped,
             "problems": problems, "notes": notes, "needsNumbers": manual,
             "notOutYet": [{"post_id": p["id"], "slug": p["slug"], "network": p["network"], "at": p["at"]} for p in upcoming],
@@ -1712,7 +1713,7 @@ def week_views(posts: list[dict] | None = None, gone: dict | None = None, now: d
     (7×24 hours up to now), against what the posts of the 7 days before had at this same point last week (each one's
     newest reading taken by then). Like with like: posts keep gaining views for days, so last week's finished numbers
     against this week's young ones would always read as a drop. Replaced and removed uploads are left out (retired).
-    {now, before: {views, posts, seen, measured}, beforeNow (those posts' views today), pct (None without a base), from, to}."""
+    {now, before: {views, posts, seen, measured}, beforeNow (those posts' views today), pct (None without a base), list (the posts behind both numbers: [at, network, views]), from, to}."""
     from studio import posting
 
     now = now or _now()
@@ -1725,7 +1726,7 @@ def week_views(posts: list[dict] | None = None, gone: dict | None = None, now: d
         if t:
             by.setdefault(int(r["post_id"]), []).append((t, r))
     zero = lambda: {"views": 0, "posts": 0, "seen": 0, "measured": 0}  # noqa: E731
-    week, before, before_now = zero(), zero(), 0
+    week, before, before_now, listed = zero(), zero(), 0, {"now": [], "before": []}
     for p in posts:
         at = _when(p.get("at"))
         if p.get("status") != "posted" or not at or at > now or int(p["id"]) in gone or p.get("network") == "all":
@@ -1741,16 +1742,18 @@ def week_views(posts: list[dict] | None = None, gone: dict | None = None, now: d
             bucket, r = before, (older[-1][1] if older else None)
             before_now += int((got[-1][1].get("views") if got else 0) or 0)
         v = int((r or {}).get("views") or 0)
+        listed["now" if bucket is week else "before"].append([p["at"], p["network"], v])
         bucket["posts"] += 1
         bucket["measured"] += 1 if r else 0
         bucket["views"] += v
         bucket["seen"] += 1 if v > 0 else 0
     pct = round(100 * (week["views"] - before["views"]) / before["views"]) if before["views"] > 0 and before["seen"] >= WEEK_MIN_SEEN else None
-    return {"now": week, "before": before, "beforeNow": before_now, "pct": pct, "minSeen": WEEK_MIN_SEEN,
+    return {"now": week, "before": before, "beforeNow": before_now, "pct": pct, "minSeen": WEEK_MIN_SEEN, "list": listed,
             "from": then.isoformat(timespec="minutes"), "to": now.isoformat(timespec="minutes")}
 
 
 CHANNEL_CACHE_S = 3 * 3600   # the channel table is read at most every 3 hours ({fresh: true} asks again)
+CHANNEL_V = 2                # an older cache is read again (1 Jan 2027: it held some videos twice)
 CHANNEL_MAX = 200            # newest uploads listed per channel (4 quota units for the list, 4 for the numbers)
 SHORT_MAX_S = 180            # YouTube counts videos up to 3 minutes as Shorts
 
@@ -1775,7 +1778,7 @@ def channel(req: dict | None = None) -> dict:
     if not req.get("fresh"):
         try:
             got = json.loads(cache.read_text(encoding="utf-8"))
-            if time.time() - float(got.get("_at", 0)) < CHANNEL_CACHE_S:
+            if got.get("_v") == CHANNEL_V and time.time() - float(got.get("_at", 0)) < CHANNEL_CACHE_S:
                 return {**got, "history": channel_history()}
         except (OSError, ValueError):
             pass
@@ -1817,6 +1820,7 @@ def channel(req: dict | None = None) -> dict:
                 tok = pj.get("nextPageToken")
                 if not tok:
                     break
+            ids = list(dict.fromkeys(ids))  # the list moves while it is read: one video stood on two pages and was counted twice (1 Jan 2027)
             vids = []
             for k in range(0, len(ids), 50):
                 status, vj = collector._get(f"{YT_API}/videos?" + urllib.parse.urlencode(
@@ -1847,7 +1851,7 @@ def channel(req: dict | None = None) -> dict:
                         "listed": len(vids), "byKind": by_kind, "items": vids, "analytics": collector.analytics(), "note": note})
     finally:
         y.use(keep)
-    got = {"channels": out, "at": _now().isoformat(timespec="seconds"), "_at": time.time()}
+    got = {"channels": out, "at": _now().isoformat(timespec="seconds"), "_at": time.time(), "_v": CHANNEL_V}
     if out:
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(got, ensure_ascii=False), encoding="utf-8")

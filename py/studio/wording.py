@@ -33,7 +33,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from studio.config import PROJECTS, RANCH, ROOT, ranch_data
+from studio.config import PROJECTS, RANCH, ROOT, ranch_data, write_whole
 from studio.guard import assert_copy, problems
 
 # The ranch workspace keeps its bank in shared/ (reviewed in git); a project made in the studio, beside its reels.
@@ -79,7 +79,7 @@ def _stored() -> dict:
 
 def _write(data: dict) -> None:
     WORDS.parent.mkdir(parents=True, exist_ok=True)
-    WORDS.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(WORDS, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
 def bank() -> list[dict]:

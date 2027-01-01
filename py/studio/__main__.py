@@ -151,6 +151,7 @@ def main() -> None:
     bk.add_argument("file", nargs="?", default=None)
     bk.add_argument("--project", default=None, help="restore into this project (its id) instead of the one the backup names")
     bk.add_argument("--inside", default=None, help=argparse.SUPPRESS)  # this process already has that project's folders
+    bk.add_argument("--at-start", action="store_true", help=argparse.SUPPRESS)  # the studio is starting and waits for this
     lv = sub.add_parser("live", help="did booked posts go out: check, catch-up, tidy, health, settings, waiting")
     lv.add_argument("action", choices=["check", "catch-up", "tidy", "health", "settings", "waiting"])
     asm = sub.add_parser("assemble")
@@ -553,7 +554,7 @@ def main() -> None:
         from studio import backup
 
         try:
-            out = backup.command(args.action, args.file, args.project, args.inside)
+            out = backup.command(args.action, args.file, args.project, args.inside, args.at_start)
         except backup.BackupError as err:
             out = {"error": str(err), "code": "backup_failed"}
         print("RESULT " + json.dumps(out, ensure_ascii=False))

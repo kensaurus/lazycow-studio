@@ -39,7 +39,7 @@ function hapHtml() {
   const items = hap.items[hap.day], at = (id) => hap.tray.findIndex((t) => t.id === id);
   const twin = (d) => { const n = days.filter((x) => hapWhen(x.where) === hapWhen(d.where)).indexOf(d); return n ? ` (${n + 1})` : ""; };  // two folders of one day
   const day = (d) => `<li><button class="hp-day${hap.day === d.where ? " on" : ""}" data-hpday="${esc(d.where)}" aria-pressed="${hap.day === d.where}">
-      <span class="hp-three">${d.items.slice(0, 3).map(hapPic).join("")}</span><b title="${esc(d.where)}">${esc(hapWhen(d.where) + twin(d))}</b><span class="meta num" title="${esc(tr("hp_v.newtip", { n: d.new, t: d.files }))}">${d.new}<i class="hp-dot"></i></span></button></li>`;
+      ${pcLeaf(d.where)}<span class="hp-three">${d.items.slice(0, 3).map(hapPic).join("")}</span><span class="hp-say"><b title="${esc(d.where)}">${esc(hapWhen(d.where).split(" · ").slice(/^20\d\d/.test(d.where) ? 1 : 0).join(" · ") + twin(d))}</b>${pcUse(d.new, d.files - d.new)}</span><span class="num" title="${esc(tr("hp_v.newtip", { n: d.new, t: d.files }))}"><span class="sr">${esc(hapWhen(d.where))}</span>${d.new}<small>${esc(tr("pc.newn"))}</small></span></button></li>`;
   const pick = (x) => { const i = at(x.id); return `<li><button class="hp-pic${i >= 0 ? " on" : ""}" data-hppick="${x.id}" aria-pressed="${i >= 0}" title="${esc(x.shows.join(", "))}">${hapPic(x)}${x.new ? `<i class="hp-dot" title="${esc(tr("hp_v.new"))}"></i>` : ""}${x.kind === "video" ? `<span class="hp-sec">${ico("play", "sm")} ${Math.round(x.seconds || 0)}s</span>` : x.is360 ? `<span class="hp-sec">360°</span>` : ""}${i >= 0 ? `<b class="hp-n">${i + 1}</b>` : ""}</button></li>`; };
   const loose = Array.isArray(items) ? items.filter((x) => x.placeFrom === "folder").length : 0;
   const last = hap.tray.length - 1;
@@ -52,7 +52,7 @@ function hapHtml() {
     <div class="hp-body"><ul class="hp-days" data-keepscroll="hpdays">${days.map(day).join("")}</ul>
       ${Array.isArray(items) ? `<ul class="hp-grid" data-keepscroll="hpgrid">${items.map(pick).join("")}</ul>` : items?.error ? `<div class="hp-wrong"><p class="meta warnline">${ico("alert", "sm")} ${esc(items.error)}</p><button data-hpdayagain="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("fm_m.retry"))}</button></div>` : `<div class="loading-block" role="status"><span class="spin"></span></div>`}</div>
     <div class="hp-tray${hap.tray.length ? "" : " none"}">
-      ${hap.tray.length ? `<ol class="hp-slots">${hap.tray.map(slot).join("")}</ol>` : `<p class="meta">${ico("plus", "sm")} ${esc(tr("hp_v.pick"))}</p>`}
+      ${hap.tray.length < 4 ? `<ol class="hp-slots" ${hap.tray.length ? "" : 'aria-hidden="true"'}>${hap.tray.map(slot).join("")}${Array.from({ length: 6 - hap.tray.length }, (_, i) => `<li class="hp-slot wait">${i + hap.tray.length + 1}</li>`).join("")}</ol>` : ""}${hap.tray.length >= 4 ? `<ol class="hp-slots">${hap.tray.map(slot).join("")}</ol>` : hap.tray.length ? "" : `<p class="meta">${esc(tr("hp_v.pick"))}</p>`}
       <div class="hp-make"><input data-hptitle="1" maxlength="90" value="${esc(hap.title)}" placeholder="${esc(tr("hp_v.title"))}" aria-label="${esc(tr("hp_v.title"))}">
         <button class="primary" data-hpmake="1" data-kind="make" ${hap.making || hap.tray.length < 4 || !hap.title.trim() ? "disabled" : ""}>${hap.making ? `<span class="spin"></span>` : ico("play", "sm")}${esc(tr("hp_v.make"))}</button></div>
     </div></section>`;
@@ -107,7 +107,8 @@ async function keepLoad() {
 function keepHtml() {
   if (!keepv.v) keepLoad();
   const V = keepv.v || { places: [] };
-  const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${ico(p.error ? "alert" : "camera", "sm")}<b>${esc(p.label)}</b>${uiLevel === "simple" ? "" : `<span class="meta kp-from">${esc(p.from)}</span>`}<span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
+  const film = (p) => { const l = pcCam(p.id, 6); return l.length ? `<span class="pc-film" aria-hidden="true">${l.map((t) => pcImg(t, 200)).join("")}</span>` : ""; };
+  const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${film(p)}${ico(p.error ? "alert" : "camera", "sm")}<b>${esc(p.label)}</b>${uiLevel === "simple" ? "" : `<span class="meta kp-from">${esc(p.from)}</span>`}<span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
       <button class="icon sm" data-kind="drop" data-kpdel="${esc(p.id)}" aria-label="${esc(tr("kp_v.stop", { n: p.label }))}" title="${esc(tr("kp_v.stop", { n: p.label }))}">${ico("x", "sm")}</button>${p.error ? `<span class="kp-err meta">${esc(p.error)}</span>` : ""}</li>`;
   const f = (k, w, type = "text") => `<label class="kp-${k}"><span>${esc(tr(`kp_v.${k}`))}</span><input name="${k}" type="${type}" ${type === "number" ? 'min="0" max="60" step="0.5"' : ""} placeholder="${esc(w)}" ${k === "from" ? "required" : ""}></label>`;
   return `<section class="panel kp"><div class="row"><h3>${ico("camera", "sm")} ${esc(tr("kp_v.h"))} ${why("kp_v.why")}</h3><span class="grow"></span>

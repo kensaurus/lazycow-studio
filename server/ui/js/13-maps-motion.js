@@ -53,13 +53,6 @@ document.addEventListener("change", (e) => {
   toast(`${ico("check", "sm")} ${esc(tr("mo.saved", { v: tr("mo." + r.value) }))}`, 3000);
 });
 /* Settings › General › This studio: the switch itself, with what the system says and what the page does now. */
-function motionCard() {
-  const p = moPref();
-  const opt = (v) => `<label class="moopt${p === v ? " on" : ""}"><input type="radio" name="studio-motion" value="${v}" data-motionpick ${p === v ? "checked" : ""}><b>${esc(tr("mo." + v))}</b><span class="meta">${esc(tr("mo." + v + "d"))}</span></label>`;
-  return `<section class="sheet" data-anchor="motion"><h2>${ico("wave", "sm")} ${tr("mo.h")}</h2>
-    <fieldset class="moset"><legend>${esc(tr("mo.label"))}</legend>${["auto", "on", "reduced"].map(opt).join("")}</fieldset>
-    <p class="meta">${ico("info", "sm")} ${esc(tr(moSys() ? "mo.sysreduce" : "mo.sysfull"))} ${esc(tr(moCalm() ? "mo.nowstill" : "mo.nowmoving"))}</p>${themeFieldset()}</section>`;
-}
 function moVisit() {
   const s = moState(); s.shown.clear(); s.on.clear();
   try { foot.seen.clear(); accMap.seen.clear(); resFlow.drawn = false; } catch { /* not made yet at start-up */ }

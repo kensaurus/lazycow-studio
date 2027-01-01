@@ -24,7 +24,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from studio import networks, posting
-from studio.config import DATA
+from studio.config import DATA, write_whole
 
 SETTINGS_FILE = DATA / "autopost.json"
 # What runs by itself, and how. Every key can be changed on Post › Runs by itself (POST /api/autopost).
@@ -116,7 +116,7 @@ def save_settings(fields: dict) -> dict:
                     raise ValueError(f"{k}.{kk}: a list of networks")
             cur[k][kk] = vv
     SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS_FILE.write_text(json.dumps(cur, indent=2) + "\n", encoding="utf-8")
+    write_whole(SETTINGS_FILE, json.dumps(cur, indent=2) + "\n")
     return cur
 
 

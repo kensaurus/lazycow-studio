@@ -2,6 +2,73 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.73.0 (2027-01-01)
+
+Numbers as pictures. Learn, Post, Review, Videos and Footage show what they used to write, and a colour means the same thing on every page.
+
+### Changed
+- **Learn starts with your week**: views by day in each network's colour, beside the week before as it stood at this point, your most watched video, the next one to go out, and how many viewers stay, as people.
+- **What to try next shows a video with that look**, and draws the words, the length and the hour. What worked and why videos were sent back stand side by side.
+- **Each network has a tile** with its views a post and the video that did best there. On a phone the tiles take the place of the bars.
+- **Every post and YouTube numbers are your covers** with the views on them. *Pictures | Table* brings the table back.
+- **By type has a sample of each kind of video**, and its bars have the colour of the network they were counted on.
+- **What could still be luck stands apart** in What worked, and says so.
+- **Post › List: the networks are a strip in their own colours** under each cover. They lay over the sign of the kind of video. The day's leaf lists its times.
+- **Videos: a coloured band says where each one is**: waits for you, approved, booked with its day, out. The tabs have the same colours.
+- **Review draws its checks**: opening and picture out of ten, the length on a minute, a new or a used headline. The reasons to reject have signs, and the big picture is sharp.
+- **Add footage is a table to drop things on**, with your own pictures on it. Each way in shows what came through it and how much, and the newest clips lie below.
+- **The Library is a wall of albums**, one for each shoot, with a bar that says how much of it no video has used. Press one to open it.
+- **By day shows each day's pictures** beside its date, and the numbered places of the video you are putting together.
+- **By subject has a picture on every group of the map**, in a ring of green (never used), grey (used) and red (used a lot). A press shows the clips of that group.
+- **Repeats has the video under each bar**, the limit as a line, and what is out and what is booked for every network.
+- **Assistant: each job shows what it makes**, and the last jobs are their videos and lines. **Headlines stand beside their video**, with the networks they went out on and how they did.
+- **Better versions shows your booked videos** when there is nothing to choose, and the cuts that were tried and left out.
+- **Footage: larger pictures, a red or yellow sign for what runs out, and each camera with the part of its clips no reel has used.**
+
+- **History is pictures too.** What AI cost is one surface, each job as large as its money and in the colour of the step it worked for. *Why each clip was picked* shows the clips of every video in order, and opened, each shot with what else was looked at. Posts are covers with the networks they went to. The half-hourly checks that went well are one line, not half the list.
+- **Research draws what each question looks at**, and says on which day it can ask again when the search credits are used up.
+- **YouTube channel: playlists by their videos**, and one bar for what is public, booked and private. Every upload shows at once.
+- **For your website shows the video as it will stand on your page**, beside the code.
+- **Mentions has the last 14 days as a strip**, and the words it looked for. **Reply on Bluesky** has a sign for what each post is about.
+- **Where each video is: a square in its network's colour**, full when it is out, striped while it is booked. **The calendar has larger covers.**
+- **All projects, the way and New video show your own videos.** What to film fills the window.
+
+- **Settings are pictures.** A balance is a gauge, a limit is a tank with its line, each AI helper a small before and after, a backup a day, a project its next post.
+- **New script shows the video while you type**: a small one beside the form, with every scene, and *Play*. Each format is a drawn scene, each language a greeting.
+- **Words: each line has its latest video** and a bar for how often it was used. Repeated words stand as two posters side by side, and the wording check marks what it found in your text.
+- **Photo posts, Being made, Long videos and the script page** show covers, frames and states instead of rows of text.
+
+### Added
+- **Put a backup back with one press.** Settings › General › Backups: press a day. The studio restarts with that copy, and *Undo* goes back. Before, it took a typed command.
+- **The studio notices when its catalog or one of your lists is damaged**, or when all your posts are gone, and says what to do. Before, pages were just empty.
+
+### Changed for your money and privacy
+- **A key that another program set on this computer is no longer used without asking.** The studio took an OpenRouter, Firecrawl or other AI key it found in the
+  computer's environment, which could cost money and send small pictures out. It now says that it found one, and uses it only after *Use it here too* (Settings › AI keys).
+  On a server (`STUDIO_HOST`, Docker) keys in the environment work as before. Keys saved in the studio are not affected.
+
+### Changed for your accounts' safety
+- **Your Chrome no longer opens X at all.** While a Chrome was linked, the studio opened your own posts on X to read their view counts. X's rules
+  forbid scripting its website and name permanent suspension. That reading is removed: connect X's paid API, or type the numbers in.
+- **Reading view counts on TikTok, LinkedIn, Pinterest and Google Maps is off until you turn it on**, network by network (Settings › Accounts). Before, it ran
+  every hour wherever a Chrome was linked, although the page said the helper worked only where "Your Chrome posts it" was on. Posting is as it was.
+  While it is off the studio cannot see how posts do there, or confirm that they went out.
+
+### Fixed
+- **A power cut during a save could empty your themes, words, plans or settings.** Each file is now replaced whole, and one that is damaged is kept beside the new one instead of being written over.
+- **Copies of an emptied catalog, or of a damaged file, could push out the good backups** within a week. The ones from before it stay now.
+- **Going back after a restore could send a post a second time** when it had gone out in between. What a network was told is kept in both directions.
+- **Publishing tools tell your AI agent that they cannot be undone**, so it asks first.
+- **Pages said something untrue while they were still reading**: "Set up the Google app" for a channel that is connected, "Nothing scheduled" in History, "Nothing booked" in the bell, and a number of days in What to film that changed a few seconds later, "No two videos say the same" before the videos were counted, "Working" on a key no service had answered for.
+- **The very first video could stop at its last step**, when its last shot was short: the studio asked for a picture from after the end. It takes the last one now.
+- **Repeats coloured a bar by another number than its height**, so a low bar could be red and a high one green. It also counted only the pictures; the limit is on pictures and words together.
+- **Some YouTube videos were counted twice**, so the views of Shorts were too high.
+- **Today and Learn named two different shares of the week's views** for the same network: one counted 60 days.
+- **A new day's posts could look like a fall** in the small week-on-week arrows of Where views come from. They compare like with like now, and need three posts a side.
+- **The box "Footage runway" was broken**: its name was also used by another part of the page. Its flag also ran out of the box.
+- **The top bar of Learn could push its last button out of the window.**
+- **In Review the scenes were empty boxes** until their pictures came. They show the cover until then.
+
 ## 0.72.0 (2027-01-01)
 
 A search for every place where a person could get stuck, on every system, from the download to the second day.

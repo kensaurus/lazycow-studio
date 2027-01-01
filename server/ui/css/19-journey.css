@@ -77,7 +77,6 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 .jn-filter > .pfilters { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; gap: 10px; min-width: min(420px, 88vw); max-width: 88vw; margin: 0; padding: 12px; background: var(--panel); border: 1px solid var(--edge); box-shadow: 0 10px 26px rgb(0 0 0 / .16); }
 .rv-kinds { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 10px; } .rv-kinds button { min-height: 30px; padding: 0 10px; font-size: 13px; } #home .pagehead .rv-kinds button:not(.on) { color: var(--on); border-color: color-mix(in srgb, var(--on) 40%, transparent); } #home .rv-kinds button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 
-.jn-say { margin: 0 0 12px; font: 500 19px/1.45 var(--ui, system-ui); }
 
 /* What to film. */
 .jf-top { display: flex; align-items: center; gap: 14px 28px; flex-wrap: wrap; padding: 4px 0 12px; }
@@ -116,9 +115,6 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 .jl-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--mute); } .jl-card > button { justify-self: start; } .jl-card input { width: 100%; box-sizing: border-box; min-height: 36px; }
 /* Learn, Words: four numbers on one line; the worn topics as bars. */
 #home .wtiles.ly-tiles { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0 0 12px; } #home .ly-tiles .wtile { flex-direction: row; align-items: baseline; gap: 7px; border: 0; padding: 0; background: none; } #home .ly-tiles .wtile b { font: 700 18px/1.3 var(--ui, system-ui); }
-#home .wdepth h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-.jw-bars { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; max-width: 720px; } .jw-bars li { display: grid; grid-template-columns: 110px minmax(60px, 1fr) 118px 70px; align-items: center; gap: 12px; font-size: 14px; }
-.jw-bar { height: 12px; background: var(--soft); } .jw-bar i { display: block; height: 100%; background: var(--warn); }
 /* Post, Where each video is: the key to the squares stands above them. */
 .jp-legend { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13.5px; } .jp-legend li { display: flex; align-items: center; gap: 7px; }
 .jp-legend .cell { display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; color: var(--cell); } .jp-legend .cell.planned { color: var(--warn); } .jp-legend .cell svg { width: 13px; height: 13px; }
@@ -141,7 +137,7 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 @media (max-width: 700px) {
   .jn-3 { grid-template-columns: 1fr; gap: 10px; } .jn-3 li { grid-template-columns: 38px minmax(0, 1fr); align-items: center; align-content: center; padding: 0; } .jn-3 li + li::before { display: none; }
   #home .empty.mascot:has(> .jn-3) { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; } #home .empty.mascot:has(> .jn-3) > img.kenji { width: 84px; }
-  .jl-card { padding: 12px 14px; } .jw-bars li { grid-template-columns: 76px minmax(40px, 1fr) 106px; gap: 10px; } .jw-bars li .meta { display: none; }
+  .jl-card { padding: 12px 14px; }
   #home .wtiles.ly-tiles { gap: 2px 18px; font-size: 13px; } #home .ly-tiles .wtile b { font-size: 16px; }
   /* a table of ten networks does not fit a phone: every video is a small card, each square beside its network */
   #home .matrix, #home .matrix tbody { display: block; } #home .matrix thead { display: none; } #home .matrix tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--hair); }

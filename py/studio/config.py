@@ -15,6 +15,8 @@ import hashlib
 import json
 import os
 import re
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -361,6 +363,37 @@ def write_private(path: Path, text: str) -> None:
                 pass  # a disk without permissions (FAT, some network mounts)
 
 
+def write_whole(path: Path, text: str) -> None:
+    """Replace a file the studio cannot make again in one step: after a power cut it is the old one or the new one, never half
+    of one. A JSON file that does not read is copied beside itself first (themes.json.damaged-20270101-210000): what is saved now was
+    made without it, and a person may still mend it."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix == ".json" and path.is_file():
+        was = path.read_bytes()
+        try:
+            json.loads(was.decode("utf-8-sig"))
+        except ValueError:
+            if was.strip():
+                path.with_name(f"{path.name}.damaged-{time.strftime('%Y%m%d-%H%M%S')}").write_bytes(was)
+    part = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.part")
+    try:
+        with part.open("w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        for last in (False,) * 24 + (True,):  # Windows refuses it for the moment another program reads the old one
+            try:
+                os.replace(part, path)
+                return
+            except PermissionError:
+                if last:
+                    raise
+                time.sleep(0.02)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def ffmpeg_bin() -> Path:
     """The studio's ffmpeg: STUDIO_FFMPEG, else the tools folder, else a new enough one on PATH (FfmpegTooOld if not)."""
     return _tool("ffmpeg")
@@ -371,12 +404,32 @@ def ffprobe_bin() -> Path:
     return _tool("ffprobe")
 
 
+def computer_keys_ok() -> bool:
+    """May the studio use an API key it finds in this computer's environment? Such a key was usually set for another program,
+    and using it costs money and sends pictures out, so only after a yes: STUDIO_COMPUTER_KEYS=1 (Settings › AI keys saves it).
+    On a server (STUDIO_HOST or STUDIO_ALLOWED_HOSTS) the environment is the studio's own, so there it is a yes unless it says no."""
+    own = own_dir()
+    for p in (own / ".env", own / ".env.local"):
+        said = _parse_env(p).get("STUDIO_COMPUTER_KEYS", "").strip()
+        if said:
+            break
+    else:
+        said = os.environ.get("STUDIO_COMPUTER_KEYS", "").strip()
+    return said.lower() in ("1", "on", "true", "yes") if said else (os.environ.get("STUDIO_HOST", "").strip() not in ("", "127.0.0.1", "localhost", "::1")
+                                                                          or bool(os.environ.get("STUDIO_ALLOWED_HOSTS", "").strip()))
+
+
+def computer_key(name: str) -> str:
+    """A key from this computer's environment, or "" while nobody said the studio may use it."""
+    return os.environ.get(name, "").strip() if computer_keys_ok() else ""
+
+
 def load_env() -> None:
-    """Studio .env wins. The website .env fills a missing OpenRouter key."""
+    """The day's budget and the gap question, from the studio's .env, then the website's."""
     website = _parse_env(WEBSITE_ENV)
     studio = _parse_env(own_dir() / ".env")
     for key, value in {**website, **studio}.items():
-        if key in ("OPENROUTER_API_KEY", "STUDIO_DAILY_USD_BUDGET", "STUDIO_GAP_CONFIRM"):
+        if key in ("STUDIO_DAILY_USD_BUDGET", "STUDIO_GAP_CONFIRM"):
             os.environ.setdefault(key, value)
 
 
@@ -385,7 +438,8 @@ def openrouter_key() -> str:
     Settings as OPENROUTER_API_KEY_PARKED (studio.ai), is used here only when the owner switches
     STUDIO_PAID_TAGGING=on: saving a reviewer key never turns paid tagging on by itself."""
     load_env()
-    key = os.environ.get("OPENROUTER_API_KEY", "")
+    own = own_dir()
+    key = next((v for v in (_parse_env(p).get("OPENROUTER_API_KEY", "").strip() for p in (own / ".env", own / ".env.local", WEBSITE_ENV)) if v), "") or computer_key("OPENROUTER_API_KEY")
     if not key and os.environ.get("STUDIO_PAID_TAGGING", "").strip().lower() in ("1", "on", "true", "yes"):
         key = _parse_env(own_dir() / ".env").get("OPENROUTER_API_KEY_PARKED", "")
     return key

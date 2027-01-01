@@ -57,22 +57,22 @@ function aqTabHtml() {
       <div class="row wide"><button class="primary" type="submit" ${aqBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr("w.save"))}</button>${qs.length ? `<button type="button" data-aqopen="1" data-kind="quiet">${esc(tr("w.cancel"))}</button>` : ""}</div></form>` : "";
   const owedRow = (r) => {
     const f = aqFound[r.slug];
-    return `<li><div><b lang="ja">${esc(aqFlat(r.ja))}</b><span class="meta">${esc(tr("aq.asked"))}: ${aqWho(r.slug)}</span></div>
+    return `<li>${mkAsked({ answerJa: "?" }, r.slug)}<div><b lang="ja">${esc(aqFlat(r.ja))}</b><span class="meta">${esc(tr("aq.asked"))}: ${aqWho(r.slug)}</span></div>
       ${f === "asking" ? `<span class="meta"><span class="spin sm"></span> ${esc(tr("aq.finding"))}</span>` : !f ? `<button data-aqfind="${esc(r.slug)}" data-kind="open">${ico("search", "sm")}${esc(tr("aq.find"))}</button>`
         : f.length ? `<div class="aq-can">${f.map((x) => `<span>${aqWho(x.slug)}<button class="mini" data-aquse="${esc(x.slug)}" data-of="${esc(r.slug)}" ${aqBusy ? "disabled" : ""} data-kind="make">${esc(tr("aq.use"))}</button></span>`).join("")}</div>`
         : `<div class="aq-can"><span class="meta">${esc(tr("aq.nofind"))}</span><button data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("aq.makekey"))}</button></div>`}${aqErr[r.slug] ? `<p class="warnline" role="alert">${esc(aqErr[r.slug])}</p>` : ""}</li>`;
   };
   const row = (q) => {
     const L = byId[q.id] && byId[q.id].state !== "closed" ? byId[q.id] : null;
-    return `<tr><td><div class="wja">${esc(q.ja)}</div><div class="meta">${esc(q.en || "")}</div></td><td><b lang="ja">${esc(q.answerJa)}</b> <span class="meta">${esc(q.answerEn || "")}</span></td><td>${esc(q.seriesJa)}</td>
-      <td class="meta">${L ? `${esc(tr("aq.asked"))}: ${aqWho(L.slug)}${L.answer ? `<br>${esc(tr("aq.answered"))}: ${aqWho(L.answer)}` : ""}` : esc(tr(q.status === "approved" ? "aq.free" : "aq.wait"))}</td>
-      <td>${q.status === "suggested" ? `<button class="primary" data-aqst="approved" data-id="${esc(q.id)}" data-kind="do">${ico("check", "sm")}${esc(tr("w.approve"))}</button> <button data-aqst="retired" data-id="${esc(q.id)}" data-kind="drop">${esc(tr("w.reject"))}</button>` : L ? "" : `<button class="linkbtn" data-aqst="retired" data-id="${esc(q.id)}">${esc(tr("w.retire"))}</button>`}</td></tr>`;
+    return `<li>${mkAsked(q, L?.answer)}<div><p class="wja" lang="ja">${esc(aqFlat(q.ja))}</p>${q.en ? `<small>${esc(q.en)}</small>` : ""}<span class="ans">${ico("check", "sm")}<b lang="ja">${esc(q.answerJa)}</b> ${esc(q.answerEn || "")}</span><small>${esc(q.seriesJa)}</small>
+      <small>${L ? `${esc(tr("aq.asked"))}: ${aqWho(L.slug)}${L.answer ? `<br>${esc(tr("aq.answered"))}: ${aqWho(L.answer)}` : ""}` : esc(tr(q.status === "approved" ? "aq.free" : "aq.wait"))}</small>
+      <div class="row">${q.status === "suggested" ? `<button class="primary" data-aqst="approved" data-id="${esc(q.id)}" data-kind="do">${ico("check", "sm")}${esc(tr("w.approve"))}</button> <button data-aqst="retired" data-id="${esc(q.id)}" data-kind="drop">${esc(tr("w.reject"))}</button>` : L ? "" : `<button class="linkbtn" data-aqst="retired" data-id="${esc(q.id)}">${esc(tr("w.retire"))}</button>`}</div></div></li>`;
   };
   return `${aqView.error ? `<div class="accerr" role="alert">${ico("alert", "sm")}<span>${esc(aqView.error)}</span></div>` : ""}
     ${owed.length ? `<section class="panel"><h3>${ico("hourglass")} ${esc(tr("aq.owed"))}</h3><ul class="aq-owed">${owed.map(owedRow).join("")}</ul></section>` : ""}
     <section class="panel"><div class="row"><h3>${ico("chat")} ${esc(tr(qs.length ? "ly_w.t.questions" : "aq.none"))}${why("aq.why")}</h3><span class="grow"></span>${qs.length && !aqFormOpen ? `<button class="primary" data-aqopen="1" data-kind="do">${ico("plus", "sm")}${esc(tr("aq.add"))}</button>` : ""}</div>
-      ${qs.length ? "" : `<p>${esc(tr("aq.nonesub"))}</p>`}${form}
-      ${qs.length ? `<div class="tablewrap"><table class="wtable ly-table aq-table"><thead><tr><th>${esc(tr("aq.q"))}</th><th>${esc(tr("aq.a"))}</th><th>${esc(tr("aq.series"))}</th><th>${esc(tr("w.usedh"))}</th><th></th></tr></thead><tbody>${qs.map(row).join("")}</tbody></table></div>` : ""}</section>`;
+      ${qs.length ? "" : `<p>${esc(tr("aq.nonesub"))}</p>`}${form ? `<div class="mk-askform">${form}${mkAsk()}</div>` : ""}
+      ${qs.length ? `<ul class="mk-qs">${qs.map(row).join("")}</ul>` : ""}</section>`;
 }
 /* In Review: what this reel asks or answers, or one list to choose from. */
 const aqMay = (r) => !r.house && vxType(r) === "reel" && r.status !== "approved";

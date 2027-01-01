@@ -10,7 +10,8 @@ publish what you approved. Three steps:
 3. **Say what you want.** No videos at hand? *"Open the sample cafe in Lazycow and tell me when the reel is ready."* With
    your own: *"Add my folder C:\\Videos\\Shop to Lazycow, start from the shop story and make one reel."*
 
-The agent answers with a link when the reel is done. You watch it and press **Approve**: no agent can do that for you.
+The agent answers with a link when the reel is done. You watch it and press **Approve**: Lazycow gives agents no tool
+for that. (An agent you allow to run any command on this computer can do whatever you can. Keep its permissions tight.)
 
 ![Claude Code asks "what is waiting for my review?"; the lazycow server lists the reels and says approving stays with a person](img/tour/07-agent.webp)
 

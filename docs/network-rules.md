@@ -17,7 +17,7 @@ The third way drives a website with a script. Several networks forbid that in th
 | Mastodon | The studio posts it at its time, with a token from your own server. | Each server sets its own rules: read them on its About page. | On, once connected. |
 | Threads | You post it. | | You post it. |
 | Webhook | The studio hands the video to an address of yours. | The rules of whatever you connect behind it apply. | Off until you give an address. |
-| X | **You post it**, or the studio posts it through X's paid API once you [connect it](integrations.md#x). | X's automation rules forbid "non-API-based forms of automation, such as scripting the X website" and warn this may lead to permanent suspension ([X automation rules](https://help.x.com/en/rules-and-policies/x-automation)). | You post it. Chrome posting is never offered. |
+| X | **You post it**, or the studio posts it through X's paid API once you [connect it](integrations.md#x). | X's automation rules forbid "non-API-based forms of automation, such as scripting the X website" and warn this may lead to permanent suspension ([X automation rules](https://help.x.com/en/rules-and-policies/x-automation)). | You post it. Your Chrome never opens X, neither to post nor to read view counts. |
 | TikTok | You post it, or your Chrome posts it if you turn that on. | TikTok's terms forbid using automated scripts to collect information from or otherwise interact with the service ([TikTok terms](https://www.tiktok.com/legal/page/row/terms-of-service/en)). TikTok's Content Posting API needs an audited app. | You post it. |
 | LinkedIn | You post it, or your Chrome posts it if you turn that on. | LinkedIn's User Agreement forbids "bots or other unauthorized automated methods" ([LinkedIn](https://www.linkedin.com/legal/user-agreement), section 8.2). | You post it. |
 | Pinterest | You post it, or your Chrome posts it if you turn that on. | Pinterest's terms forbid accessing it "by using automated means" without its permission ([Pinterest](https://policy.pinterest.com/en/terms-of-service)). Pinterest has an API for approved apps. | You post it. |
@@ -27,6 +27,8 @@ The third way drives a website with a script. Several networks forbid that in th
 
 ## What the studio does to keep an account in good standing
 
+- **Your Chrome reads view counts only where you turn that on** (TikTok, LinkedIn, Pinterest, Google Maps: Settings › Accounts). The rules above cover
+  reading by script too. Until 0.73.0 a linked Chrome read them, and X, by itself every hour; that was wrong, and X reading is gone.
 - **One post per network per day at most**, and five a week (Monday to Sunday).
 - **A clip in no more than three posted reels in 90 days**, and no headline twice on one network within 30 days. YouTube does not pay for videos it calls mass-produced or repetitive ([YouTube](https://support.google.com/youtube/answer/1311392)).
 - **A network has to earn its place.** A network with ten or more posts in 30 days and almost no views is paused, with one line saying why. It is booked again when a post there is seen.

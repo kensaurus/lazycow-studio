@@ -1607,7 +1607,7 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
-    annotations: { title: "Book a photo set", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { title: "Book a photo set", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async run(a) {
       const sets = ((await studio("GET", "/api/stills")).sets || []).filter((s) => !s.format);
       if (!a.id) {
@@ -2020,7 +2020,7 @@ const TOOLS = [
       additionalProperties: false,
     },
     outputSchema: shape({ job: S, ...JOB }, ["job", "status"]),
-    annotations: { title: "Publish a reel", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { title: "Publish a reel", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async run(a) {
       const slug = bare(a.slug);
       const draft = await draftRow(slug);
@@ -2057,7 +2057,7 @@ const TOOLS = [
       required: ["slug", "network", "at"],
       additionalProperties: false,
     },
-    annotations: { title: "Schedule a reel (browser helper)", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    annotations: { title: "Schedule a reel (browser helper)", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async run(a) {
       const slug = bare(a.slug);
       const draft = await draftRow(slug);

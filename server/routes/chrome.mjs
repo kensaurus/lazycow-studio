@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { asksFirst, postSlots } from "../autoplan.mjs";
+import { asksFirst, mayRead, postSlots } from "../autoplan.mjs";
 import { NO_PROGRAMS, ownDir, STORE } from "../own.mjs";
 import { PERF_NETWORKS, SCHEDULERS, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, headlineOf, helperStatus, openSignin, planWeek, postFor, prepare as helperPrepare, setExtensionToken, theirTime } from "../helper.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
@@ -127,6 +127,8 @@ export function chromeRoutes(use) {
       const asked = Array.isArray(b.networks) ? b.networks.filter((n) => typeof n === "string") : [];
       const nets = asked.filter((n) => PERF_NETWORKS.includes(n));
       if (asked.length && !nets.length) return send(res, 400, { error: `networks: some of ${PERF_NETWORKS.join(", ")}`, code: "bad_input" });
+      const may = mayRead(channelsView().channels), off = nets.filter((n) => !may.includes(n));
+      if (off.length || !may.length) return send(res, 409, { error: `Reading view counts in your Chrome is off${off.length ? ` for ${off.join(", ")}` : ""}. Turn it on for a network in Settings › Accounts, or type the numbers in.`, code: "reading_off" });
       return send(res, 200, jobView(startPerfBrowser({ networks: nets })));
     }
     /* Plan a week: approved reels spread one per network per day (its channels.json hour, 19:00 by default, every 4th at

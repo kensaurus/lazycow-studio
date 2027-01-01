@@ -7,7 +7,7 @@
    server/ui/js/23-explainer.js. Their review, the daily plan, posting and Results are the reels' own
    (py/studio/explainer.py); approving stays in Review. State is `var` (a render can run before this part loads). ---------- */
 var VX_TYPES = ["all", "reel", "walk", "explainer", "long", "vlog", "photo"];
-var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image", app: "phone", picture: "sparkle", filmed: "clapper", drawn: "flower", facts: "list", brought: "download" };
+var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image", app: "phone", picture: "sparkle", filmed: "clapper", drawn: "flower", facts: "list", brought: "download", lapse: "clock", elsewhere: "link" };
 var vxSel = (() => { try { const v = localStorage.getItem("lc.vx.type"); return VX_TYPES.includes(v) ? v : "all"; } catch { return "all"; } })();
 var vxNewOpen = false, vxPerf = null, vxPerfAt = 0;
 
@@ -170,8 +170,9 @@ function vxNumHtml(r, links = false) {
 /** New video: what to make, in plain words. Reel and site walk open Make reels with that cut; the rest open their page. */
 function vxNewHtml() {
   if (!vxNewOpen) return "";
+  if (!phView && !phLoading) loadPhotos().then(() => { if (page === "reels" && vxNewOpen && phView.sets.length) renderHome(true); });
   return `<section class="vxnew panel" aria-label="${esc(tr("vx.newh"))}"><h3>${esc(tr("vx.newh"))}</h3><div class="vxnew-grid">${["reel", "walk", "explainer", "vlog", "photo", "app"].map((t) =>
-    `<button class="vxpick vx-${t}" data-vxmake="${t}">${ico(VX_ICON[t])}<b>${esc(tr(`vx.one.${t}`))}</b><span class="meta">${esc(tr(`vx.new.${t}`))}</span></button>`).join("")}</div></section>`;
+    `<button class="vxpick vx-${t}" data-vxmake="${t}">${rdKind(t)}<b>${ico(VX_ICON[t], "sm")}${esc(tr(`vx.one.${t}`))}</b><span class="meta">${esc(tr(`vx.new.${t}`))}</span></button>`).join("")}</div></section>`;
 }
 /** Long videos and photo posts in the console: one tile each, opening their own page. */
 function vxOtherHtml() {
@@ -425,15 +426,15 @@ function btHtml() {
   const all = rows.flatMap((r) => [r, ...(r.forms || []).map((f) => ({ ...f, sub: true }))]), fb = all.some((r) => r.fb != null);
   const most = (f) => Math.max(1, ...all.map((r) => r[f] || 0));
   // Under five videos a median says little: the number stays, greyed, with how many it rests on.
-  const cell = (v, n, top, fmt = num) => (v == null ? none : `<span class="bt-bar${n < 5 ? " few" : ""}" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b>${n < 5 ? `<small>${esc(tr("bty.few", { n }))}</small>` : ""}</span>`);
+  const cell = (v, n, top, net, fmt = num) => (v == null ? none : `<span class="bt-bar${n < 5 ? " few" : ""}" style="--kc:${vzCol(net)}" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b>${n < 5 ? `<small>${esc(tr("bty.few", { n }))}</small>` : ""}</span>`);
   const ahead = (r) => (r.next ? `<span class="bt-next">${ico("cal", "sm")}${esc(tr("bty.next", { n: r.next.n, d: new Date(r.next.at).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", timeZone: audTz() }) }))}</span>` : "");
   // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
   const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))} ${why("bty.note")}</h2></div>
     <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th>${fb ? `<th scope="col">${esc(tr("bty.fb"))}</th>` : ""}</tr></thead>
-    <tbody>${all.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}${r.sub ? " bt-sub" : ""}"><th scope="row">${vxTag(r.type)}${ahead(r)}</th>
+    <tbody>${all.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}${r.sub ? " bt-sub" : ""}"><th scope="row">${vzKindPic(r.type)}${vxTag(r.type)}${ahead(r)}</th>
       ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b title="${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}">${r.posted}</b></td>
-      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}${r.ytN < 5 ? ` · ${esc(tr("bty.few", { n: r.ytN }))}` : ""}</span>` : cell(r.eng, r.engN ?? r.ytN, most("eng"))}</td>
-      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.engN ?? r.ytN, most("kept"), (v) => `${v}%`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN, most("plays"))}</td>${fb ? `<td data-l="${esc(tr("bty.fb"))}">${cell(r.fb, r.fbN, most("fb"))}</td>` : ""}`
+      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}${r.ytN < 5 ? ` · ${esc(tr("bty.few", { n: r.ytN }))}` : ""}</span>` : cell(r.eng, r.engN ?? r.ytN, most("eng"), "youtube")}</td>
+      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.engN ?? r.ytN, 100, "youtube", (v) => `${v}%`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN, most("plays"), "instagram")}</td>${fb ? `<td data-l="${esc(tr("bty.fb"))}">${cell(r.fb, r.fbN, most("fb"), "facebook")}</td>` : ""}`
       : `<td colspan="${fb ? 5 : 4}" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
     ${best ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
   return matchMedia("(max-width: 700px)").matches ? `<details class="p30-fold"><summary>${esc(tr("bty.h"))}</summary>${bt}</details>` : bt;

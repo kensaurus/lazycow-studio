@@ -50,10 +50,10 @@
   .yt-own { position: absolute; right: 6px; top: 6px; } .ytc { position: relative; } .yt-own .i { padding: 3px; width: 22px; height: 22px; background: rgba(14, 16, 12, .7); color: #fff; }
   /* On a dark title bar the mark takes the bar's own text colour, and icons keep a gap from their title. */
   :is(.sheet > h2:first-child, .panel > h3:first-child, .rtool > h2:first-child, .rtool > h3:first-child, .modal .dialog > h3) .why { color: inherit; opacity: .9; }
-  :is(.nchead, .accsec) h2 { display: inline-flex; align-items: center; gap: 7px; } .ab-main b, .ab-svc b { display: inline-flex; align-items: center; }
-  .mtr { max-width: 320px; } .ab-list .ab { align-items: center; }
+  :is(.nchead, .accsec) h2 { display: inline-flex; align-items: center; gap: 7px; }
+  .mtr { max-width: 320px; }
   .idealist > .er { display: flex; align-items: center; gap: 8px; } .bt-tabs button.on > span { color: inherit; opacity: .8; }
-  .ai-spend td:nth-child(2) { width: 45%; } .ai-spend td:last-child { text-align: right; font-family: var(--mono); } .ai-local { margin-top: 10px; } .ai-local > summary { cursor: pointer; }
+ 
   /* A phone while setup is unfinished: one row of buttons (the status dot is in the bar below), the count on the icon's corner. */
   @media (max-width: 760px) { .topnav button { position: relative; } .topnav #homeCount { position: absolute; top: 3px; left: calc(50% + 8px); margin: 0; padding: 1px 4px; min-width: 0; line-height: 1.1; background: var(--ink); color: var(--bg); } }
   .price { white-space: nowrap; } .pv-elist li:has(> .cnt) { list-style: none; margin-left: -18px; }

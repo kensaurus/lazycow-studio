@@ -568,7 +568,7 @@ function renderExports() {
 }
 
 /* ---------- posting: download, copy, plan and remind, YouTube, what went out ---------- */
-let yt = { app: false, connected: false }, postsLog = [], ytVideos = null, focusChan = null;
+let yt = { app: false, connected: false, unread: true }, postsLog = [], ytVideos = null, focusChan = null;
 let connections = {};               // networks the studio posts to itself (Accounts page), with their status
 const publishing = new Set();       // post-<slug>-<net> jobs started from this page
 const bookingAt = new Set();        // ...of them, the ones booking a later time (not posting now): their own words

@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.aesthetic import nudge
-from studio.config import DATA, RANCH, RANCH_BRAND, SOURCE, ranch_data
+from studio.config import DATA, RANCH, RANCH_BRAND, SOURCE, ranch_data, write_whole
 from studio.guard import assert_copy
 from studio.library import batch, items
 from studio.onerow import one_row
@@ -351,7 +351,7 @@ def save_theme(key: str, t: dict, ai: bool = True) -> dict:
     data = {"themes": read_own_themes()}
     data["themes"][key] = clean
     THEME_FILE.parent.mkdir(parents=True, exist_ok=True)
-    THEME_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(THEME_FILE, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     _THEMES_SEEN[0] = object()
     load_themes()
     return clean
@@ -363,7 +363,7 @@ def delete_theme(key: str) -> bool:
     if key not in own:
         return False
     del own[key]
-    THEME_FILE.write_text(json.dumps({"themes": own}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_whole(THEME_FILE, json.dumps({"themes": own}, ensure_ascii=False, indent=2) + "\n")
     _THEMES_SEEN[0] = object()
     load_themes()
     return True

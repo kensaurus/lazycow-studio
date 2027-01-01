@@ -156,7 +156,7 @@ test("mcp: tools/list has the tool set with schemas and honest annotations", asy
     }
     for (const name of ["studio_status", "list_reels", "reel_details", "list_posts", "list_accounts", "job_status", "list_projects", "read_log"]) assert.equal(by[name].annotations.readOnlyHint, true, name);
     assert.equal(by.publish_reel.annotations.readOnlyHint, false);
-    assert.equal(by.publish_reel.annotations.destructiveHint, false);
+    assert.equal(by.publish_reel.annotations.destructiveHint, true, "a post that is out cannot be taken back: the app asks first");
     assert.equal(by.publish_reel.annotations.openWorldHint, true);
     assert.match(by.publish_reel.description, /approved/i);
     assert.deepEqual(by.publish_reel.inputSchema.required, ["slug", "network"]);

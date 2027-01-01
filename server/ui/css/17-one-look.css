@@ -120,7 +120,6 @@
 #home :is(h3, h4, h5, .ih, .sub, .mt-h, .hkey, .grp, .ph-head h3, .calnav h3), #home :is(h3, h4) :is(.btn, button) { text-transform: none; letter-spacing: 0; }
 #home :is(h3.sub, h3.ih, .mt-h, .hkey, .calnav h3, .ph-head h3, .c-swim h3) { font: var(--h); color: var(--ink); } #home :is(.hkey) { font-size: 13px; color: var(--mute); }
 #home .ph-list .grp { font: 600 12.5px/1.4 var(--ui, system-ui); color: var(--mute); opacity: 1; }
-#home .ph-list .td-phout:not(.td-phbooked) { color: var(--moss2); }
 
 /* A state in a table is a word with its colour, not a block on every line. */
 #home td :is(.mp, .spill.inline) { border-color: transparent; background: none; color: var(--ink); padding-inline: 0; }

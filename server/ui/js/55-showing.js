@@ -32,23 +32,23 @@ function shPages(days, cap, leaf = 1) {
 /** How many places the window has: columns of about 210 px, and the rows that fit under the head of the page. */
 function shRoom(w = innerWidth, h = winH(), want = 210) {
   const phone = w <= 700, cols = phone ? 2 : Math.max(3, Math.floor((w - 32 + 14) / (want + 14))), tile = (w - 32 - 14 * (cols - 1)) / cols;
-  return { phone, cols, rows: phone ? 3 : Math.max(1, Math.round((h - 250) / (tile * 16 / 9 + 74))) };
+  return { phone, cols, rows: phone ? 3 : Math.max(1, Math.round((h - 250) / (tile * 16 / 9 + 94))) };
 }
 /** Booked for a time that is past, and nobody has seen it there yet. */
 const shUnseen = (p) => p.status === "scheduled" && !p.seen_at && Date.parse(p.at) < Date.now();
 /** The networks of a tile: each opens its post, or the panel with the file and the words when there is no link yet. */
 const shNets = (g) => g.posts.map((p) => {
   const name = NET_NAME[p.network] || p.network, mark = netLogo(chOf(p.network), "sm");
-  const say = esc([`${name}: ${p.at ? whenText(p.at) : ""}`, p.seen_at ? tr("pd.seen", { t: whenText(p.seen_at) }) : shUnseen(p) ? tr("pd.unseen") : "", p.url ? tr("pd.view") : p.status === "posted" ? tr("posting.addlink") : ""].filter(Boolean).join(" · "));
-  if (p.url) return `<a href="${escUrl(p.url)}" target="_blank" rel="noopener" title="${say}" aria-label="${say}">${mark}</a>`;
-  return /-story$/.test(p.network) ? `<span role="img" aria-label="${say}" title="${say}">${mark}</span>`
-    : `<button type="button" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-kind="open" title="${say}" aria-label="${say}">${mark}</button>`;
+  const col = `style="background:${netColor(p.network)} !important"`, say = esc([`${name}: ${p.at ? whenText(p.at) : ""}`, p.seen_at ? tr("pd.seen", { t: whenText(p.seen_at) }) : shUnseen(p) ? tr("pd.unseen") : "", p.url ? tr("pd.view") : p.status === "posted" ? tr("posting.addlink") : ""].filter(Boolean).join(" · "));
+  if (p.url) return `<a href="${escUrl(p.url)}" ${col} target="_blank" rel="noopener" title="${say}" aria-label="${say}">${mark}</a>`;
+  return /-story$/.test(p.network) ? `<span role="img" ${col} aria-label="${say}" title="${say}">${mark}</span>`
+    : `<button type="button" ${col} data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-kind="open" title="${say}" aria-label="${say}">${mark}</button>`;
 }).join("");
 /** `top`: when; it stands under the picture, since a video's first words are at its top left. `over`: on the picture. */
 function shTile(g, top, foot = "", over = "") {
   const r = overview.reels.find((x) => x.slug === g.slug), name = r ? vxTitle(r) : overviewLoaded ? reelName(g.slug) : "", pic = shCover(g.slug), vid = r ? reelVid(r) : "";
   return `<article class="sh-tile"><div class="sh-pic" ${vid ? `data-vid="${vid}"` : ""}><a href="${g.posts.some((p) => /^photo-/.test(p.network)) || (globalThis.PH_SETS || []).some((x) => x.id === g.slug) ? "#/photos" : `#/reel/${esc(g.slug)}`}" aria-label="${esc(name)}">${pic ? `<img src="${pic}" alt="" loading="lazy">` : `<span class="sh-none" lang="ja">${esc(name)}</span>`}</a>${over}</div>
-    <div class="sh-foot">${top}${vxTag(postType(g.posts[0]), true)}<span class="sh-nets">${shNets(g)}</span><b class="clamp" lang="ja" title="${esc(name)}">${esc(name)}</b></div>${foot}</article>`;
+    <span class="sh-nets">${shNets(g)}</span><div class="sh-foot">${top}${vxTag(postType(g.posts[0]), true)}<b class="clamp" lang="ja" title="${esc(name)}">${esc(name)}</b></div>${foot}</article>`;
 }
 let shCut = "";  // the window the wall was cut to
 const shSize = () => JSON.stringify([shRoom(), shRoom(innerWidth, winH(), 150)]);
@@ -61,8 +61,9 @@ function shListHtml(all, repeats) {
   tcListPage = Math.max(0, Math.min(tcListPage, pages.length - 1));
   const shown = pages[tcListPage], today = wallOf(Date.now()).slice(0, 10), n = shown.reduce((a, d) => a + d.tiles.reduce((b, g) => b + g.posts.length, 0), 0);
   const L = lang === "ja" ? "ja-JP" : "en-GB", part = (d, o) => new Date(d + "T12:00Z").toLocaleDateString(L, { ...o, timeZone: "UTC" }), short = (d) => part(d, { weekday: "short", day: "numeric", month: "short" });
+  const plan = (d) => `<span class="sh-plan" aria-hidden="true">${shGroups(all.find(([x]) => x === d.day)?.[1] || []).slice(0, 7).map((g) => `<i><time>${esc(timeOnly(g.posts[0].at).split(" ")[0])}</time>${g.posts.map((p) => netLogo(chOf(p.network), "sm")).join("")}</i>`).join("")}${d.tiles && shGroups(all.find(([x]) => x === d.day)?.[1] || []).length > 7 ? `<i>+${shGroups(all.find(([x]) => x === d.day)[1]).length - 7}</i>` : ""}</span>`;
   const leaf = (d) => { const near = d.day === today ? tr("posting.today") : d.day === nextDay(today) ? tr("posting.tomorrow") : "";
-    return `<h3 class="sh-leaf ${d.day === today ? "now" : ""}"><span>${esc(near || part(d.day, { weekday: "long" }))}</span><b>${esc(part(d.day, { day: "numeric" }).replace(/\D/g, ""))}</b><span>${esc(part(d.day, near ? { weekday: "long" } : { month: "long" }))}</span><small>${esc(tr(d.n === 1 ? "sh.n1" : "sh.n", { n: d.n }))}</small></h3>`; };
+    return `<h3 class="sh-leaf ${d.day === today ? "now" : ""}"><span>${esc(near || part(d.day, { weekday: "long" }))}</span>${phone ? "" : plan(d)}<b>${esc(part(d.day, { day: "numeric" }).replace(/\D/g, ""))}</b><span>${esc(part(d.day, near ? { weekday: "long" } : { month: "long" }))}</span><small>${esc(tr(d.n === 1 ? "sh.n1" : "sh.n", { n: d.n }))}</small></h3>`; };
   const tile = (g) => {
     const p = g.posts[0], due = g.posts.find((x) => x.status === "planned" && Date.parse(x.at) <= Date.now()), rep = g.posts.map((x) => repeats.get(x.id)).find(Boolean), [t, zone] = timeOnly(p.at).split(" ");
     const mine = g.posts.filter((x) => x.status === "planned").map((x) => `<button type="button" data-posted="${x.id}" data-kind="do">${ico("check", "sm")}${esc(tr("x.markposted"))}</button>`).join("");
@@ -107,7 +108,7 @@ addEventListener("resize", () => { clearTimeout(shT); shT = setTimeout(() => {
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-tclist], [data-ppage]")) shTurned = performance.now(); }, true);
 
 Object.assign(I18N.en, {
-  "sh.long": "A whole trip, in 10-minute episodes.", "sh.n": "{n} videos", "sh.n1": "1 video", "sh.of": "{n} posts, page {i} of {m}",
+  "sh.long": "A whole trip, in 10⁠-⁠minute episodes.", "sh.n": "{n} videos", "sh.n1": "1 video", "sh.of": "{n} posts, page {i} of {m}",
 });
 Object.assign(I18N.ja, {
   "sh.long": "旅をまるごと、10分の動画に。", "sh.n": "動画{n}本", "sh.n1": "動画1本", "sh.of": "投稿{n}件・{i}/{m}ページ",

@@ -338,6 +338,7 @@ paths:
                 pagespeed_key: { type: string, maxLength: 200, writeOnly: true, description: "Google API key for PageSpeed Insights ('' removes it)." }
                 fal_key: { type: string, maxLength: 400, writeOnly: true }
                 openrouter_key: { type: string, maxLength: 400, writeOnly: true }
+                computer_keys: { type: boolean, description: "Also use API keys other programs set in this computer's environment. Off at first." }
                 together_key: { type: string, maxLength: 400, writeOnly: true }
                 keys:
                   type: object
@@ -3182,6 +3183,7 @@ paths:
               required: [id]
               properties:
                 id: { type: string, pattern: "^[a-z-]+$", example: x }
+                reads: { type: boolean, description: "Your Chrome reads this network's view counts once an hour: tiktok, linkedin, pinterest and gbp only, off until turned on." }
                 "on": { type: boolean }
                 account: { type: string, description: "An empty string clears it." }
                 chrome: { type: boolean, description: "On x, tiktok, gbp, line-oa, linkedin or pinterest: whether your Chrome posts there (never on x: 409). docs/network-rules.md" }
@@ -7000,7 +7002,7 @@ paths:
       tags: [System]
       operationId: backUpNow
       summary: Make one backup now. The catalog (copied through SQLite's own backup call and checked), the reel plans, the words and the settings in one zip; no footage, no videos, no keys or sign-ins.
-      description: The studio does this by itself once a day while it is on, for every project. Putting a backup back is a command, with the studio closed - `npm run backup -- restore FILE` (docs/handbook.md).
+      description: The studio does this by itself once a day while it is on, for every project. Putting one back needs the studio closed - a press in Settings does it in a restart (/api/backup/restore), or `npm run backup -- restore FILE` (docs/handbook.md).
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       responses:
         "200":
@@ -7016,6 +7018,28 @@ paths:
                   files: { type: integer, description: "State files in it, besides the catalog." }
                   posts: { type: [integer, "null"], description: "Posts in its catalog; null when there is no catalog yet." }
                   removed: { type: integer, description: "Older backups removed to keep only the newest." }
+        "409": { $ref: "#/components/responses/CodedError" }
+  /api/backup/restore:
+    post:
+      tags: [System]
+      operationId: putBackupBack
+      summary: Put a backup back. The studio restarts and does it before it opens. Only from the studio's own page - a person's press, never a program's.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: "The name of one of backups or before (what was there before a restore) in GET /api/backup." }
+      responses:
+        "200":
+          description: "{restarting, name}. How it went is restored in GET /api/backup afterwards."
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/CodedError" }
+        "404": { $ref: "#/components/responses/CodedError" }
         "409": { $ref: "#/components/responses/CodedError" }
   /api/backup/settings:
     post:
@@ -7936,7 +7960,7 @@ paths:
     post:
       tags: [Results]
       operationId: collectPerfInChrome
-      summary: Read numbers off TikTok, X, Pinterest, Google Maps and LinkedIn pages in your Chrome, read-only (job key `helper-perf`).
+      summary: Read numbers off TikTok, Pinterest, Google Maps and LinkedIn pages in your Chrome, read-only, where a person turned that on (job key `helper-perf`). Never X.
       description: "When the job ends, `result` is `{stored, left, summary}` (docs/perf-api.md)."
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
@@ -7945,10 +7969,11 @@ paths:
             schema:
               type: object
               properties:
-                networks: { type: array, items: { type: string, enum: [tiktok, x, pinterest, gbp, linkedin] } }
+                networks: { type: array, items: { type: string, enum: [tiktok, pinterest, gbp, linkedin, line-oa] } }
       responses:
         "200": { $ref: "#/components/responses/JobView" }
         "400": { $ref: "#/components/responses/CodedError" }
+        "409": { $ref: "#/components/responses/CodedError" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/log/jobs:
     get:
@@ -8812,7 +8837,15 @@ components:
         last:
           type: [object, "null"]
           description: The last try, also one that failed (ok false, with the reason in error).
-          properties: { ok: { type: boolean }, at: { type: string, format: date-time }, error: { type: string }, file: { type: string } }
+          properties: { ok: { type: boolean }, at: { type: string, format: date-time }, error: { type: string }, file: { type: string }, lost: { type: integer, description: "Posts the last good copy had, when the catalog has none any more. The good copies are kept then." } }
+        before:
+          type: array
+          description: What was there before each restore, newest first.
+          items: { type: object, properties: { file: { type: string }, name: { type: string }, bytes: { type: integer } } }
+        restored:
+          type: [object, "null"]
+          description: How the last press of "Put back" went.
+          properties: { ok: { type: boolean }, at: { type: string, format: date-time }, name: { type: string }, made: { type: string }, before: { type: string }, damaged: { type: string }, error: { type: string } }
     WillItPost:
       type: object
       properties:

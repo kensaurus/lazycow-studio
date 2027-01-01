@@ -23,7 +23,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from studio.config import DATA, NO_PROGRAMS, ROOT, STORE, ffmpeg_bin
+from studio.config import DATA, NO_PROGRAMS, ROOT, STORE, ffmpeg_bin, write_whole
 
 ENGINES = ("remotion", "hyperframes", "both")
 ENGINE_DIR = ROOT / "engines" / "hyperframes"
@@ -73,7 +73,7 @@ def save(engine: str, template: str | None = None) -> dict:
     if engine != "remotion" and not installed():
         raise ValueError("HyperFrames is not installed yet: press Install HyperFrames first (about 420 MB).")
     SAVED.parent.mkdir(parents=True, exist_ok=True)
-    SAVED.write_text(json.dumps({"engine": engine, "template": tpl}) + "\n", encoding="utf-8")
+    write_whole(SAVED, json.dumps({"engine": engine, "template": tpl}) + "\n")
     return status()
 
 

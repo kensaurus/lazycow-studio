@@ -6,12 +6,11 @@
   .vxtypes button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
   .vxtypes button.on .n { color: var(--bg); opacity: 0.8; }
   .vxtypes button.zero:not(.on) { opacity: 0.6; }
-  /* The type, one colour each, everywhere it is shown: the card's chip, a list row's tag, the week's chip stripe and the
+  /* The type, a sign on ink (docs/room.md: colour says the network and the state), everywhere it is shown: the card's chip, a list row's tag, the week's chip stripe and the
      calendar's dot (console pass, 27 Nov). */
-  :root { --vx-reel: #3f4a3f; --vx-explainer: #b5452a; --vx-walk: #1d5fc2; --vx-long: #5b4bb5; --vx-vlog: #7a2f8f; --vx-photo: #0f6b2e; }
-  .vxchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; font-size: 12px; border-radius: var(--r); background: var(--vx-reel); color: #fff; border: 0; white-space: nowrap; }
-  .vxchip.vx-explainer { background: var(--vx-explainer); } .vxchip.vx-walk { background: var(--vx-walk); } .vxchip.vx-long { background: var(--vx-long); }
-  .vxchip.vx-vlog { background: var(--vx-vlog); } .vxchip.vx-photo { background: var(--vx-photo); }
+  :root { --vx: light-dark(#111, #43443d); }
+  .vxchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; font-size: 12px; border-radius: var(--r); background: var(--vx); color: #fff; border: 0; white-space: nowrap; }
+
   /* Long videos and photo posts are tiles: their chip stays on the picture's top left. */
   .vxtile .thumb .vxchip { position: absolute; left: 6px; top: 6px; z-index: 1; }
   /* Owner, 27 Nov: the type chip and the score covered the cover's headline. The cover is left whole; the type, the
@@ -23,18 +22,16 @@
   .rcard .rcbar .scorebadge { height: 20px; font-size: 12px; white-space: nowrap; }
   .rcard .t.clamp { min-height: calc(2 * 1.45em); }
   .rcard .t[lang="ja"] { word-break: normal; overflow-wrap: anywhere; line-break: strict; }
-  .vxtag { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: var(--r); font-size: 12px; line-height: 18px; color: #fff; background: var(--vx-reel); white-space: nowrap; vertical-align: middle; }
+  .vxtag { display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: var(--r); font-size: 12px; line-height: 18px; color: #fff; background: var(--vx); white-space: nowrap; vertical-align: middle; }
   .vxtag.ico { padding: 0; width: 18px; height: 18px; justify-content: center; flex: none; }
   .vxtag .i { width: 11px; height: 11px; }
-  .vxtag.vx-explainer { background: var(--vx-explainer); } .vxtag.vx-walk { background: var(--vx-walk); } .vxtag.vx-long { background: var(--vx-long); }
-  .vxtag.vx-vlog { background: var(--vx-vlog); } .vxtag.vx-photo { background: var(--vx-photo); }
 
-  .lanes .ch rect.ch-ty { stroke: none; fill: var(--vx-reel); }
-  .lanes .ch rect.ch-ty.vx-explainer { fill: var(--vx-explainer); } .lanes .ch rect.ch-ty.vx-walk { fill: var(--vx-walk); } .lanes .ch rect.ch-ty.vx-long { fill: var(--vx-long); }
-  .lanes .ch rect.ch-ty.vx-photo { fill: var(--vx-photo); }
+
+  .lanes .ch rect.ch-ty { stroke: none; fill: var(--vx); } .lanes .ch rect.ch-ty.vx-reel { fill: none; }
+
   .cchip:is(.ty-explainer, .ty-walk, .ty-long, .ty-photo) { position: relative; }
-  .cchip:is(.ty-explainer, .ty-walk, .ty-long, .ty-photo)::after { content: ""; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--bg); }
-  .cchip.ty-explainer::after { background: var(--vx-explainer); } .cchip.ty-walk::after { background: var(--vx-walk); } .cchip.ty-long::after { background: var(--vx-long); } .cchip.ty-photo::after { background: var(--vx-photo); }
+  .cchip:is(.ty-explainer, .ty-walk, .ty-long, .ty-photo)::after { content: ""; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--bg); background: var(--vx); }
+
   /* Posting: the network and type filters on one line when there is room. */
   .pfilters { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; margin: 0 0 12px; }
   .pfilters .pnets { margin: 0; }
@@ -83,8 +80,8 @@
   .ex-rt { display: grid; gap: 2px; min-width: 0; }
   .ex-rt b { font-size: var(--fs-sm); }
   .ex-rt .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; background: var(--line); }
-  .ex-rt .dot.s-review { background: var(--warn); } .ex-rt .dot.s-topost { background: var(--moss); } .ex-rt .dot.s-scheduled { background: var(--blue); }
-  .ex-rt .dot.s-posted { background: var(--moss2); } .ex-rt .dot.s-making { background: #7a2f8f; } .ex-rt .dot.s-skip { background: var(--bad); }
+  .ex-rt .dot.s-review { background: var(--st-review); } .ex-rt .dot.s-topost { background: var(--st-topost); } .ex-rt .dot.s-scheduled { background: var(--st-scheduled); }
+  .ex-rt .dot.s-posted { background: var(--st-posted); } .ex-rt .dot.s-making { background: var(--st-making); } .ex-rt .dot.s-skip { background: var(--st-skip); }
   .ex-add { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
   .ex-add input { flex: 1; min-width: 0; }
   .ex-detail { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px; }

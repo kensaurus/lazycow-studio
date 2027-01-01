@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { CHROME_NETS, chromeOn, OPTIONAL_NETS, readyMap, withChrome } from "../server/autoplan.mjs";
-import { SCHEDULERS } from "../server/helper.mjs";
+import { CHROME_NETS, chromeOn, mayRead, OPTIONAL_NETS, READ_NETS, readOn, readyMap, withChrome, withReads } from "../server/autoplan.mjs";
+import { PERF_NETWORKS, RECIPES, SCHEDULERS, SIGNIN as CHROME_SIGNIN } from "../server/helper.mjs";
 import { SIGNIN } from "../server/networks.mjs";
 import { silentProblems } from "../server/problems.mjs";
 
@@ -24,6 +24,32 @@ test("Chrome never posts on X, connected or not", () => {
   const s = read("server/review.mjs"), fn = s.slice(s.indexOf("function chromeRefusal"), s.indexOf("function setNetwork"));
   const refuse = new Function("channelsView", "NO_CHROME", "CHROME_NETS", "chromeNets", `${fn}\nreturn chromeRefusal;`)(() => ({ channels: [{ id: "x", name: "X" }] }), ["x"], CHROME_NETS, () => []);
   assert.match(refuse("x"), /forbids posting by a script/); assert.equal(refuse("bluesky"), "");
+});
+
+test("your Chrome never opens X, not even to read a number", () => {
+  for (const list of [PERF_NETWORKS, READ_NETS, Object.keys(RECIPES), Object.keys(CHROME_SIGNIN)]) assert.ok(!list.includes("x"));
+  assert.doesNotMatch(read("server/helper.mjs"), /https?:\/\/(?:www\.)?(?:x|twitter)\.com/);
+  assert.equal(readOn("x", { reads: ["x"] }), false);
+  assert.deepEqual(withReads({}, "x", true).reads, []);
+  assert.deepEqual(mayRead([{ id: "x", chrome: false }]), []);
+});
+
+test("view counts are read in Chrome only where a person turned that on, also in an older project", () => {
+  assert.equal(readOn("tiktok", {}), false); assert.equal(readOn("tiktok", { chrome: ["tiktok"] }), false, "posting there is another choice");
+  const on = withReads({ chrome: ["linkedin"] }, "tiktok", true);
+  assert.deepEqual([on.reads, on.chrome], [["tiktok"], ["linkedin"]]); assert.ok(readOn("tiktok", on));
+  assert.deepEqual(withReads(withReads(on, "gbp", true), "tiktok", false).reads, ["gbp"]);
+  const nets = [{ id: "tiktok", chrome: true, reads: false }, { id: "pinterest", chrome: false, reads: true }, { id: "gbp", reads: true, off: true }, { id: "line-oa", chrome: true }];
+  assert.deepEqual(mayRead(nets), ["pinterest", "line-oa"], "LINE follows its posting switch: its list only says a booking was sent");
+  assert.deepEqual(mayRead([{ id: "line-oa", chrome: false }]), []);
+  const s = read("server/review.mjs"), job = s.slice(s.indexOf("function startPerfBrowser"), s.indexOf("function startPerfBrowser") + 2000);
+  assert.match(job, /may\.includes\(n\.network\)/, "the job itself keeps to the switch, whoever starts it");
+});
+
+test("a booking past its time is not 'nothing goes out' where nobody reads the network", () => {
+  const now = Date.parse("2027-01-20T12:00:00Z"), at = (d) => `2027-01-${d}T10:00:00Z`;
+  const rows = [["02", "posted"], ["03", "posted"], ["04", "posted"], ["18", "scheduled"]].map(([d, status], i) => ({ id: i, slug: `r${i}`, network: "tiktok", at: at(d), status }));
+  assert.deepEqual(silentProblems(rows, { nets: { tiktok: {} }, plan: { on: true, networks: ["tiktok"] } }, now), []);
 });
 
 test("the plan books X only while it is connected, and nothing waits on it before", () => {

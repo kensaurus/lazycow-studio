@@ -28,7 +28,7 @@ const env = { ...process.env, HOME: home, USERPROFILE: home, LOCALAPPDATA: join(
 for (const k of ["XDG_DATA_HOME", "LAZYCOW_LANG", "CI"]) delete (/** @type {any} */ (env))[k];
 if (cpus().length < 4) Object.assign(env, { LAZYCOW_FORCE: "1" });  // GitHub's Macs have 3 threads, and the check rightly says that is too slow
 const lc = sys === "win32" ? join(env.LOCALAPPDATA, "Lazycow") : sys === "darwin" ? join(home, "Library", "Application Support", "Lazycow") : join(home, ".local", "share", "Lazycow");
-const logs = () => [join(lc, "setup.log"), join(home, ".lazycow", "server.log")].filter((f) => existsSync(f));
+const logs = () => [join(lc, "setup.log"), join(home, ".lazycow", "server.log"), ...(existsSync(join(home, "Lazycow Studio", "renders")) ? readdirSync(join(home, "Lazycow Studio", "renders")).filter((n) => /^job-.*\.log$/.test(n)).map((n) => join(home, "Lazycow Studio", "renders", n)) : [])].filter((f) => existsSync(f));
 
 // 1. Unpack, with what a double-click on the zip uses.
 if (sys === "darwin") execFileSync("ditto", ["-x", "-k", zip, downloads]);
@@ -69,17 +69,19 @@ try {
   // 3. The sample cafe makes its first video by itself.
   const made = await ask("/api/workspaces/sample", { lang: "en" });
   await ask("/api/workspaces/switch", { id: made.id || made.workspace?.id || made.made?.id || "sample-cafe" });
-  let last = "", film = null;
-  for (let i = 0; i < 200 && !film; i++) {
+  // A slow machine is not a stuck one: Windows on ARM was at the last of three sizes when a limit of 20 minutes ended it (1 Jan 2027).
+  // So the walk ends when nothing has moved for 12 minutes, or after 40 in all.
+  let last = "", film = null, moved = Date.now();
+  for (const began = moved; !film && Date.now() - moved < 12 * 60_000 && Date.now() - began < 40 * 60_000;) {
     await wait(6000);
     const jobs = (await ask("/api/jobs").catch(() => ({ jobs: [] }))).jobs, now = jobs.filter((/** @type {any} */ j) => j.status === "running").map((/** @type {any} */ j) => `${j.label || j.kind || j.slug}`).join(", ");
-    if (now && now !== last) { last = now; console.log(`        ${now}`.slice(0, 160)); }
-    const bad = jobs.find((/** @type {any} */ j) => j.status === "failed"); if (bad) stop(`a job failed: ${JSON.stringify(bad).slice(0, 600)}`);
+    if (now && now !== last) { last = now; moved = Date.now(); console.log(`        ${now}`.slice(0, 160)); }
+    const bad = jobs.find((/** @type {any} */ j) => j.status === "error"); if (bad) stop(`a job failed: ${JSON.stringify({ ...bad, lines: (bad.lines || []).slice(-12) }).slice(0, 3000)}`);
     // The studio's own word for "ready to watch". The files named 1080x1920 only come with Approve, and waiting for them failed on
     // four machines that had made the video in six minutes (1 Jan 2027).
     film = ((await ask("/api/overview").catch(() => ({ reels: [] }))).reels || []).find((/** @type {any} */ r) => !r.house && r.rendered);
   }
-  if (!film) stop("no video after 20 minutes");
+  if (!film) stop(`no video, and nothing moved for ${Math.round((Date.now() - moved) / 60_000)} minutes. Last: ${last || "nothing"}`);
   const file = find(home, /\.mp4$/, (f) => f.includes(film.slug)); if (!file) stop(`${film.slug} is called ready, and there is no file`);
   note("first video", `"${film.title || film.slug}", ${film.seconds} s, ${(statSync(String(file)).size / 1e6).toFixed(1)} MB`);
 

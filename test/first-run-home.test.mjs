@@ -85,13 +85,14 @@ test("BL-138: every Footage count on screen goes through footKnown / srcKnown", 
 });
 
 /* ---------- BL-133: Footage › Add footage is one drop zone and Choose a folder; the rest under Other ways ---------- */
-function addModel({ g = { connected: false, app: true }, sources = [], drop = {}, form = {}, addMore = "", otherOpen = false, phone = false, mapSaved = "" } = {}) {
-  const foot = { g, src: { sources }, addMore, otherOpen, session: null };
+function addModel({ g = { connected: false, app: true }, sources = [], drop = {}, form = {}, addMore = "", otherOpen = false, phone = false, mapSaved = "", clips = [], read = true, hadSome = "" } = {}) {
+  const foot = { g, src: { sources }, addMore, otherOpen, session: null, itemsOk: read };
   const env = {
     foot, sys: { down: false }, collect: { drop, form }, tr: (k) => k, trR: (k) => k, why: (k) => `[?${k}]`, whySum: (k) => `[?${k}]`, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
     AH_KIND: { cloud: { cls: "k-cloud", icon: "" }, people: { cls: "k-people", icon: "" }, pc: { cls: "k-pc", icon: "" } },
     srcKind: (x) => [x.kind], collectBody: () => "<COLLECT>", sourceMap: () => "<MAP>",
-    lsGet: (k, d) => (k === "lc.ah.map" && mapSaved) || d, matchMedia: (q) => ({ matches: phone && q === "(max-width: 640px)" }),
+    pcAll: () => clips, footNone: () => false, pcImg: (p) => `<img src="${p}">`, pcWay: (k, icon, tag, attrs) => `<li class="pc-way" data-k="${k}"><${tag} ${attrs}></${tag}></li>`, lsSet: () => {},
+    lsGet: (k, d) => (k === "lc.ah.map" && mapSaved) || (k === "lc.foot.some" && hadSome) || d, matchMedia: (q) => ({ matches: phone && q === "(max-width: 640px)" }),
   };
   const names = Object.keys(env);
   const fns = new Function(...names, `${body("srcHard")}\n${body("loadFailHtml")}\n${body("addCard")}\n${body("addDropHtml")}\n${body("addUsed")}\n${body("addMapOpen")}\n${body("addHub")}\nreturn { addHub };`)(...names.map((k) => env[k]));
@@ -126,6 +127,20 @@ test("BL-133: a returning project keeps what it uses in view (Google Photos or a
   assert.match(people.top, /id="ahMore"[\s\S]*<COLLECT>/, "its panel opens where its card is");
   const folded = addModel({ addMore: "people" });
   assert.match(folded.fold, /^<details class="ah-other" open>[\s\S]*id="ahMore"/, "a folded way opened by a click opens the fold");
+});
+
+test("Add footage with clips in the library: four ways in as pictures, none folded away, also while the clips are still being read", () => {
+  const ways = (o) => [...addModel(o).top.matchAll(/class="pc-way" data-k="(\w+)"/g)].map((m) => m[1]).join(" ");
+  const clips = [{ id: 1, thumbs: ["a.jpg"] }, { id: 2, thumbs: ["b.jpg"] }, { id: 3, thumbs: [] }];
+  assert.equal(ways({ clips }), "gp gd db gf");
+  const m = addModel({ clips });
+  assert.doesNotMatch(m.html, /ah-card/, "no second card for the same way in");
+  assert.match(m.top, /pc-fan[\s\S]*b\.jpg[\s\S]*a\.jpg/, "your own pictures on the drop box, the newest first");
+  assert.match(m.top, /data-pickfolder="1"/); assert.match(m.top, /data-fromphone="1"/);
+  assert.match(addModel({ clips, addMore: "people" }).top, /id="ahMore"[\s\S]*<COLLECT>/, "the drop box's panel opens under its picture");
+  assert.equal(ways({ read: false, hadSome: "1" }), "gp gd db gf", "the page keeps its shape while the clips are read");
+  assert.equal(ways({ read: false }), "", "a first visit: one box");
+  assert.equal(ways({ hadSome: "1" }), "", "read, and there is nothing any more: one box again");
 });
 
 test("Footage › Add footage on a phone: with Other ways open the map folds on its own until opened, and is remembered", () => {

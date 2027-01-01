@@ -40,7 +40,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio import breaks, drawn, explainer_ja, finished, kana, lesson, mix, tells, trick, whole
-from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, own_dir, shelf
+from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, own_dir, shelf, write_whole
 from studio.media import only_footage, taken
 
 KIND = "explainer"
@@ -809,7 +809,7 @@ def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool
         if n:
             out["unapproved"] = True
     SCRIPTS.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(file, json.dumps(script, ensure_ascii=False, indent=1))
     save(project_of(script))
     out["saved"] = True
     return out

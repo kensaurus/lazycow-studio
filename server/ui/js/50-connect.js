@@ -51,6 +51,12 @@ function cnTicks() {
   return `<ul class="cn-ticks${cn.busy ? " busy" : ""}" aria-live="polite">${steps.map((s) => `<li class="${s.state}"><i>${s.state === "ok" ? ico("check", "sm") : s.state === "bad" ? ico("x", "sm") : ""}</i>${esc(tr("cn_v.t." + s.id))}${s.id === "tools" && s.n ? ` <b>${s.n}</b>` : ""}</li>`).join("")}${T?.ok ? `<li class="cn-ms meta">${(T.ms / 1000).toFixed(1)} s</li>` : ""}</ul>
     ${fix ? `<p class="cn-fix bad" role="status">${ico("alert", "sm")}<span>${esc(fix)}</span></p>` : ""}`;
 }
+/** Who called, the busiest first: the red end of a bar is what failed. */
+function cnWho(V) {
+  const by = {}; for (const r of V?.calls || []) { const w = (by[r.client] ||= [0, 0]); w[0]++; if (r.bad) w[1]++; }
+  const rows = Object.entries(by).sort((a, b) => b[1][0] - a[1][0]).slice(0, 4), top = rows[0]?.[1][0] || 1;
+  return rows.length ? `<ul class="st-rows st-callers" aria-label="${esc(tr("sd.who"))}">${rows.map(([name, [n, bad]]) => `<li>${sdTile(name, "xs")}<b>${esc(name)}</b><i class="st-bar t-good" aria-hidden="true"><u style="width:${((100 * (n - bad)) / top).toFixed(1)}%"></u>${bad ? `<u class="bad" style="width:${((100 * bad) / top).toFixed(1)}%"></u>` : ""}</i><em>${n}${bad ? ` · ${ico("alert", "sm")}${bad}` : ""}</em></li>`).join("")}</ul>` : "";
+}
 function cnCalls() {
   const V = cn.v, rows = (V?.calls || []).filter((r) => !cn.bad || r.bad).slice(0, 40);
   const time = (at) => new Date(at).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -61,7 +67,7 @@ function cnCalls() {
       return `<li class="bad"><button type="button" class="cn-row" data-cncall="${r.id}" aria-expanded="${cn.open === r.id}">${cells}</button>${cn.open === r.id ? `<p class="cn-why"><span>${esc(tr(CN_CODES.includes(r.code) ? "cn_v.c." + r.code : r.status ? "cn_v.c.other" : "cn_v.c.gone"))}</span><code>${esc(`${r.method} ${r.path}`)}${r.code ? ` · ${esc(r.code)}` : ""}</code></p>` : ""}</li>`;
     }).join("")}</ul>`;
   return `<h2>${ico("clock", "sm")} ${tr("cn_v.calls")}${why("cn_v.callswhy")}</h2>
-    <div class="seg" role="group"><button type="button" data-cnbad="0" class="${!cn.bad ? "on" : ""}" aria-pressed="${!cn.bad}">${tr("cn_v.all")} <span>${V?.count ?? "–"}</span></button><button type="button" data-cnbad="1" class="${cn.bad ? "on" : ""}" aria-pressed="${cn.bad}">${tr("cn_v.errs")} <span>${V?.errors ?? "–"}</span></button></div>${body}`;
+    <div class="seg" role="group"><button type="button" data-cnbad="0" class="${!cn.bad ? "on" : ""}" aria-pressed="${!cn.bad}">${tr("cn_v.all")} <span>${V?.count ?? "–"}</span></button><button type="button" data-cnbad="1" class="${cn.bad ? "on" : ""}" aria-pressed="${cn.bad}">${tr("cn_v.errs")} <span>${V?.errors ?? "–"}</span></button></div>${cnWho(V)}${body}`;
 }
 function connectCard() {
   if (!CONNECT) return "";
@@ -76,7 +82,7 @@ function connectCard() {
     <section class="sheet cn-top" data-anchor="connect"><h2>${ico("chat", "sm")} ${tr("cc.h")}${why("cc.lead")}<button type="button" class="primary" data-cntest data-kind="bring" ${cn.busy ? "disabled" : ""}>${ico("refresh", "sm")}${tr(cn.busy ? "cn_v.testing" : "cn_v.test")}</button></h2>
       <div id="cnLine">${cnLine()}</div><div id="cnTicks">${cnTicks()}</div></section>
     <section class="sheet"><h2>${ico("copy", "sm")} ${tr("cn_v.add")}${why("cn_v.addwhy")}</h2>
-      <div class="exviews" role="group" aria-label="${esc(tr("cn_v.add"))}">${CN_APPS.map(([id, name]) => `<button type="button" data-cnapp="${id}" class="${id === app ? "on" : ""}" aria-pressed="${id === app}">${esc(name || tr("cn_v.a." + id))}</button>`).join("")}</div>
+      <div class="st-apps" role="group" aria-label="${esc(tr("cn_v.add"))}">${CN_APPS.map(([id, name]) => `<button type="button" data-cnapp="${id}" class="${id === app ? "on" : ""}" aria-pressed="${id === app}" data-kind="do">${id === "other" ? `<span class="st-tile">${ico("wifi")}</span>` : id === "script" ? `<span class="st-tile">${ico("type")}</span>` : sdTile({ claude: "CC", desktop: "CD" }[id] || name || id)}<b>${esc(name || tr("cn_v.a." + id))}</b></button>`).join("")}</div>
       <p class="cn-where">${esc(tr("cn_v.w." + app))}</p>${app === "script" ? opts : ""}
       <div class="codecopy"><pre id="cnCode" tabindex="0">${esc(cnSnippet(app))}</pre><button type="button" data-copy="cnCode" data-kind="send">${ico("copy", "sm")}${tr("cc.copy")}</button></div>
       ${app === "script" ? "" : opts}${byHand ? `<p class="cn-fix warn">${ico("shield", "sm")}<span>${esc(byHand)}</span></p>` : ""}

@@ -106,8 +106,8 @@ function wlTile(r, i, flag) {
       ${flag ? `<span class="wl-flag">${esc(flag)}</span>` : ""}${kind !== "reel" && !wlOnEx() && vxSel === "all" ? `<span class="wl-kind" title="${esc(tr(`vx.one.${kind}`))}">${ico(VX_ICON[kind], "sm")}</span>` : ""}${needsConsent(r) ? `<span class="wl-warn" title="${esc(tr("card.consenttip"))}">${ico("user", "sm")}</span>` : ""}
       ${s === "making" ? `<span class="wl-job"><span class="sbar"><i class="live-bar" style="width:${r.job?.pct || 0}%"></i></span></span>` : failed ? `<span class="wl-warn" title="${esc(plainFail((r.job.lines || []).slice(-1)[0]))}">${ico("alert", "sm")}</span>` : ""}</button>
     <span class="wl-acts">${wlAct(r)}<button type="button" class="icon" tabindex="-1" data-wlmenu="${esc(r.slug)}" title="${esc(tr("wl.more"))}" aria-label="${esc(tr("wl.more"))}" data-kind="open">…</button></span>
-    <b class="wl-name" lang="ja" title="${esc(title)}">${wlMark(title)}</b>
-    <span class="wl-meta"><i class="dot s-${st}"></i><span>${esc(st === "posted" && views ? tr("vx.yt", { n: vxNum(views) }).replace(/^YouTube\s*/, "") : say)}</span><span class="wl-sec">${Math.round(r.seconds || 0)}s</span></span></li>`;
+    ${vzState(st, st === "posted" && views ? tr("vx.yt", { n: vxNum(views) }).replace(/^YouTube\s*/, "") : say, Math.round(r.seconds || 0))}
+    <b class="wl-name" lang="ja" title="${esc(title)}">${wlMark(title)}</b></li>`;
 }
 function wlTiles(from = 0) {
   const list = WL.list.slice(0, WL.n), dated = WL.sort === "new" || WL.sort === "old", c = new Map();

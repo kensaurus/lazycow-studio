@@ -83,6 +83,7 @@
 - `pickup.mjs`: Send a reel to your phone by QR code, to post by hand.
 - `manifests.mjs`: The record of each finished video, read again only when its file changed, so opening one video no longer reads all of them.
 - `problems.mjs`: What went wrong, kept until it is fixed.
+- `put-back.mjs`: A backup put back with one press, and noticing a damaged or emptied catalog.
 - `shared-reads.mjs`: Share one answer between identical reads that arrive together (review.mjs: GET /api/overview, /api/posts).
 - `previous.mjs`: One old copy of an approved video that is made again, so Review can show the old one beside the new one.
 - `render-line.mjs`: The order of the render line: what a person put first, then the video that is needed soonest, and the reason each one stands where it stands.

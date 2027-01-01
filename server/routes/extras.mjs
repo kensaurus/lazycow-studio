@@ -13,10 +13,11 @@ import { readFileSync } from "node:fs";
 import { NO_PROGRAMS, STORE } from "../own.mjs";
 import { shareRuns } from "../py.mjs";
 import { footLooks, sharedRead } from "../shared-reads.mjs";
+import { COPY_RX } from "../put-back.mjs";
 
 /** @param {Record<string, any>} use */
 export function extraRoutes(use) {
-  const { body, footMapPy, seenPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy } = use;
+  const { putBack, lastPutBack, body, footMapPy, seenPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy } = use;
   const send = (/** @type {any[]} */ ...answer) => { use.send(...answer); return true; };
   const ENGINES = ["aivis", "irodori", "phonon"], badEngine = (/** @type {any} */ e) => e != null && !ENGINES.includes(e);
   const once = shareRuns();  // the same line asked twice at the same moment is read, and paid for, once
@@ -111,11 +112,21 @@ export function extraRoutes(use) {
     try { return send(res, 200, await voicePy("add", b.forget ? { forget: b.forget } : { service: b.service, voice: b.voice, name: b.name || "" })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
   }
   /* Backups: what there is and how the last one went; one now; on/off, the folder and how many to keep. Putting one
-     back is a command (npm run backup -- restore FILE) with the studio closed, never a route. */
+     back needs the studio closed, so it happens in a restart (server/put-back.mjs), and only a person asks for it, on the page. */
   if (url.pathname === "/api/backup" && (req.method === "GET" || req.method === "POST")) {
     const r = await backupPy(req.method === "GET" ? "status" : "now");
     if (req.method === "POST") tickProblems().catch(() => {});
-    return send(res, r.error ? 409 : 200, r);
+    return send(res, r.error ? 409 : 200, r.error || req.method === "POST" ? r : { ...r, restored: lastPutBack() });
+  }
+  if (url.pathname === "/api/backup/restore" && req.method === "POST") {
+    if (req.door) return send(res, 409, { error: "Put a backup back on the studio's own computer.", code: "at_the_computer" });
+    // A browser says where a press came from, except on a plain http address of a server; a program on this computer does not say it.
+    const from = req.headers["sec-fetch-site"] || (/^(127\.0\.0\.1|localhost|\[::1\])(:|$)/.test(req.headers.host || "") ? "a program" : "same-origin");
+    if (from !== "same-origin") return send(res, 403, { error: "Putting a backup back replaces what is there now: a person does it, in Settings › General › Backups.", code: "person_only" });
+    const b = await body(req);
+    if (!COPY_RX.test(String(b.name || ""))) return send(res, 400, { error: "name: one of backups or before in GET /api/backup.", code: "bad_input" });
+    const { code, ...r } = await putBack(b.name);
+    return send(res, code, r.error ? { ...r, code: "not_now" } : r);
   }
   if (url.pathname === "/api/backup/settings" && req.method === "POST") {
     const b = await body(req), change = {};

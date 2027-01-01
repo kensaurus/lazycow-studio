@@ -9,7 +9,7 @@
  */
 import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHROME_NETS, NO_CHROME } from "../autoplan.mjs";
+import { CHROME_NETS, NO_CHROME, READ_NETS } from "../autoplan.mjs";
 import { ownDir } from "../own.mjs";
 import { NET_RX } from "../trust.mjs";
 
@@ -59,8 +59,9 @@ export function settingsRoutes(use) {
       if (b.trial !== undefined && (b.id !== "instagram" || (b.trial !== null && typeof b.trial !== "boolean"))) return send(res, 400, { error: "trial: true, false or null, for instagram only" });
       if (b.chrome !== undefined && (typeof b.chrome !== "boolean" || ![...CHROME_NETS, ...NO_CHROME].includes(b.id))) return send(res, 400, { error: `chrome: true or false, for ${CHROME_NETS.join(", ")} only` });
       if (b.chrome === true && NO_CHROME.includes(b.id)) return send(res, 409, { error: chromeRefusal(b.id) });
+      if (b.reads !== undefined && (typeof b.reads !== "boolean" || !READ_NETS.includes(b.id))) return send(res, 400, { error: `reads: true or false, for ${READ_NETS.join(", ")} only` });
       if (b.friends !== undefined && (b.id !== "line-oa" || !Number.isInteger(b.friends) || b.friends < 0 || b.friends > 10_000_000)) return send(res, 400, { error: "friends: a whole number, for line-oa only" });
-      setNetwork(b.id, { on: typeof b.on === "boolean" ? b.on : undefined, account: typeof b.account === "string" ? b.account : undefined, trial: b.trial, chrome: b.chrome, friends: b.friends });
+      setNetwork(b.id, { on: typeof b.on === "boolean" ? b.on : undefined, account: typeof b.account === "string" ? b.account : undefined, trial: b.trial, chrome: b.chrome, friends: b.friends, reads: b.reads });
       return send(res, 200, channelsView());
     }
     if (req.method === "POST" && url.pathname === "/api/settings") {
@@ -93,8 +94,8 @@ export function settingsRoutes(use) {
         else if (i >= 0) lines[i] = `FIRECRAWL_API_KEY=${fk}`;
         else lines.push(`FIRECRAWL_API_KEY=${fk}`);
         writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
-        // The key in .env wins over a machine-wide FIRECRAWL_API_KEY (py/studio/research.py api_key), so this takes effect at once.
-        researchView = { ready: !!fk || !!process.env.FIRECRAWL_API_KEY, credits: checked?.credits || null };
+        // The key in .env wins; one this computer has for other programs counts only after a yes (py/studio/config.py computer_keys_ok), so this takes effect at once.
+        researchView = { ready: !!fk || !!(await research("status").catch(() => null))?.ready, credits: checked?.credits || null };
         if (b.tz === undefined && !AI_SETTINGS.some((k) => b[k] !== undefined)) return send(res, 200, { ok: true, research: researchView });
       }
       /* AI keys (Settings › AI): each checked with the provider's free call, then upserted into the studio's .env by
@@ -104,6 +105,7 @@ export function settingsRoutes(use) {
          keys: {provider: key} for any provider in the registry (shared/ai-providers.json), saved under its keyEnv. */
       if (AI_SETTINGS.some((k) => b[k] !== undefined)) {
         const saved = {};
+        let computer = null;
         try {
           for (const [field, provider] of [["fal_key", "fal"], ["openrouter_key", "openrouter"], ["together_key", "together"]]) {
             if (b[field] === undefined) continue;
@@ -119,6 +121,11 @@ export function settingsRoutes(use) {
               saved[`keys.${provider}`] = await ai("save-key", { provider, key: key.trim() });
             }
           }
+          // {computer_keys: true}: also use the keys other programs set on this computer; false: leave them alone.
+          if (b.computer_keys !== undefined) {
+            if (typeof b.computer_keys !== "boolean") return send(res, 400, { error: "computer_keys: true or false.", code: "bad_input", field: "computer_keys" });
+            computer = await ai("computer-keys", { on: b.computer_keys });
+          }
           if (b.llm !== undefined) {
             const l = b.llm;
             if (!l || typeof l !== "object" || Array.isArray(l) || Object.values(l).some((v) => v !== undefined && (typeof v !== "string" || v.length > 400)))
@@ -132,7 +139,7 @@ export function settingsRoutes(use) {
         } catch (e) { return send(res, e.status || 400, { error: e.message, code: e.code || "bad_key", saved }); }
         const status = await ai("status").catch(() => null);
         const view = { saved: Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, k === "caps" ? v.saved : { saved: v.saved, removed: v.removed }])),
-          keys: status?.keys || null, caps: status?.caps || null, ownLlm: status?.ownLlm ?? null, ...(saved.llm?.models ? { models: saved.llm.models } : {}) };
+          keys: status?.keys || null, computerKeys: computer || status?.computerKeys || null, caps: status?.caps || null, ownLlm: status?.ownLlm ?? null, ...(saved.llm?.models ? { models: saved.llm.models } : {}) };
         if (b.tz === undefined) return send(res, 200, { ok: true, ai: view, ...(researchView ? { research: researchView } : {}) });
       }
       const tz = String(b.tz || "").trim();

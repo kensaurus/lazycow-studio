@@ -62,15 +62,6 @@
   .uix-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--panel); }
   .uix-note { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid var(--pop); background: var(--panel2, var(--panel)); font-size: 13px; }
   .uix-note > span { flex: 0 1 auto; }
-  .ev-list { list-style: none; margin: 6px 0 0; padding: 0; }
-  .ev-row { display: grid; grid-template-columns: 18px minmax(150px, 220px) minmax(150px, 1fr) fit-content(340px); gap: 4px 12px; align-items: center; min-height: 46px; padding: 6px 0; border-top: 1px dashed var(--line); }
-  .ev-sub { border-top: 0; min-height: 0; padding-top: 0; } .ev-sub input:is([type=text], [type=password]) { width: 220px; max-width: 100%; }
-  .al-what { grid-template-columns: 18px minmax(150px, 220px) minmax(0, 1fr); padding-bottom: 10px; } .al-what .ev-ctl { justify-content: flex-start; gap: 6px 14px; } .al-film { display: inline-flex; align-items: center; gap: 6px; }
-  .ev-row:first-child { border-top: 0; } .ev-row > b { font-size: 13.5px; } .ev-val { min-width: 0; color: var(--mute); font-size: 13px; }
-  .ev-ctl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; } .ev-ctl select { max-width: 220px; }
-  .ev-h { margin: 14px 0 2px; font-size: 14px; }
-  .uix-usage { border-collapse: collapse; margin-top: 6px; min-width: 360px; } .uix-usage th, .uix-usage td { padding: 4px 14px 4px 0; text-align: left; border-bottom: 1px dashed var(--line); font-size: 13px; }
-  .uix-usage th { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); } .uix-usage .num { text-align: right; font-family: var(--mono); }
   /* Settings › Accounts › More networks (BL-116): two columns of one-line rows, so the open fold stays short. */
   .acc-more > summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .acc-more[open] .acc-readylogos { display: none; }
   .acc-more .offlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -79,7 +70,6 @@
   @media (max-width: 700px) {
     .hm-grid, .mt-grid { grid-template-columns: minmax(0, 1fr); }
     .hm-first { padding: 14px; } .hm-firstico { display: none; } .hm-firstgo { flex: 1 1 100%; justify-content: center; }
-    .ev-row { grid-template-columns: 18px minmax(0, 1fr); } .ev-val, .ev-ctl { grid-column: 2; justify-content: flex-start; }
   }
   /* The status bar: this month's AI spend. */
   .appfoot #sbAi[hidden] { display: none; } .appfoot #sbAi .sbm { background: var(--m-yellow); color: #000; }
@@ -88,9 +78,9 @@
     .wf-cols { gap: 0 18px; } .wfg .snode { padding: 8px 8px 7px; } .wf-col h4 { font-size: 12px; letter-spacing: .04em; }
   }
   @media (max-width: 1100px) {
-    .wf-head, .ab-head { grid-template-columns: minmax(0, 1fr); }
+    .wf-head { grid-template-columns: minmax(0, 1fr); }
     .wf-canvas { overflow-x: auto; } .wf-canvas .wfg { min-width: 1000px; }
-    .ab { grid-template-columns: 34px minmax(0, 1fr) auto; } .ab-svc, .ab-price, .ab-choices { grid-column: 2 / -1; } .ab-acts { grid-column: 3; grid-row: 1; }
+      .ab-acts { grid-column: 3; grid-row: 1; }
     .wfp-list li { grid-template-columns: 140px minmax(0, 1fr) 20px minmax(0, 1fr); } .wfp-usd { grid-column: 2 / -1; text-align: left; }
   }
   @media (max-width: 760px) {
@@ -107,7 +97,7 @@
     .wf-stats { width: 100%; } .wf-stat { flex: 1 1 40%; padding: 6px 10px; border-left: 0; border-top: 1px solid var(--line); } .wf-stat b { font-size: 18px; }
     .wfp-list li { grid-template-columns: minmax(0, 1fr) auto; } .wfp-cap, .wfp-usd { grid-column: 1 / -1; } .wfp-arrow { display: none; }
     .wf-tplgrid { grid-template-columns: minmax(0, 1fr); }
-    .ab { grid-template-columns: 34px minmax(0, 1fr); } .ab-acts { grid-column: 2; grid-row: auto; justify-content: flex-start; }
+     .ab-acts { grid-column: 2; grid-row: auto; justify-content: flex-start; }
   }
   /* ---- fallback (18 Nov): the automatic switch to a backup AI service (the graph's chips, the detail's backups, the
      AI helpers card's health) and the top bar's colour button. House tokens only: amber (--warn) = running on a backup,
@@ -144,21 +134,10 @@
   .fb-acts .icon { min-width: 28px; min-height: 28px; }
   .fb-flip { display: inline-flex; transform: rotate(180deg); }
   .fb-add { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-top: 8px; } .fb-add select { max-width: min(100%, 460px); min-height: 30px; }
-  .fb-card { margin: 18px 0 0; padding: 12px 14px 14px; background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--warn); }
-  .fb-card h3 { margin: 0 0 8px; font: 700 16px/1.3 var(--title); display: flex; gap: 8px; align-items: center; }
-  .fb-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .fb-set > div { display: grid; gap: 1px; flex: 1 1 280px; } .fb-set .meta { font-size: 12.5px; line-height: 1.45; } .fb-set select { min-height: 30px; }
-  .fb-h4 { margin: 12px 0 6px; font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
-  .fb-provs { list-style: none; margin: 0; padding: 0; display: grid; }
-  .fb-prov { display: grid; grid-template-columns: 12px minmax(110px, 170px) minmax(120px, 240px) minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
-  .fb-dot { width: 10px; height: 10px; border-radius: 50% !important; background: var(--meadow); }
-  .fb-dot.out_of_credit, .fb-dot.auth { background: var(--bad); } .fb-dot.rate_limited, .fb-dot.unavailable { background: var(--warn); }
-  .fb-prov.bad .fb-state { color: var(--bad); font-weight: 700; }
   .fb-why summary { min-height: 24px; font-size: 12.5px; cursor: pointer; } .fb-why .meta { display: block; max-width: 60ch; }
   @media (max-width: 760px) {
     .fb-row { grid-template-columns: 24px minmax(0, 1fr) auto; } .fb-row .fb-cost { grid-column: 3; grid-row: 1; align-self: start; }
     .fb-row .wfc-tags, .fb-row .fb-acts { grid-column: 2 / -1; } .fb-row .fb-acts { justify-content: flex-start; }
-    .fb-prov { grid-template-columns: 12px minmax(0, 1fr) auto; } .fb-prov > .meta, .fb-prov .fb-acts { grid-column: 2 / -1; } .fb-prov .fb-acts { justify-content: flex-start; }
   }
   /* ---- batch D: click targets of at least 24 x 24 px (WCAG 2.5.8). Links inside a sentence are exempt; everything a
      person aims at on its own gets the room, mostly by a min-height on the box it already has, or by padding that a

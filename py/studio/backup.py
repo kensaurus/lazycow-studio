@@ -40,6 +40,8 @@ from studio.db import catalog_path
 
 SETTINGS_FILE = DATA / "backup.json"
 LAST_FILE = DATA / "backup-last.json"
+NOT_STATE = ("restore-next.json", "restore-doing.json", "restore-last.json")  # the press of "Put it back" and how it went (server/put-back.mjs)
+KEEP_BEFORE = 5  # copies of what was there before a restore
 DEFAULTS = {"on": True, "folder": "", "keep": 7}
 FORMAT = "lazycow-backup"
 BUSY = 20.0  # seconds to wait for another program that is writing to the catalog
@@ -139,7 +141,7 @@ def _words() -> Path:
 def _state_files() -> list[tuple[str, Path]]:
     """(name in the zip, file) for every state file there is now."""
     out: list[tuple[str, Path]] = []
-    skip = {SETTINGS_FILE.name, LAST_FILE.name}
+    skip = {SETTINGS_FILE.name, LAST_FILE.name, *NOT_STATE}
     for f in sorted(DATA.glob("*.json")) + sorted(DATA.glob("*.jsonl")):
         if f.name not in skip and f.is_file():
             out.append((f"data/{f.name}", f))
@@ -211,16 +213,23 @@ def backups() -> list[dict]:
             for f in sorted(mine, key=lambda f: f.name[-19:], reverse=True)]
 
 
+def _before() -> list[dict]:
+    """What was there before each restore, newest first: the way back."""
+    at = folder()
+    if not at.is_dir():
+        return []
+    mine = [f for f in at.iterdir() if re.fullmatch(rf"before-restore-{re.escape(PROJECT)}-\d{{8}}-\d{{6}}\.zip", f.name) and f.is_file()]
+    return [{"file": str(f), "name": f.name, "bytes": f.stat().st_size} for f in sorted(mine, key=lambda f: f.name[-19:], reverse=True)]
+
+
 def status() -> dict:
-    try:
-        last = json.loads(LAST_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        last = None
-    have, own = backups(), settings()
+    last, have, own = _last() or None, backups(), settings()
+    for b in have:  # a copy made after the trouble began holds the trouble: the page offers the ones before it
+        b["good"] = not _after_trouble(b["name"], last or {})
     # On the disk that holds the originals, a backup survives a mistake but not a dead disk.
     same = os.path.splitdrive(str(folder().resolve()))[0].lower() == os.path.splitdrive(str(DATA.resolve()))[0].lower() if os.name == "nt" \
         else _device(folder()) == _device(DATA)
-    return {"settings": own, "folder": str(folder()), "sameDisk": same, "backups": have, "last": last}
+    return {"settings": own, "folder": str(folder()), "sameDisk": same, "backups": have, "before": _before(), "last": last}
 
 
 def _device(path: Path) -> int | None:
@@ -239,10 +248,65 @@ def make() -> dict:
         out = _make(started)
     except (BackupError, OSError, sqlite3.Error, zipfile.BadZipFile) as err:
         why = str(err) or type(err).__name__
-        _write_json(LAST_FILE, {"ok": False, "at": started.isoformat(timespec="seconds"), "error": why[:300]})
+        _write_json(LAST_FILE, {"ok": False, "at": started.isoformat(timespec="seconds"), "error": why[:300], **_known(_last())})
         raise BackupError(why) from err
     _write_json(LAST_FILE, {"ok": True, "at": started.isoformat(timespec="seconds"), **out})
     return out
+
+
+def _last() -> dict:
+    try:
+        last = json.loads(LAST_FILE.read_text(encoding="utf-8"))
+        return last if isinstance(last, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _known(last: dict) -> dict:
+    """What a failed try, or one in trouble, hands on: the last good copy, its posts and its catalog's number."""
+    good = last.get("good") or (str(last.get("name") or "")[-19:-4] if last.get("ok") else "")
+    return {k: v for k, v in {"posts": last.get("posts"), "lost": last.get("lost"), "catalog": last.get("catalog"), "good": good, "hurt": last.get("hurt")}.items() if v}
+
+
+def _after_trouble(name: str, last: dict) -> bool:
+    return bool((last.get("lost") or last.get("hurt")) and last.get("good") and name[-19:-4] > last["good"])
+
+
+def _catalog_id(give: bool = False) -> int:
+    """The number of this catalog (0: none yet). A catalog that was emptied and made anew has none, one whose posts a person
+    deleted keeps it. It is copied and put back with the catalog."""
+    if not catalog_path().is_file():
+        return 0
+    con = sqlite3.connect(catalog_path(), timeout=BUSY)
+    try:
+        got = int(con.execute("PRAGMA application_id").fetchone()[0])
+        if not got and give:
+            got = secrets.randbelow(2**31 - 2) + 1
+            con.execute(f"PRAGMA application_id = {got}")
+            con.commit()
+        return got
+    finally:
+        con.close()
+
+
+def lost() -> int:
+    """How many posts the last good copy held, when the catalog of now is another one than it was copied from; else 0."""
+    last = _last()
+    had = int(last.get("lost") or last.get("posts") or 0)
+    return had if had and last.get("catalog") and _catalog_id() != last["catalog"] else 0
+
+
+def _hurt() -> bool:
+    """A file with the person's own lists or settings that no longer reads."""
+    for f in DATA.glob("*.json"):
+        if f.name not in {SETTINGS_FILE.name, LAST_FILE.name, *NOT_STATE}:
+            try:
+                json.loads(f.read_text(encoding="utf-8-sig"))
+            except ValueError:
+                return True
+            except OSError:
+                continue
+    return False
 
 
 def _make(started: datetime) -> dict:
@@ -250,13 +314,23 @@ def _make(started: datetime) -> dict:
     if own and not Path(own).is_dir():
         raise BackupError(f"The backup folder {own} is not there. Is its disk connected?")
     final = _free(folder(), f"lazycow-backup-{_own_name(create=True)}-", started)
+    had, before = lost(), _known(_last())
+    number = before.get("catalog") if had else _catalog_id(give=True)
     added, posts = _write_zip(final, started)
+    # While the catalog is lost or a file is damaged, the copies of now must not push out the good ones from before it:
+    # those stay, and only the newer ones take turns. The studio says what happened (server/problems.mjs).
+    if had or _hurt():
+        earlier = next((b["name"][-19:-4] for b in backups() if b["name"] != final.name), "")  # not known which was the last good one: all of them stay
+        told = {"good": before.get("good") or earlier, **({"lost": had} if had else {"hurt": True})}
+    else:
+        told = {"good": final.name[-19:-4]}
     gone = 0
     # The one just made always stays, also when an older one carries a later date (the computer's clock was wrong once).
-    for old in [b for b in backups() if b["name"] != final.name][settings()["keep"] - 1:]:
+    turns = [b for b in backups() if b["name"] != final.name and not (len(told) > 1 and told["good"] and not _after_trouble(b["name"], told))]
+    for old in turns[settings()["keep"] - 1:]:
         Path(old["file"]).unlink(missing_ok=True)
         gone += 1
-    return {"file": str(final), "name": final.name, "bytes": final.stat().st_size, "files": added, "posts": posts, "removed": gone}
+    return {"file": str(final), "name": final.name, "bytes": final.stat().st_size, "files": added, "posts": posts, "removed": gone, "catalog": number, **told}
 
 
 def _free(at: Path, start: str, when: datetime) -> Path:
@@ -323,8 +397,20 @@ def _target(name: str) -> Path | None:
     return None
 
 
-def refuse_while_running() -> None:
-    """A running studio would write over what is put back (and its Python helper holds the catalog open)."""
+def refuse_while_running(wait: float = 0) -> None:
+    """A running studio would write over what is put back (and its Python helper holds the catalog open). `wait`: seconds it may
+    still take to close (a restart: the new studio puts the copy back while the old one lets go)."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            return _refuse_while_running()
+        except BackupError:
+            if time.monotonic() >= end:
+                raise
+            time.sleep(0.3)
+
+
+def _refuse_while_running() -> None:
     port = int(os.environ.get("STUDIO_PORT", "") if os.environ.get("STUDIO_PORT", "").isdigit() else "4317")
     try:
         socket.create_connection(("127.0.0.1", port), timeout=10).close()
@@ -398,7 +484,7 @@ def restore(file: str, *, other_project: bool = False) -> dict:
         if refused:
             raise BackupError(f"The backup holds a file that does not belong in one ({refused[0]}). Nothing was restored.")
         posts = {}
-        if copied and not Path(file).name.startswith("before-restore-"):  # that one is the way back: exactly as it was
+        if copied:  # also for the way back (before-restore-): what went out in between must not go out again
             posts = _carry_posts(copied, catalog_path(), info.get("made"))
         # Its own name, outside the rotation: pruning must not delete the very file being restored.
         now = datetime.now().astimezone()
@@ -416,6 +502,11 @@ def restore(file: str, *, other_project: bool = False) -> dict:
             raise BackupError(f"The restore stopped: {err}. Everything is as it was before. A copy of that is in {kept}.") from err
         except _HalfDone as err:
             raise BackupError(f"The restore stopped half way: {err}. What was there before is in {kept}: restore that file to go back.") from err
+    # The catalog is another one now because a person wished it: not a lost one.
+    if last := _last():
+        _write_json(LAST_FILE, {k: v for k, v in last.items() if k not in ("lost", "hurt", "catalog")})
+    for old in [b for b in _before() if b["name"] not in (Path(file).name, kept.name)][KEEP_BEFORE - 1:]:
+        Path(old["file"]).unlink(missing_ok=True)
     return {"restored": len(put) + (1 if copied else 0), "project": PROJECT, "made": info.get("made"), "before": str(kept), **posts,
             **({"damaged": str(aside)} if aside else {})}
 
@@ -581,8 +672,8 @@ def project_env(project: str) -> dict:
     return {**os.environ, **dict.fromkeys(MAIN_ONLY, ""), **own}
 
 
-def command(action: str, file: str | None = None, project: str | None = None, inside: str | None = None) -> dict:
-    """`python -m studio backup`. `inside`: this process already has that project's folders (the studio and the second run
+def command(action: str, file: str | None = None, project: str | None = None, inside: str | None = None, at_start: bool = False) -> dict:
+    """`python -m studio backup`. `at_start`: the studio is starting and waits for this (server/put-back.mjs). `inside`: this process already has that project's folders (the studio and the second run
     below say so). Otherwise the project is the one asked for, the one the zip names, or the main one."""
     global PROJECT
     for given in (project, inside):
@@ -612,7 +703,7 @@ def command(action: str, file: str | None = None, project: str | None = None, in
     if action == "now":
         return make()
     if action == "restore":
-        refuse_while_running()
+        refuse_while_running(60 if at_start else 0)
         return restore(file or "", other_project=project is not None)
     if action == "settings":  # the change as JSON on stdin (POST /api/backup/settings)
         save_settings(json.loads(sys.stdin.read() or "{}"))

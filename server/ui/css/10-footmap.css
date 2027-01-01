@@ -15,8 +15,6 @@
 .s-autumn { fill: #c9862f; background: #c9862f; }
 .s-winter { fill: #5b84b8; background: #5b84b8; }
 .s-none { fill: #b5b5ad; background: #b5b5ad; }
-.fm-lbl { font: 600 13px var(--sans, system-ui); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
-.fm-lbl.dim { opacity: 0.25; }
 .fm-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; }
 .fm-key { display: inline-flex; align-items: center; gap: 6px; }
 .fm-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }

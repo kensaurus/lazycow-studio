@@ -525,6 +525,7 @@ result has the same shape, plus:
 Request (any of): `{ "fal_key": "…", "openrouter_key": "sk-or-…", "together_key": "…", "keys": { "elevenlabs": "sk_…" },
 "ai_reel_cap_usd": 2, "ai_total_cap_usd": 20 }`. `keys` takes any provider in `GET /api/ai/providers` (`elevenlabs`,
 `stability`, `replicate`, `kie`, and the three above).
+`computer_keys`: `true` also uses keys that other programs set in this computer's environment (off at first, except on a server with `STUDIO_HOST`); `GET /api/ai` → `computerKeys` `{used, found}` names the services it found one for, never the key.
 May be combined with `firecrawl_key` and `tz` (then the tz flow runs as before). No restart: the AI tools read `.env` on every call.
 
 1. Each key is checked with the provider's free call, the registry's `check` (fal: the pricing API; OpenRouter:

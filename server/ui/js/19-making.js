@@ -332,7 +332,7 @@ function cWearData() {
     const near = new Set(posts.filter((p) => Math.abs(new Date(p.at).getTime() - now) <= 14 * DAY).map((p) => p.network));
     const ratios = out.map((p) => { const v = perfOf.get(`${p.slug}|${p.network}`), m = med[p.network]; return v != null && m > 0 ? v / m : null; }).filter((x) => x != null);
     const ratio = ratios.length >= 2 ? ratios.reduce((a, b) => a + b, 0) / ratios.length : null;
-    return { l, reels, out: out.length, booked: booked.length, last, next, near: near.size, nets, worn: near.size >= wornAt, ratio, measured: ratios.length };
+    return { l, reels, posts: [...out, ...booked], out: out.length, booked: booked.length, last, next, near: near.size, nets, worn: near.size >= wornAt, ratio, measured: ratios.length };
   }).sort((a, b) => b.worn - a.worn || (b.out + b.booked) - (a.out + a.booked));
 }
 

@@ -114,7 +114,7 @@ function cScrubSeek() {
 }
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType !== "mouse") return;
-  const host = e.target.closest?.(".wl-pic[data-vid], .ex-row[data-vid] .ex-th, .rcard[data-vid] .thumb, .rvposter[data-vid], .sh-pic[data-vid]");
+  const host = e.target.closest?.(".wl-pic[data-vid], .ex-row[data-vid] .ex-th, .rcard[data-vid] .thumb, .rvposter[data-vid], .sh-pic[data-vid], .vz-pic[data-vid], .vz-trypic[data-vid], .vz-poster[data-vid]");
   if (host === cScrub.host) return;
   cScrubStop();
   if (!host || host.querySelector(".qvid:not(.c-scrubv)")) return;  // the quick player is open on it
@@ -331,7 +331,7 @@ function renderVideos() {
     // say what long videos are first, and open the planner on request (fresh-user review, 15 Nov).
     if (!vlogShowPlanner && !v.planning) {
       $("#home").innerHTML = `${head}${stageHtml({ say: tr("sh.long"), act: `<button class="rp-key" data-vlshow="1" data-kind="make">${ico("cal")}${tr("vid.start")}</button><span class="meta price">${esc(tr("vid.costplan"))}</span>${why("vid.cost")}`,
-        more: jnSteps([["cal", "jn_v.1"], ["film", "jn_v.2"], ["check", "jn_v.3"]]) })}`;
+        more: jnSteps([["cal", "jn_v.1"], ["film", "jn_v.2"], ["check", "jn_v.3"]]), cls: "drawn", art: mkEpisodes() })}`;
       return;
     }
     $("#home").innerHTML = `${head}${vlogPlannerHtml(v, busy, form)}<p class="note">${tr("vid.none")}</p>`;

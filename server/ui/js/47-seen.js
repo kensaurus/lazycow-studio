@@ -16,7 +16,9 @@ const seenDay = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP
 const seenPct = (x) => (x == null ? "–" : `${Math.round(100 * x)}%`);
 const seenNets = (V) => Object.entries(V.networks || {}).sort((a, b) => b[1].videos.length - a[1].videos.length);
 /** The tab's own line: the share on the channel with the most videos. */
-const seenTab = () => { const n = seenv.v?.networks && seenNets(seenv.v)[0]; return n ? tr("sn_v.tabinfo", { p: seenPct(n[1].past.footage ?? n[1].ahead.footage), n: seenName(n[0]) }) : tr("sn_v.tabnone"); };
+/* What the limit is measured on: pictures and words together (py/studio/seen.py share). Every bar here shows that one number, so a bar over the line is a red one. */
+const seenMean = (x, ahead) => { const l = x.videos.filter((v) => !!v.ahead === ahead); return l.length ? l.reduce((a, v) => a + v.share, 0) / l.length : null; };
+const seenTab = () => { const n = seenv.v?.networks && seenNets(seenv.v)[0]; return n ? tr("sn_v.tabinfo", { p: seenPct(seenMean(n[1], false) ?? seenMean(n[1], true)), n: seenName(n[0]) }) : tr("sn_v.tabnone"); };
 function seenHtml() {
   if (!seenv.v) { seenLoad(); return `<section class="panel sn"><div class="loading-block" role="status"><span class="spin"></span><span>${esc(tr("sn_v.loading"))}</span></div></section>`; }
   const V = seenv.v;
@@ -26,20 +28,20 @@ function seenHtml() {
   const cur = nets.find(([n]) => n === seenv.net) || nets[0], plan = autoView?.settings?.plan;
   if (!autoView && !autoLoading) loadAuto();
   const row = ([n, x]) => `<li><button class="sn-net${cur[0] === n ? " on" : ""}" data-snnet="${esc(n)}" aria-pressed="${cur[0] === n}">${netLogo(chOf(n), "sm")}<b>${esc(seenName(n))}</b>
-      <span class="sn-m" title="${esc(tr("sn_v.past", { n: x.past.n }))}"><i style="width:${Math.round(100 * (x.past.footage || 0))}%"></i></span><span class="num">${seenPct(x.past.footage)}</span>
-      <span class="num meta" title="${esc(tr("sn_v.ahead", { n: x.ahead.n }))}">${x.ahead.n ? `→ ${seenPct(x.ahead.footage)}` : ""}</span></button></li>`;
-  const bar = (v) => `<a class="sn-bar${v.over ? " over" : ""}${v.ahead ? " ahead" : ""}" href="#/reel/${esc(v.slug)}" title="${esc(tr("sn_v.bar", { t: v.title, d: seenDay(v.at), f: seenPct(v.footage), l: seenPct(v.lines) }))}" aria-label="${esc(`${v.title}: ${seenPct(v.footage)}`)}"><i style="height:${Math.max(3, Math.round(100 * v.footage))}%"></i></a>`;
+      <span class="sn-ms" role="img" aria-label="${esc(tr("pc.pastahead", { p: seenPct(seenMean(x, false)), a: seenPct(seenMean(x, true)) }))}" title="${esc([tr("sn_v.past", { n: x.past.n }), tr("sn_v.ahead", { n: x.ahead.n })].join(" · "))}">${[["", seenMean(x, false)], ["ahead", seenMean(x, true)]].map(([c, y]) => `<span class="sn-m ${c}"><i class="${y > V.max ? "over" : ""}" style="width:${Math.round(100 * (y || 0))}%"></i></span><span class="num">${seenPct(y)}</span>`).join("")}</span></button></li>`;
+  const bar = (v) => `<a class="sn-bar${v.over ? " over" : ""}${v.ahead ? " ahead" : ""}" href="#/reel/${esc(v.slug)}" title="${esc(tr("sn_v.bar", { t: v.title, d: seenDay(v.at), f: seenPct(v.footage), l: seenPct(v.lines) }))}" aria-label="${esc(`${v.title}: ${seenPct(v.share)}`)}"${vzPlay(v.slug)}><span class="sn-col"><small>${Math.round(100 * v.share)}</small><i style="height:${Math.round(100 * v.share)}%"></i></span>${vzImg(shCover(v.slug, 80))}</a>`;
+  const first = cur ? cur[1].videos.findIndex((v) => v.ahead) : -1, bars = cur ? cur[1].videos.map((v, i) => (i === first ? `<span class="sn-now"><b>${esc(tr("pc.now"))}</b></span>` : "") + bar(v)).join("") + (first < 0 ? `<span class="sn-now"><b>${esc(tr("pc.now"))}</b></span>` : "") : "";
   const pic = (c, note) => `<li class="sn-pic">${c.thumb ? `<img src="${file(c.thumb)}" alt="${esc(c.tags.join(", "))}" loading="lazy">` : `<span class="ve-ph">${ico("image", "sm")}</span>`}${note ? `<b>${note}</b>` : ""}</li>`;
   return `<section class="panel sn">
     <div class="row"><h2>${ico("eye", "sm")} ${esc(tr("sn_v.h"))}${why("sn_v.why")}</h2><span class="grow"></span>
       ${plan ? `<label class="switch"><input type="checkbox" data-snskip="1" ${plan.skipSeen !== false ? "checked" : ""}><span>${esc(tr("sn_v.skip", { p: seenPct(V.max), n: V.window }))}</span></label>` : ""}</div>
     <div class="sn-body">
       ${cur ? `<ul class="sn-nets">${nets.map(row).join("")}</ul>
-      <div class="sn-chart"><div class="sn-bars" role="group" aria-label="${esc(tr("sn_v.aria", { n: seenName(cur[0]) }))}">${cur[1].videos.map(bar).join("")}<span class="sn-max" style="bottom:${Math.round(100 * V.max)}%" aria-hidden="true"></span></div>
-        <div class="fm-keys"><span class="fm-key"><i class="fm-sw sn-c-ok"></i>${esc(tr("sn_v.k.ok"))}</span><span class="fm-key"><i class="fm-sw sn-c-over"></i>${esc(tr("sn_v.k.over"))}</span><span class="fm-key"><i class="fm-sw sn-c-ahead"></i>${esc(tr("sn_v.k.ahead"))}</span></div></div>` : ""}
+      <div class="sn-chart"><div class="sn-plot"><div class="sn-bars" style="--m:${V.max}" tabindex="0" data-net="${esc(cur[0])}" role="group" aria-label="${esc(tr("sn_v.aria", { n: seenName(cur[0]) }))}">${bars}</div></div>
+        <div class="fm-keys"><span class="fm-key"><i class="sn-c-max"></i>${esc(tr("pc.limit", { p: seenPct(V.max) }))}</span><span class="fm-key"><i class="fm-sw sn-c-ok"></i>${esc(tr("sn_v.k.ok"))}</span><span class="fm-key"><i class="fm-sw sn-c-over"></i>${esc(tr("sn_v.k.over"))}</span><span class="fm-key"><i class="fm-sw sn-c-ahead"></i>${esc(tr("sn_v.k.ahead"))}</span></div></div>` : ""}
     </div>
     <div class="sn-two">
-      <div><h3>${esc(tr("sn_v.most"))}</h3><ul class="sn-pics">${V.most.map((c) => pic(c, `×${c.times}`)).join("")}</ul></div>
+      <div><h3>${esc(tr("sn_v.most"))}</h3><ul class="sn-pics most">${V.most.map((c) => pic(c, `×${c.times}`)).join("")}</ul></div>
       <div><h3>${esc(tr("sn_v.fresh", { n: V.freshCount, t: V.scenes }))}</h3><ul class="sn-pics">${V.fresh.slice(0, 12).map((c) => pic(c, "")).join("")}</ul></div>
     </div></section>`;
 }

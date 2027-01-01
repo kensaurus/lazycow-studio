@@ -24,32 +24,32 @@ function runwayHtml(h) {
   // 7 Dec 2026: how much of the usable footage reels have shown (py/studio/footage.py coverage): a clip stays in use
   // while it has seconds nobody saw, so a library can read "worn" by reels and still be mostly unseen.
   const s = h.seconds, seen = s && s.usableSec ? `${why("rw.seen", { a: s.shownSec.toLocaleString(L), b: s.usableSec.toLocaleString(L), p: s.share, o: s.open, v: s.videos })}` : "";
-  if (!r.pace) return `<section class="rw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(r.wait ? bookingsWait() : tr("rw.nopace", { n: r.reelsLeft }))}</p>${seen}</section>`;
-  const N = Math.round(r.days), low = r.days < 7, span = Math.min(56, Math.max(21, Math.ceil(Math.max(r.days, r.more?.[1] || 0) / 7) * 7));
+  if (!r.pace) return `<section class="frw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(r.wait ? bookingsWait() : tr("rw.nopace", { n: r.reelsLeft }))}</p>${seen}</section>`;
+  const N = Math.round(r.days), low = r.days < 7, span = Math.min(91, Math.max(21, Math.ceil(Math.max(r.days, r.more?.[1] || 0) / 7) * 7));
   const W = fhVizW(), X0 = 14, X1 = W - 14, px = (d) => X0 + (Math.min(span, Math.max(0, d)) / span) * (X1 - X0), Y = 52, BH = 22;
-  const fb = (r.filmBy - Date.now()) / 864e5;
-  const ticks = Array.from({ length: span / 7 + 1 }, (_, i) => i * 7).map((d) => `<path class="rw-tk" d="M${px(d)},${Y + BH + 2}v6"/><text class="rw-tl${d ? "" : " now"}" x="${px(d)}" y="${Y + BH + 20}">${d ? esc(new Date(Date.now() + d * 864e5).toLocaleDateString(L, { day: "numeric", month: "short" })) : esc(tr("rw.today"))}</text>`).join("");
-  const seg = (a, b, cls, i) => (b > a ? `<rect class="rw-s ${cls}" x="${px(a).toFixed(1)}" y="${Y}" width="${(px(b) - px(a)).toFixed(1)}" height="${BH}" style="--i:${i}"/>` : "");
-  const over = r.days > span ? `<path class="rw-over" d="M${X1 - 2},${Y - 3}l10,${BH / 2 + 3}l-10,${BH / 2 + 3}z"/>` : "";
-  const svg = `<svg class="rw-svg" viewBox="0 0 ${W} ${Y + BH + 28}" role="img" aria-label="${esc(tr("rw.aria", { n: N, d: dd(r.end), f: dd(r.filmBy) }))}" preserveAspectRatio="xMinYMin meet">
-    <defs><pattern id="rwHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="rw-hbg"/><line x1="0" y1="0" x2="0" y2="6" class="rw-hl"/></pattern></defs>
-    <rect class="rw-track" x="${X0}" y="${Y}" width="${X1 - X0}" height="${BH}"/>
+  const fb = (r.filmBy - Date.now()) / 864e5, side = X1 - px(fb) < 124 ? -1 : 1;  // near the right end the flag flies to the left, or its words left the box
+  const ticks = Array.from({ length: span / 7 + 1 }, (_, i) => i * 7).map((d) => `<path class="frw-tk" d="M${px(d)},${Y + BH + 2}v6"/><text class="frw-tl${d ? "" : " now"}" x="${px(d)}" y="${Y + BH + 20}">${d ? esc(new Date(Date.now() + d * 864e5).toLocaleDateString(L, { day: "numeric", month: "short" })) : esc(tr("rw.today"))}</text>`).join("");
+  const seg = (a, b, cls, i) => (b > a ? `<rect class="frw-s ${cls}" x="${px(a).toFixed(1)}" y="${Y}" width="${(px(b) - px(a)).toFixed(1)}" height="${BH}" style="--i:${i}"/>` : "");
+  const over = r.days > span ? `<path class="frw-over" d="M${X1 - 2},${Y - 3}l10,${BH / 2 + 3}l-10,${BH / 2 + 3}z"/>` : "";
+  const svg = `<svg class="frw-svg" viewBox="0 0 ${W} ${Y + BH + 28}" role="img" aria-label="${esc(tr("rw.aria", { n: N, d: dd(r.end), f: dd(r.filmBy) }))}" preserveAspectRatio="xMinYMin meet">
+    <defs><pattern id="rwHatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="frw-hbg"/><line x1="0" y1="0" x2="0" y2="6" class="frw-hl"/></pattern></defs>
+    <rect class="frw-track" x="${X0}" y="${Y}" width="${X1 - X0}" height="${BH}"/>
     ${r.more ? seg(r.days, r.more[1], "more", 2) : ""}${seg(0, r.booked, "booked", 0)}${seg(r.booked, r.days, "foot", 1)}${over}
-    <path class="rw-end${low ? " low" : ""}" d="M${px(r.days).toFixed(1)},${Y - 6}V${Y + BH + 4}"/>
-    <g class="rw-flag" data-fhshoot="1" tabindex="0" role="button" aria-label="${esc(tr("rw.filmby", { d: dd(r.filmBy) }) + " · " + tr("rw.shoot"))}" style="--x:${px(fb).toFixed(1)}px">
-      <path class="rw-pole" d="M${px(fb).toFixed(1)},${Y + BH}V${Y - 30}"/><path class="rw-fl" d="M${px(fb).toFixed(1)},${Y - 30}h${Math.min(150, X1 - px(fb))}v20h${-Math.min(150, X1 - px(fb))}z"/>
-      <text class="rw-ft" x="${(px(fb) + 6).toFixed(1)}" y="${Y - 16}">${esc(tr("rw.filmbyshort", { d: new Date(r.filmBy).toLocaleDateString(L, { day: "numeric", month: "short" }) }))} ›</text></g>
+    <path class="frw-end${low ? " low" : ""}" d="M${px(r.days).toFixed(1)},${Y - 6}V${Y + BH + 4}"/>
+    <g class="frw-flag" data-fhshoot="1" tabindex="0" role="button" aria-label="${esc(tr("rw.filmby", { d: dd(r.filmBy) }) + " · " + tr("rw.shoot"))}" style="--x:${px(fb).toFixed(1)}px">
+      <path class="frw-pole" d="M${px(fb).toFixed(1)},${Y + BH}V${Y - 30}"/><path class="frw-fl" d="M${px(fb).toFixed(1)},${Y - 30}h${side * 124}v20h${side * -124}z"/>
+      <text class="frw-ft" x="${(px(fb) + (side < 0 ? -118 : 6)).toFixed(1)}" y="${Y - 16}">${esc(tr("rw.filmbyshort", { d: new Date(r.filmBy).toLocaleDateString(L, { day: "numeric", month: "short" }) }))} ›</text></g>
     ${ticks}</svg>`;
   const fresh = gxFresh("rw");
-  return `<section class="rw mo-gfx ${fresh ? "in" : ""}${low ? " low" : ""}" data-gx="rw" aria-labelledby="rwTitle">
+  return `<section class="frw mo-gfx ${fresh ? "in" : ""}${low ? " low" : ""}" data-gx="rw" aria-labelledby="rwTitle">
     <h4 class="rf-title" id="rwTitle">${esc(tr("rw.title"))}</h4>
-    <p class="rw-big">${tr("rw.days", { n: `<b data-count="${N}">${N}</b>` })}</p>
+    <p class="frw-big">${tr("rw.days", { n: `<b data-count="${N}">${N}</b>` })}</p>
     ${why("rw.why", { r: r.reelsLeft, p: r.pace.toFixed(1), n: r.posts14, b: Math.round(r.booked) })}
     ${seen}
     ${svg}
     <div class="px-foot"><span class="px-key"><i class="k-booked"></i>${esc(tr("rw.k.booked"))}</span><span class="px-key"><i class="k-foot"></i>${esc(tr("rw.k.foot", { n: r.reelsLeft }))}</span>${r.more ? `<span class="px-key"><i class="k-more"></i>${esc(tr("rw.k.more", { r: moreReels() }))}</span>` : ""}</div>
-    <p class="rw-act"><button type="button" class="${low ? "primary" : ""}" data-fhshoot="1" data-kind="open">${ico("camera", "sm")}${esc(tr("rw.filmby", { d: dd(r.filmBy) }))} · ${esc(tr("rw.shoot"))}</button></p>
-    ${(h.shoot || []).length ? `<ol class="rw-next">${h.shoot.slice(0, 3).map((t) => `<li>${ico(THEME_ICON[t.theme] || "film", "sm")}<span>${esc(mkNeed(t))}</span>${t.camera ? `<span class="meta">${esc(t.camera)}</span>` : ""}</li>`).join("")}</ol>` : ""}</section>`;
+    <p class="frw-act"><button type="button" class="${low ? "primary" : ""}" data-fhshoot="1" data-kind="open">${ico("camera", "sm")}${esc(tr("rw.filmby", { d: dd(r.filmBy) }))} · ${esc(tr("rw.shoot"))}</button></p>
+    ${(h.shoot || []).length ? `<ol class="frw-next">${h.shoot.slice(0, 3).map((t) => `<li>${ico(THEME_ICON[t.theme] || "film", "sm")}<span>${esc(mkNeed(t))}</span>${t.camera ? `<span class="meta">${esc(t.camera)}</span>` : ""}</li>`).join("")}</ol>` : ""}</section>`;
 }
 function fhShootGo() {
   if (footTabNow() !== "health") footTabGo("health");
@@ -320,9 +320,9 @@ function footGroupBar() {
   const c = new Map();
   for (const i of foot.items) for (const [t] of footTags(i)) c.set(t, (c.get(t) || 0) + 1);
   const top = [...c].sort((a, b) => b[1] - a[1]).slice(0, 16);
-  return `<div class="row wrap fbar"><label class="meta">${ico("layers", "sm")} ${tr("f.groupby")} <select id="footGroup">${FOOT_GROUPS.map((g) => `<option value="${g}" ${foot.group === g ? "selected" : ""}>${tr(FOOT_GROUP_KEY[g])}</option>`).join("")}</select></label>
-    <span class="tagbar">${top.map(([t, n]) => `<button class="mp h-tag ${foot.tag === t ? "on" : ""}" data-ftag="${esc(t)}" aria-pressed="${foot.tag === t}">${esc(tagLabel(t))} <span class="meta">${n}</span></button>`).join("")}
-    ${foot.tag ? `<button class="mp bad" data-ftag="">${ico("x", "sm")}${esc(tagLabel(foot.tag))}</button>` : ""}
+  return `<div class="row wrap fbar"><label class="meta">${tr("f.groupby")} <select id="footGroup">${FOOT_GROUPS.map((g) => `<option value="${g}" ${foot.group === g ? "selected" : ""}>${tr(FOOT_GROUP_KEY[g])}</option>`).join("")}</select></label>
+    <span class="tagbar">${top.map(([t, n]) => `<button class="mp h-tag ${foot.tag === t ? "on" : ""}" data-ftag="${esc(t)}" aria-pressed="${foot.tag === t}">${pcTagPics().has(t) ? pcImg(pcTagPics().get(t).thumbs[0], 120) : ""}<span>${esc(tagLabel(t))}</span> <span class="meta">${vzN(n)}</span>${foot.tag === t ? ico("x", "sm") : ""}</button>`).join("")}
+    ${foot.tag && !top.some(([t]) => t === foot.tag) ? `<button class="mp h-tag on" data-ftag="${esc(foot.tag)}" aria-pressed="true"><span>${esc(tagLabel(foot.tag))}</span>${ico("x", "sm")}</button>` : ""}
     ${foot.place ? `<button class="mp placechip" data-plkey="${esc(foot.place.key)}" aria-pressed="true">${ico("x", "sm")}${esc(tr("pl.chip", { w: foot.place.label }))}</button>` : ""}</span></div>`;
 }
 function footGrid() {
@@ -341,13 +341,13 @@ function footGrid() {
   for (const i of items) { const k = footKey(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
   const newest = (l) => l.reduce((m, i) => (i.captured || "") > m ? i.captured : m, "");
   const order = [...groups].sort((a, b) => ["event", "month"].includes(foot.group) ? newest(b[1]).localeCompare(newest(a[1])) || b[0].localeCompare(a[0]) : b[1].length - a[1].length);
-  // The newest group open, the rest folded to their one-line summary, ten groups at a time (layout pass, 18 Nov).
-  const gN = 10 * (1 + (foot.gPage || 0)), gShown = order.slice(0, gN);
-  return `<div class="fgroups">${gShown.map(([k, list], gi) => {
+  // A wall of albums; the one that is opened takes the whole width where it stands (1 Jan 2027; before, folded rows of text).
+  const PG = 20, gN = PG * (1 + (foot.gPage || 0)), gShown = order.slice(0, gN);
+  return `<div class="fgroups">${gShown.map(([k, list]) => {
     const all = foot.more.has(k), shown = all ? list : list.slice(0, 16);
-    return `<details class="fgroup" data-fg="${esc(k)}" ${foot.openG.has(k) || (gi < 1 && !foot.closedG.has(k)) ? "open" : ""}>${footHead(k, list)}<div class="fgrid">${shown.map(ftile).join("")}</div>
+    return `<details class="fgroup" data-fg="${esc(k)}" ${foot.openG.has(k) || (order.length === 1 && !foot.closedG.has(k)) ? "open" : ""}>${footHead(k, list)}<div class="fgrid">${shown.map(ftile).join("")}</div>
       ${list.length > shown.length ? `<p class="row"><button data-fmore="${esc(k)}" data-kind="open">${tr("f.showall", { n: list.length })}</button></p>` : ""}</details>`;
-  }).join("")}</div>${order.length > gN ? `<p class="row"><button type="button" data-fgmore="1" data-kind="open">${ico("plus", "sm")}${esc(tr("ly_f.moregroups", { n: Math.min(10, order.length - gN), of: order.length - gN }))}</button></p>` : ""}`;
+  }).join("")}</div>${order.length > gN ? `<p class="row"><button type="button" data-fgmore="1" data-kind="open">${ico("plus", "sm")}${esc(tr("ly_f.moregroups", { n: Math.min(PG, order.length - gN), of: order.length - gN }))}</button></p>` : ""}`;
 }
 foot.openG = new Set(); foot.closedG = new Set();
 /* The top of Footage is one line with two parts: Add footage (the ways in and the map of where footage comes from)
@@ -436,8 +436,8 @@ function addCard(kind, title, desc, actions, extra = "") {
 }
 /* The one drop zone (Footage › Add footage, and Home for a project with no footage yet): Choose a folder opens the folder picker,
    Choose files the system file dialog; a drop anywhere on the page goes the same way (takeFiles). */
-function addDropHtml(title, sub, cls = "") {
-  return `<div class="ah-drop ${cls}">
+function addDropHtml(title, sub, cls = "", pics = "") {
+  return `<div class="ah-drop ${cls}">${pics}
       <span class="ah-dropico" aria-hidden="true">${ico("download")}</span>
       <div><b>${title}</b><span class="meta">${sub}</span></div>
       <div class="ah-dropbtns"><button type="button" class="primary" data-pickfolder="1" data-kind="bring">${ico("folder", "sm")}${esc(tr("hm.folder"))}</button>
@@ -482,17 +482,24 @@ function addHub() {
     cloud: addCard("cloud", `${tr("ah.cloud")}${why("ah.cloud.d")}`, "", `<button type="button" data-srcadd="cloud" data-kind="bring">${ico("folder", "sm")}${tr("ah.drive")}</button>${gp}`),
     people: addCard("people", `${tr("ah.people")}${why("ah.people.d")}`, "", `<button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("wifi", "sm")}${d?.open ? tr("fs.dropopen") : tr("ah.dropbox")}</button><button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("list", "sm")}${tr("col.form")}${f?.url ? ` ${ico("check", "sm")}` : ""}</button>`, d?.open ? "live" : ""),
   };
-  const shown = ["cloud", "people"].filter((k) => used[k]), folded = ["cloud", "people"].filter((k) => !used[k]);
+  // With footage in the library each way in is a picture of what came through it, and none is folded away; a first visit keeps one clear box.
+  // While the clips are still being read the page keeps the shape it had last time, so nothing moves under the hand.
+  const some = pcAll().length > 0; if (foot.itemsOk || some) lsSet("lc.foot.some", some ? "1" : "");
+  const rich = !footNone() && (some || (!foot.itemsOk && !foot.error && lsGet("lc.foot.some", "") === "1"));
+  const shown = rich ? [] : ["cloud", "people"].filter((k) => used[k]), folded = rich ? [] : ["cloud", "people"].filter((k) => !used[k]);
+  const ppl = `type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring"`, link = g.connected ? "" : gpConnectHref(g);
+  const ways = rich ? `<ul class="pc-ways">${link ? pcWay("gp", "image", "a", `href="${link}" data-kind="bring" title="${esc(tr(g.app === false ? "f.gsetup" : g.ended ? "f.gagain" : "f.gconnect"))}"`) : pcWay("gp", "image", "button", `type="button" data-gpadd="1" ${foot.session ? "disabled" : ""} data-kind="bring"`)}${pcWay("gd", "folder", "button", `type="button" data-srcadd="cloud" data-kind="bring"`)}${pcWay("db", "wifi", "button", ppl, d?.open ? `<em>${esc(tr("fs.dropopen"))}</em>` : "")}${pcWay("gf", "list", "button", ppl)}</ul>` : "";
   const more = foot.addMore === "people" ? `<div class="ah-more k-people ${foot.moreShown !== "people" ? "in" : ""}" id="ahMore"><div class="ah-morehead"><b>${ico("users", "sm")} ${tr("col.title")}</b>${why("col.hint")}<span class="grow"></span><button type="button" class="icon" data-addmore="" aria-label="${esc(tr("src.close"))}" title="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>${collectBody()}</div>` : "";
-  const moreOut = more && used.people;
+  const moreOut = more && (used.people || rich);
   foot.moreShown = foot.addMore;
   const open = foot.otherShown = foot.otherOpen || (!!more && !moreOut), map = foot.mapShown = open && addMapOpen();
-  return `<section class="panel addhub" id="addhub" aria-labelledby="ahTitle">
+  const fan = rich ? [...pcAll()].sort((a, b) => b.id - a.id).filter((i) => i.thumbs?.[0]).slice(0, 40) : [], every = Math.max(1, Math.floor(fan.length / 5));
+  return `<section class="panel addhub${rich ? " rich" : ""}" id="addhub" aria-labelledby="ahTitle">
     <div class="fh-head"><h3 id="ahTitle">${ico("plus")} ${tr("fs.add")}</h3></div>
-    ${addDropHtml(tr("ah.drop"), tr("ah.limits"))}
+    ${addDropHtml(tr("ah.drop"), tr("ah.limits"), "", rich ? `<span class="pc-fan" aria-hidden="true">${fan.filter((_, i) => i % every === 0).slice(0, 5).map((i) => `<i>${pcImg(i.thumbs[0], 320)}</i>`).join("")}</span>` : "")}
     <div class="ah-ups" id="addUploads"></div>
-    ${shown.length ? `<ul class="ah-cards">${shown.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? more : ""}
-    <details class="ah-other" ${open ? "open" : ""}><summary><b>${esc(tr("hm.other"))}</b>${whySum("hm.otherd")}</summary>
+    ${ways}${shown.length ? `<ul class="ah-cards">${shown.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? more : ""}
+    <details class="ah-other" ${open ? "open" : ""}><summary><b>${esc(tr(rich ? "pc.more" : "hm.other"))}</b>${rich ? "" : whySum("hm.otherd")}</summary>
       ${folded.length ? `<ul class="ah-cards">${folded.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? "" : more}
       <details class="ah-map" ${map ? "open" : ""}><summary class="sm-title">${ico("layers", "sm")} ${tr("src.title")}</summary>
       ${map ? sourceMap() : ""}</details>
@@ -536,7 +543,7 @@ function renderFootage() {
     ${footStrip()}
     ${importPlaceHtml()}
     ${tab === "map" ? footMapHtml() : ""}${tab === "seen" ? seenHtml() : ""}${tab === "days" ? hapHtml() : ""}
-    ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml() + dailyHtml(), art: art("fall", artTiles(9)) }) : addHub() + keepHtml() + dailyHtml()) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
+    ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml() + dailyHtml(), art: art("fall", artTiles(9)) }) : `<div class="pc-addpage">${addHub()}${pcLast()}${keepHtml()}${dailyHtml()}</div>`) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
     ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : jobLabel(foot.job.label))}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
     ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
     ${tab === "lib" ? `<div class="seg">${segs.map(([k, label]) => `<button class="${foot.f === k ? "on" : ""}" data-foot="${k}">${tr(label)}</button>`).join("")}</div>
@@ -553,7 +560,7 @@ function renderFootage() {
           <button class="primary" data-addto="${it.id}" data-kind="do">${ico("plus", "sm")}${tr("f.addto")}</button></div>
         <p><button data-fclose="1" data-kind="quiet">${ico("x", "sm")}Close</button></p></div></div></div>` : ""}
     ${pickerHtml()}`;
-  if (tab === "add") { paintUploads(); watchWires(); }
+  if (tab === "add") { paintUploads(); watchWires(); } else if (tab === "seen") seenCentre();
 }
 let footTimer = null, logTimer = null;
 document.addEventListener("change", (e) => {
@@ -572,9 +579,13 @@ document.addEventListener("click", (e) => {
   if (t) { e.stopPropagation(); foot.tag = t.dataset.ftag && foot.tag !== t.dataset.ftag ? t.dataset.ftag : null; foot.open = null; renderHome(true); }
   else if (m) { foot.more.add(m.dataset.fmore); foot.openG.add(m.dataset.fmore); renderHome(true); }
 });
+document.addEventListener("click", (e) => { const g = e.target.closest?.(".fhead")?.closest(".fgroup"); if (g) foot.albumY = { g, y: g.getBoundingClientRect().top }; });
 // A group folded or opened by hand stays that way through repaints.
 document.addEventListener("toggle", (e) => {
   const g = e.target.closest?.(".fgroup"); if (!g) return;
+  // An album opens over the whole row: its head stays where it was pressed, so a second press there closes it again.
+  const held = foot.albumY?.g === g ? g.getBoundingClientRect().top - foot.albumY.y : 0, box = document.getElementById("home"); foot.albumY = null;
+  if (held && box) box.scrollTop += held;
   if (g.open) { foot.openG.add(g.dataset.fg); foot.closedG.delete(g.dataset.fg); } else { foot.openG.delete(g.dataset.fg); foot.closedG.add(g.dataset.fg); }
 }, true);
 

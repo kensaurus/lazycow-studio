@@ -32,7 +32,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from studio.config import DATA, RANCH, SOURCE
+from studio.config import DATA, RANCH, SOURCE, write_whole
 
 REGISTRY = DATA / "sources.json"
 STATE = DATA / "sources_state.json"
@@ -82,7 +82,7 @@ def load() -> list[dict]:
 
 def _save(rows: list[dict]) -> None:
     REGISTRY.parent.mkdir(parents=True, exist_ok=True)
-    REGISTRY.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(REGISTRY, json.dumps(rows, ensure_ascii=False, indent=1))
 
 
 def _same(a: str | Path, b: str | Path) -> bool:
@@ -363,7 +363,7 @@ def diff() -> dict:
         by_source.append({**s, "new": n, "files": files})
     state = {"checked": _now(), "new": sum(s["new"] for s in by_source), "sources": by_source, "sample": fresh[:12]}
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(STATE, json.dumps(state, ensure_ascii=False, indent=1))
     return state
 
 

@@ -68,7 +68,7 @@ function wfCapNode(cap, i, fresh, chg) {
   const st = !c.on ? ["", tr("d_wf.off")] : !c.provider ? ["warn", tr("d_wf.noservice")] : !c.hasKey ? ["warn", `${c.providerName} · ${tr("d_wf.nokey")}`] : ["ok", `${c.provider === "own" ? tr("d_wf.ownname") : c.providerName} · ${wfWhere(c)}`];
   const cost = c.on ? (c.perReel?.usd == null ? esc(tr("d_wf.bytokens")) : c.perReel.usd === 0 ? `<em>${esc(tr("d_wf.free"))}</em>` : `<b>${usd(c.perReel.usd)}</b> ${esc(tr("d_wf.areel"))}`) : esc(tr("d_wf.skipped"));
   const fb = c.on ? fbNodeBits(cap) : { cls: "", html: "" };  // fallback: "backup: X", and "switched" while it runs on its backup
-  return mapNode({ kcls: kind + (chg ? " wf-chg" : "") + fb.cls, status: st, name: capName(cap), nums: cost + fb.html, icon: WF_ICON[cap], i, fresh, on: wfOpen === cap, controls: "wfDetail",
+  return mapNode({ kcls: kind + (chg ? " wf-chg" : "") + fb.cls, status: st, name: capName(cap), nums: cost + (c.on && c.perReel?.usd > 0 ? sdBar(c.perReel.usd / Math.max(...WF_CAPS.map((k) => (wfView.capabilities[k].on && wfView.capabilities[k].perReel?.usd) || 0))) : "") + fb.html, logo: sdScene(cap), icon: WF_ICON[cap], i, fresh, on: wfOpen === cap, controls: "wfDetail",
     attr: `data-wfnode="${cap}"`, label: `${capName(cap)}: ${st[1]}${c.on && c.perReel?.usd != null ? " · " + usd(c.perReel.usd) : ""}`, after: chg || "" });
 }
 function wfStudioNode(id, i, fresh, nums, st) {
@@ -376,8 +376,7 @@ function renderWorkflow() {
   $("#home").innerHTML = `${head}
     <div class="wf-head">
       <div class="wf-sum">
-        <div class="wf-stats"><span class="wf-stat"><b>${v.perReel === 0 ? esc(tr("d_wf.free")) : usd(v.perReel)}</b><span>${esc(tr("d_wf.perreel"))}</span></span>
-          <span class="wf-stat"><b>${onCaps.length}<small>/${WF_CAPS.length}</small></b><span>${esc(tr("d_wf.blockson"))}</span></span>
+        ${sdReelCost(v)}<div class="wf-stats"><span class="wf-stat"><b>${onCaps.length}<small>/${WF_CAPS.length}</small></b><span>${esc(tr("d_wf.blockson"))}</span></span>
           <span class="wf-stat"><b>${local}</b><span>${esc(tr("d_wf.onpc"))}</span></span>${whyText(`${tr("d_wf.intro")} ${tr("d_wf.hint")}`)}
           ${cur ? `<span class="wf-stat tpl"><b>${esc(cur.name[lang] || cur.name.en)}</b><span>${esc(tr("d_wf.lasttpl"))}</span></span>` : ""}</div>
         ${v.undo?.can ? `<p class="wf-undo">${ico("undo", "sm")} <span>${esc(tr("d_wf.canundo", { t: (v.templates.find((t) => t.id === v.undo.template)?.name?.[lang]) || v.undo.template || "" }))}</span> <button type="button" data-wfundo="1" ${wfBusy ? "disabled" : ""} data-kind="quiet">${esc(tr("d_wf.undo"))}</button></p>` : ""}</div>
@@ -389,36 +388,13 @@ function renderWorkflow() {
       <ul class="wf-legend" aria-label="${esc(tr("d_wf.legend"))}"><li><i class="lk local"></i>${esc(tr("d_wf.local"))}</li><li><i class="lk cloud"></i>${esc(tr("d_wf.cloud"))}</li><li><i class="lk studio"></i>${esc(tr("d_wf.studio"))}</li><li><i class="lk off"></i>${esc(tr("d_wf.off"))}</li><li class="meta">${esc(tr(moCalm() ? "d_wf.still" : "d_wf.flows"))}</li></ul>
     </div>
     ${wfOpen ? wfDetail(wfOpen) : ""}
-    ${wfTemplates()}
+    <div class="st-folds">${wfTemplates()}
     ${wfRejected()}
     ${lpaFoldHtml()}
-    <details class="sheet wf-month ly-fold" data-anchor="spend"><summary><h2>${ico("wave", "sm")} ${esc(tr("d_cm.title"))}</h2><span class="meta">${esc(tr("ly_wf.more"))}</span></summary>${costMeter(v.spend)}</details>`;
+    <details class="sheet wf-month ly-fold" data-anchor="spend"><summary><h2>${ico("wave", "sm")} ${esc(tr("d_cm.title"))}</h2><span class="meta">${esc(tr("ly_wf.more"))}</span></summary>${costMeter(v.spend)}</details></div>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-wfretry]")) { wfView = null; apiNow(); renderHome(true); } });
 /* ---------- Settings › AI › AI helpers: one block per capability, the service, key, price and on/off ---------- */
-function aiBlocksCard() {
-  if (!wfView || Date.now() - (wfView.at || 0) > 120e3) loadWf();
-  const v = wfView;
-  const body = !v ? `<div class="skel skel-line"></div><div class="skel skel-line"></div><div class="skel skel-line"></div>`
-    : v.error ? `<p class="bad">${ico("alert", "sm")} ${esc(v.error)}</p>`
-    : `<ul class="ab-list">${WF_CAPS.map((cap) => {
-      const c = v.capabilities[cap], open = wfAbOpen === cap, x = (c.choices || []).find((y) => y.provider === c.provider && y.model === c.model);
-      const unit = c.perReel?.unitPrice != null && c.perReel?.unit ? `${usd(c.perReel.unitPrice)} / ${c.perReel.unit}` : "";
-      return `<li class="ab ${c.on ? (c.local ? "k-local" : "k-cloud") : "k-off"}${open ? " open" : ""}">
-        <span class="ab-ico" aria-hidden="true">${ico(WF_ICON[cap], "sm")}</span>
-        <div class="ab-main"><b>${esc(capName(cap))}${whyText(tr("d_wf.w." + cap))}</b></div>
-        <div class="ab-svc">${c.provider ? `<b>${esc(c.provider === "own" ? tr("d_wf.ownname") : c.providerName)}</b><span class="meta wfmono">${esc(c.modelLabel || x?.label || "")}</span>` : `<span class="meta">${esc(tr("d_wf.noservice"))}</span>`}
-          <span class="wfc-tags">${c.provider ? `<i class="wtag ${c.local ? "local" : "cloud"}">${esc(wfWhere(c))}</i>` : ""}${c.provider && c.provider !== "own" ? (c.hasKey ? "" : `<a class="wtag warn" href="#/keys/keys" data-aipkey="${esc(c.provider)}">${ico("alert", "sm")}${esc(tr("aip_s.addkey"))} ›</a>`) + aipOutTag(c.provider) : ""}</span></div>
-        <div class="ab-price" title="${esc(unit)}">${c.on ? `<b>${esc(wfCost(c.perReel?.usd))}</b>` : `<span class="meta">${esc(tr("d_wf.skipped"))}</span>`}</div>
-        <div class="ab-acts"><button type="button" class="ab-sw${c.on ? " on" : ""}" role="switch" aria-checked="${c.on}" data-wfon="${cap}" ${wfBusy ? "disabled" : ""} aria-label="${esc(capName(cap))}"><i aria-hidden="true"></i><span>${esc(tr(c.on ? "d_wf.on" : "d_wf.off"))}</span></button>
-          <button type="button" data-abopen="${cap}" aria-expanded="${open}" data-kind="open">${esc(tr(open ? "d_wf.hide" : "d_wf.change"))}</button></div>
-        ${open ? `<div class="ab-choices">${wfChoices(cap)}</div>` : ""}</li>`;
-    }).join("")}</ul>`;
-  return `<section class="sheet aiblocks" data-anchor="blocks"><h2>${ico("layers", "sm")} ${esc(tr("d_ab.h"))}${v && !v.error ? `<span class="count">${WF_CAPS.filter((c) => v.capabilities[c].on).length}/${WF_CAPS.length}</span>` : ""}${why("d_ab.lead")}</h2>
-    <div class="ab-head"><p class="meta">${ftShown("workflow") ? ` <a href="#/workflow">${esc(tr("d_ab.open"))} ›</a>` : ""}</p>${v && !v.error ? costMeter(v.spend, { compact: true }) : ""}</div>
-    ${v && !v.error ? aipOutBanner() : ""}${body}${v && !v.error ? wfRejected() : ""}
-    <p class="meta ab-fb">${ico("refresh", "sm")} <a href="#/keys/fallback">${esc(tr("ly_ks.t.fallback"))} ›</a></p></section>`;
-}
 /* ---------- aip (21 Nov): a service out of credit (or refusing its key) is said where each job is chosen ----------
    AI helpers and the Workflow page open with it and the one-click switch: each of its jobs moves to the first service in
    that job's backup list (GET /api/ai/health: the same order the automatic switch uses) that has a saved key and is not
@@ -543,28 +519,6 @@ function fbSection(cap) {
     ${rows.length ? `<ol class="fb-list">${rows.map(row).join("")}</ol>` : `<p class="meta">${esc(tr(f.source === "yours" ? "fb_a.empty" : "fb_a.none", { p }))}</p>`}${add}</section>`;
 }
 /** Settings › AI › AI helpers: the master switch, the max price rise, and every service's health with Try again and Top up. */
-function fbCard() {
-  if (!fbView || Date.now() - fbAt > 60e3) loadFb();
-  if (!fbView) return `<div class="fb-card"><div class="skel skel-line"></div></div>`;
-  if (fbView.error) return `<div class="fb-card"><p class="bad">${ico("alert", "sm")} ${esc(fbView.error)}</p></div>`;
-  const s = fbView.settings || {}, provs = fbView.providers || [];
-  const rises = [1.25, 1.5, 2, 3, 5];
-  if (!rises.includes(s.maxRise)) rises.push(s.maxRise), rises.sort((a, b) => a - b);
-  const prov = (p) => {
-    const bad = p.state !== "ok";
-    const when = !bad ? "" : p.state === "auth" ? tr("fb_a.keyfix") : p.until ? tr("fb_a.until", { t: fbWhen(p.until) }) : "";
-    return `<li class="fb-prov${bad ? " bad" : ""}"><i class="fb-dot ${esc(p.state)}" aria-hidden="true"></i><b>${esc(p.name)}</b>
-      <span class="fb-state">${esc(tr("fb_a.h." + p.state))}${when ? ` · ${esc(when)}` : ""}</span>
-      <span class="meta">${p.caps.length ? esc(tr("fb_a.uses", { c: p.caps.map(capName).join(lang === "ja" ? "、" : ", ") })) : ""}</span>
-      <span class="fb-acts">${bad && p.message ? `<details class="fb-why"><summary>${esc(tr("fb_a.why"))}</summary><span class="meta">${esc(p.message)}</span></details>` : ""}${bad ? `<button type="button" data-fbtry="${esc(p.id)}" ${fbBusy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${esc(tr("fb_a.try"))}</button>` : ""}${bad && p.billing ? `<a class="btn ghost" href="${escUrl(p.billing)}" target="_blank" rel="noopener" data-kind="open">${esc(p.state === "out_of_credit" ? tr("fb_a.topup") : tr("d_wf.keys"))} ↗</a>` : ""}${!bad && p.hasKey && p.caps.length ? `<button type="button" class="aip-link" data-aipout="${esc(p.id)}" ${fbBusy ? "disabled" : ""}>${esc(tr("aip_s.markout"))}</button>` : ""}</span></li>`;
-  };
-  return `<div class="fb-card" data-anchor="fallback"><h3>${ico("refresh", "sm")} ${esc(tr("fb_a.card"))}</h3>
-    <div class="fb-set"><button type="button" class="ab-sw${s.on ? " on" : ""}" role="switch" aria-checked="${!!s.on}" data-fbmaster="1" ${fbBusy ? "disabled" : ""}><i aria-hidden="true"></i><span>${esc(tr(s.on ? "d_wf.on" : "d_wf.off"))}</span></button>
-      <div><b>${esc(tr("fb_a.master"))}</b>${why("fb_a.masterd")}</div></div>
-    <div class="fb-set"><label for="fbRise"><b>${esc(tr("fb_a.rise"))}</b></label><select id="fbRise" data-fbrise="1" ${fbBusy || !s.on ? "disabled" : ""}>${rises.map((r) => `<option value="${r}"${r === s.maxRise ? " selected" : ""}>${esc(tr("fb_a.risex", { n: r }))}</option>`).join("")}</select>${why("fb_a.riseh")}</div>
-    <h4 class="fb-h4">${esc(tr("fb_a.health"))}</h4>
-    ${provs.length ? `<ul class="fb-provs">${provs.map(prov).join("")}</ul>${provs.every((p) => p.state === "ok") ? `<p class="okline">${ico("check", "sm")} ${esc(tr("fb_a.allok"))}</p>` : ""}` : `<p class="meta">${esc(tr("fb_a.nohealth"))}</p>`}</div>`;
-}
 async function fbPost(url, body, done) {
   const here = () => atHome() && ["workflow", "keys"].includes(page);
   fbBusy = true; if (here()) renderHome(true);

@@ -169,7 +169,7 @@ function rrPutShots() {
   for (const el of document.querySelectorAll("#home [data-rrshot]")) { const [key, i] = [el.dataset.rrkey, +el.dataset.rrshot], c = RR.shots.get(key)?.[i]; if (c && el.firstChild !== c) el.replaceChildren(c); }
 }
 const rrScenesHtml = (r, m) => `<ol class="rr-scenes" aria-label="${esc(tr("rr.scenes"))}">${rrScenes(m).map((s, i) => `<li><button type="button" data-rrat="${s.at}" data-kind="quiet" title="${esc(tr("rr.scene", { i: i + 1, w: s.words }))}" aria-label="${esc(tr("rr.scene", { i: i + 1, w: s.words }))}">
-    <span class="rr-shot" data-rrkey="${esc(rrKey(r))}" data-rrshot="${i}"></span><span class="rr-say" lang="ja">${esc(s.words)}</span></button></li>`).join("")}</ol>`;
+    <span class="rr-shot" ${r.hook ? `style="--p:url('${esc(thumb(r.hook, 120))}&v=${r.updated || 0}')"` : ""} data-rrkey="${esc(rrKey(r))}" data-rrshot="${i}"></span><span class="rr-say" lang="ja">${esc(s.words)}</span></button></li>`).join("")}</ol>`;
 /** Plays the video on the page from a moment; one that is not open yet is opened there. */
 function rrPlayAt(at) {
   const v = document.querySelector("#home .rvfocus video.rvvid:not(.rr-was)");

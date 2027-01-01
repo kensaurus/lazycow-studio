@@ -165,16 +165,16 @@ def read_psi(got: dict) -> dict:
 
 def speed(urls: list[str] | None = None, key: str | None = None, call=None) -> dict:
     """{pages: [{url, scores, numbers, fixes} | {url, error}], sentence}: the home page and the booking page by default."""
-    import os
     import urllib.parse
 
     from studio.research import _call, approved_facts
 
     if key is None:  # .env first (what the page saves), read fresh each call; the shell's value only as the fallback
+        from studio.config import computer_key
         from studio.research import ROOT, _parse_env, own_dir
 
         key = next((v for v in (_parse_env(f).get("PAGESPEED_API_KEY", "").strip() for f in (own_dir(ROOT) / ".env", own_dir(ROOT) / ".env.local")) if v),
-                   os.environ.get("PAGESPEED_API_KEY", "").strip())
+                   computer_key("PAGESPEED_API_KEY"))
     if not key:
         raise ValueError(NO_KEY)
     if not urls:

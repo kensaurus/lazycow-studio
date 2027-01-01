@@ -27,7 +27,7 @@ import sys
 from datetime import date, timedelta
 
 from studio import gapi
-from studio.config import DATA
+from studio.config import DATA, write_whole
 
 API = "https://businessprofileperformance.googleapis.com/v1"
 ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts"
@@ -93,7 +93,7 @@ def _all() -> dict:
 
 def _write(data: dict) -> None:
     SAVED.parent.mkdir(parents=True, exist_ok=True)
-    SAVED.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_whole(SAVED, json.dumps(data, ensure_ascii=False) + "\n")
 
 
 def save_listing(loc: str, account: str = "") -> dict:

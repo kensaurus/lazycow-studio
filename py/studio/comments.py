@@ -39,7 +39,7 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from studio.config import DATA
+from studio.config import DATA, write_whole
 from studio.lock import only
 from studio.onerow import one_row
 
@@ -242,7 +242,7 @@ def save_answers(req: dict) -> dict:
             raise CommentsError("link: an https:// address", "bad_input")
         cur["link"] = link
     ANSWERS.parent.mkdir(parents=True, exist_ok=True)
-    ANSWERS.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_whole(ANSWERS, json.dumps(cur, ensure_ascii=False, indent=1))
     return cur
 
 

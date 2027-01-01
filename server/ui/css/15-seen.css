@@ -14,7 +14,6 @@
 .sn-bar.over i { background: #c8553d; }
 .sn-bar.ahead i { opacity: 0.55; }
 .sn-bar:hover i, .sn-bar:focus-visible i { outline: 2px solid var(--ink); }
-.sn-max { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink); opacity: 0.5; pointer-events: none; }
 .sn-c-ok { background: #2f8f5b; } .sn-c-over { background: #c8553d; } .sn-c-ahead { background: #9a9a92; }
 .sn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .sn-two h3 { margin: 0 0 6px; font-size: 13px; }

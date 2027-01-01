@@ -24,7 +24,7 @@ A site you fetch something from sees your internet address, as with any web page
 ## What is sent only when you ask for it
 
 - **Posting.** When you connect a network and approve a film, the film and its words go to that network. Its own privacy policy then applies.
-- **AI services.** Without a key, none is used. With a key, the studio sends that service your words, and small pictures from the clips when it has to look at them. You choose the service, and you can set a spending limit. If this computer already has a key for OpenRouter, Firecrawl or another service, set for other programs, the studio can use that one too.
+- **AI services.** Without a key, none is used. With a key, the studio sends that service your words, and small pictures from the clips when it has to look at them. You choose the service, and you can set a spending limit. If this computer already has a key for OpenRouter, Firecrawl or another service, set for other programs, the studio leaves it alone until you turn on **Use it here too** in Settings › AI keys.
 - **Other connections** you make yourself, such as Google Photos, Search Console, your website's visit counter, or your own AI assistant.
 - **Mushi** is our own service for bug reports. Only if you connect it, the reports you send and the app videos you share go there.
 - **Your own network.** While you collect footage from a phone, or send a film to one, the studio can be reached from your Wi-Fi at a secret address. It closes by itself after a set time.

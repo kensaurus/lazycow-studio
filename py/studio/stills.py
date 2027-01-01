@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from studio import cvio
-from studio.config import DATA, ROOT
+from studio.config import DATA, ROOT, write_whole
 from studio.staging import _local
 
 TEMPLATES = ROOT / "shared" / "post-templates.json"
@@ -754,7 +754,7 @@ def _meta(set_id: str) -> dict:
 
 
 def _save_meta(meta: dict) -> None:
-    (OUT / meta["id"] / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_whole(OUT / meta["id"] / "meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
 
 
 def _tz():
@@ -1357,11 +1357,11 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
         else:
             s["story"] = story(folder, folder / s["slides"][0], PUB / s["photos"][0]["src"], th, b.get("handle") or "")
         s["alt"] = [f"{s['themeJa']} {i + 1}/{s['panels']}" for i in range(s["panels"])]
-        (folder / "meta.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_whole(folder / "meta.json", json.dumps(s, ensure_ascii=False, indent=2))
         try:  # the Story as a video, to watch here before it is sent (post_story makes it again if it is missing)
             story_video(s["id"])
             s["storyVideo"] = "story.mp4"
-            (folder / "meta.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+            write_whole(folder / "meta.json", json.dumps(s, ensure_ascii=False, indent=2))
         except Exception as err:  # noqa: BLE001 - the carousel is still good without it
             print(f"note: no Story video for {s['id']}: {err}", flush=True)
         made.append(s["id"])
@@ -1438,7 +1438,7 @@ def approve(set_id: str) -> dict:
                f"インスタ：slide-01〜{len(meta['slides']):02d}を順番に1つの投稿に。アプリで音楽を追加し、キャプションは instagram.txt から。\n")
     (dest / "README.txt").write_text(f"{meta['styleJa']} · {meta['themeJa']} ({meta['styleEn']} · {meta['themeEn']})\n{how}", encoding="utf-8")
     meta["approved"] = {"at": datetime.now(JST).isoformat(timespec="seconds"), "folder": str(dest)}
-    meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_whole(meta_file, json.dumps(meta, ensure_ascii=False, indent=2))
     return {"approved": True, "folder": str(dest), "files": len(meta["slides"]) + 1 + len(guides) + len(names) + 1}
 
 
