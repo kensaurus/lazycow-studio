@@ -36,7 +36,7 @@ Windows 10/11 (64-bit), a Mac with Apple silicon and macOS 14+, or 64-bit Linux 
 
 ### Update, repair, remove
 
-**Update.** In the studio: **Settings › This computer › Update Lazycow**. A window opens, does the work and opens Lazycow again; nothing else is needed. (From 0.72. It is offered where Start Lazycow installed the studio.) The same from a terminal, where Node 20 or newer is installed:
+**Update.** In the studio, top right: **⋯ › Update Lazycow**. A window opens, does the work and opens Lazycow again; nothing else is needed. (From 0.72. It is offered where Start Lazycow installed the studio.) The same from a terminal, where Node 20 or newer is installed:
 
 ```
 npx lazycow@latest update
@@ -50,11 +50,11 @@ It downloads the newest version, checks it, and replaces the program's own files
 
 **Remove.** Nothing is installed for the whole computer. **First find your reels.** Open `.env` in the studio folder: the line `STUDIO_DATA=` names the folder that holds your reels, bookings and settings. With the suggested folders it is `Lazycow Studio` in your user folder, which can be **the same folder as the program**. Copy out what you want to keep: `renders` has the finished videos, and a [backup](handbook.md#backups-and-putting-one-back) has the plans, bookings and settings. Look for a `footage` or `imports` folder there too: the setup can make one for videos you bring in.
 
-Then close the studio (**Settings › This computer › Close Lazycow completely**: closing its window is not enough, it goes on in the background for your booked posts) and delete:
+Then close the studio (**⋯ › Close Lazycow completely**: closing its window is not enough, it goes on in the background for your booked posts) and delete:
 
 1. The studio folder, and the folder `STUDIO_DATA` named if it is another one.
 2. The runtimes: `%LOCALAPPDATA%\Lazycow` on Windows, `~/Library/Application Support/Lazycow` on a Mac, `~/.local/share/Lazycow` on Linux. And `.lazycow` in your user folder: the list of your projects, and the log.
-3. The shortcut **Lazycow Studio**: on the desktop (Windows, Mac), in the Start menu (Windows), or `~/.local/share/applications/lazycow-studio.desktop` (Linux). If you switched on **Start with Windows**, switch it off first (**Post › Schedule**), or delete `Lazycow Studio.vbs`-like entry in the Startup folder.
+3. The shortcut **Lazycow Studio**: on the desktop (Windows, Mac), in the Start menu (Windows), or `~/.local/share/applications/lazycow-studio.desktop` (Linux). If you switched on **Start with Windows**, switch it off first. Forgot? Press Windows+R, type `shell:startup`, and delete `Lazycow Studio.cmd`.
 
 Videos you keep in other folders are not touched. Posts already booked on a network stay there: take them back first with **Post › Schedule**.
 

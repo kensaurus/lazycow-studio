@@ -17,3 +17,14 @@
 /* The page that is left when the studio was closed (Settings, This computer). */
 .stopped { min-height: 100vh; display: grid; place-content: center; gap: 12px; padding: 24px; text-align: center; background: #ffd23f; color: #111; }
 .stopped h1 { font-size: clamp(28px, 5vw, 56px); margin: 0; }
+
+/* A window lies over the page's own bars: on a phone its last buttons were behind the menu, and the cow's news lay across it (1 Jan 2027). */
+body:has(.modal.on, #moreMenu:not([hidden])) .gm-cheer { display: none; }
+.modal.on:not(#_) { z-index: 45; }
+@media (max-width: 760px) {
+  #sysModal .check { grid-template-columns: 22px minmax(0, 1fr); } #sysModal .check > span:not(.sysdot) { grid-column: 2; }
+  #sysModal .dialog > .row:last-child { flex-wrap: wrap; } #sysModal .dialog > .row:last-child > button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
+}
+/* The ⋯ menu is as tall as its lines: its last one, how to close Lazycow, was cut in half on a low laptop screen. */
+#moreMenu.moremenu { max-height: calc(100dvh - 76px); overflow-y: auto; }
+@media (max-height: 700px) { #moreMenu.moremenu button { padding-block: 5px; min-height: 0; } }

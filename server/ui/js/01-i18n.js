@@ -362,7 +362,7 @@ const I18N = {
     "sys.v.ok": "This computer runs the studio well", "sys.v.unknown": "Still checking this computer…", "sys.v.slow": "The studio works here, but slowly", "sys.v.browser": "This computer is fine. The browser or screen could be better",
     "sys.v.blocked": "This computer cannot render reels yet", "sys.v.offline": "The studio is not answering",
     "sys.newversion": "A new version of the studio is running.", "sys.moved": "Another window opened another project. This page still shows your unsaved edits from the old one. Reload to follow; they are kept as a draft.", "sys.reload": "Reload", "sys.restartlater": "The new version starts by itself when the work running now reaches a safe point (a long video between two parts). Nothing is lost.",
-    "sys.stop": "Close Lazycow completely", "sys.stopask": "Close Lazycow completely? Booked posts that leave from this computer wait until you open it again.", "sys.stopped": "Lazycow is closed.", "sys.stoppedsub": "You can close this window. To open it again: Lazycow Studio on your desktop or in your applications menu.",
+    "sys.busynow": "Something is still being made or sent. Try again when it is done: the list at the top shows it.", "sys.stop": "Close Lazycow completely", "sys.stopask": "Close Lazycow completely? Booked posts that leave from this computer wait until you open it again.", "sys.stopped": "Lazycow is closed.", "sys.stoppedsub": "You can close this window. To open it again: Lazycow Studio on your desktop or in your applications menu.",
     "sys.update": "Update Lazycow", "sys.updating": "A new window opens and updates Lazycow. Your videos and settings stay. Lazycow opens again by itself.",
     "sys.restart": "Restart the studio", "sys.restarting": "Restarting… the page reloads by itself.", "sys.restartfail": "The studio did not come back. Start it again: double-click Start Lazycow (or npm run review in a terminal).",
     "sys.blockedmsg": "This computer is below what the studio needs to render.", "sys.slowmsg": "This computer will render reels slowly.", "sys.why": "See why",
@@ -888,7 +888,7 @@ const I18N = {
     "sys.v.ok": "このパソコンで快適に動きます", "sys.v.unknown": "このパソコンを確認中…", "sys.v.slow": "動きますが、時間がかかります", "sys.v.browser": "パソコンは問題ありません。ブラウザか画面に注意があります",
     "sys.v.blocked": "このパソコンではまだリールを書き出せません", "sys.v.offline": "スタジオが応答しません",
     "sys.newversion": "スタジオの新しい版が動いています。", "sys.moved": "別のウィンドウでほかのプロジェクトが開かれました。このページには前のプロジェクトの保存前の編集が残っています。再読み込みすると移動します（編集は下書きに残ります）。", "sys.reload": "再読み込み", "sys.restartlater": "いま動いている作業が区切りに来たら（長い動画ならパートの合間）、新しい版が自動で始まります。作業は失われません。",
-    "sys.stop": "Lazycow を完全に終了", "sys.stopask": "Lazycow を完全に終了しますか？このパソコンから出す予約投稿は、次に開くまで止まります。", "sys.stopped": "Lazycow を終了しました。", "sys.stoppedsub": "この画面は閉じて大丈夫です。もう一度開くときは、デスクトップかアプリ一覧の Lazycow Studio から。",
+    "sys.busynow": "まだ作っているもの、送っているものがあります。終わってから、もう一度押してください。上の一覧で様子が見られます。", "sys.stop": "Lazycow を完全に終了", "sys.stopask": "Lazycow を完全に終了しますか？このパソコンから出す予約投稿は、次に開くまで止まります。", "sys.stopped": "Lazycow を終了しました。", "sys.stoppedsub": "この画面は閉じて大丈夫です。もう一度開くときは、デスクトップかアプリ一覧の Lazycow Studio から。",
     "sys.update": "Lazycow を新しくする", "sys.updating": "別の画面が開いて、Lazycow を新しくします。動画と設定はそのままです。終わると自動で開きます。",
     "sys.restart": "スタジオを再起動", "sys.restarting": "再起動中…ページは自動で再読み込みされます。", "sys.restartfail": "スタジオが戻りませんでした。「Start Lazycow」をダブルクリックして起動し直してください（ターミナルなら npm run review）。",
     "sys.blockedmsg": "このパソコンは書き出しに必要な性能を下回っています。", "sys.slowmsg": "このパソコンでは書き出しに時間がかかります。", "sys.why": "理由を見る",
@@ -1396,7 +1396,7 @@ function setLang(next) {
   lang = next; try { localStorage.setItem("studio.lang", lang); } catch { /* private window */ }
   applyLang();
   // Banners are written in the language of the moment: write them again in the new one.
-  sys.msgs.clear(); $("#sysbar").innerHTML = ""; const wasDown = sys.down; sys.down = false; if (wasDown) sys.offline(true); else sys.check();
+  sys.browser = null; sys.msgs.clear(); $("#sysbar").innerHTML = ""; const wasDown = sys.down; sys.down = false; if (wasDown) sys.offline(true); else sys.check();
   setTitle(); if (atHome()) renderHome(true); else { renderLeft(); offerDraft(); }
   paintNews(); paintStatus();  // the bell and the status bar speak the new language at once, not at their next tick
   PROB.load();  // the problems strip too: each problem comes in both languages

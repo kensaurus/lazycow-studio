@@ -129,3 +129,20 @@ test("Mac and Linux: the start file works through a link, and a setup that was s
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }
 });
+
+test("the system check says everything in Japanese on a Japanese page, and never sends a beginner to a venv", async () => {
+  const { judgeSystem } = await import("../server/health.mjs");
+  const core = readFileSync(new URL("../server/ui/js/00-core.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const ja = new Function(`${core.slice(core.indexOf("const SYS_FOUND"), core.indexOf("const SYS_JA"))}; return sysFoundJa;`)();
+  const good = { os: "win32", threads: 16, cpuModel: "", ramGb: 32, freeRamGb: 12, diskFreeGb: 300, reelGb: 0.2, python: true, ffmpeg: true, ffmpegInfo: {}, dataWritable: true, mediaReachable: true, helper: "ready", helperRestarts: 2, hardware: ["NVIDIA"] };
+  const bad = { ...good, python: false, ffmpeg: false, dataWritable: false, mediaReachable: false, helper: "starting", diskFreeGb: null };
+  for (const c of [...judgeSystem(good).checks, ...judgeSystem(bad).checks]) assert.doesNotMatch(ja(c.found).replace(/GB|x264|NVIDIA/g, ""), /[A-Za-z]{2}/, `${c.id}: ${ja(c.found)}`);
+  assert.equal(ja("stopped: no module named x"), "止まっています: no module named x", "the program's own message stays");
+  assert.doesNotMatch(core.slice(core.indexOf("const SYS_JA"), core.indexOf("async function browserChecks")), /venv|First run/);
+});
+
+test("the way to close and to update is in the menu, and a window lies over the phone's own bar", () => {
+  const read = (/** @type {string} */ f) => readFileSync(new URL(`../server/ui/${f}`, import.meta.url), "utf8");
+  assert.match(read("js/02-nav-tools.js"), /item\("stop", "x", tr\("sys\.stop"\)\)/); assert.match(read("js/02-nav-tools.js"), /canUpdate \? item\("update"/);
+  assert.match(read("css/49-post-here.css"), /\.modal\.on:not\(#_\) \{ z-index: 45; \}/);
+});

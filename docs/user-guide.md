@@ -121,6 +121,8 @@ What should you film? **Footage › What to film** has a list. Short is good: ho
 - **There is a red or yellow button at the top.** Press it. Each line says what happened, and has one button to put it right.
 - **You closed everything.** Open **Lazycow Studio** on your desktop. Nothing is lost.
 - **It will not open.** Open **Start Lazycow** again. It is in the folder you unpacked. It carries on where it stopped.
+- **How do I close it?** Closing its window is not enough: it goes on in the background, so booked posts go out. Press **⋯** at the top right, then **Close Lazycow completely**.
+- **How do I update it?** Press **⋯**, then **Update Lazycow**. Your videos and settings stay.
 - **Videos are planned, and you want to stop them.** Open **Post** and press **Stop bookings**. Choose the day from which nothing goes out.
 - **It is still not right.** Open **Settings › General › About and usage**, press **Copy the report**, and paste it into [a new question](https://github.com/kensaurus/lazycow-studio/issues). There are no names, files or accounts in it. That page asks you to sign in to GitHub, which is free. Or send the report to whoever helps you with your computer.
 

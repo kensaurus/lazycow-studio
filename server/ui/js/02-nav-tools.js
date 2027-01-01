@@ -79,7 +79,8 @@ function moreMenuPaint() {
   m.innerHTML = item("search", "search", tr("rv.more.search"), "<kbd>Ctrl K</kbd>") + item("help", "info", tr("et.help"), "<kbd>?</kbd>") + item("news", "bell", tr("et.t.news")) + item("sync", "refresh", tr("rv.more.sync"))
     + item("theme", dark ? "sun" : "moon", tr(dark ? "rv.more.light" : "rv.more.dark")) + item("tools", "grid", tr("nav.more")) + item("system", "shield", tr("rv.more.system"))
     + item("about", "info", tr("rv.more.about", { v: ($("#verTag")?.textContent || "").trim() }))
-    + (uiLevel === "simple" ? `<hr>` + item("full", "grid", tr("uix.showall")) : "");
+    + (uiLevel === "simple" ? `<hr>` + item("full", "grid", tr("uix.showall")) : "")
+    + (!sysHere() ? "" : "<hr>" + (sys.health?.canUpdate ? item("update", "download", tr("sys.update")) : "") + item("stop", "x", tr("sys.stop")));
 }
 function moreClose(focus) { if (!moreOpen) return; moreOpen = false; moreMenuPaint(); if (focus) document.getElementById("moreBtn")?.focus(); }
 document.addEventListener("click", (e) => {
@@ -91,6 +92,7 @@ document.addEventListener("click", (e) => {
     // The full-mode buttons stay in the page (hidden in simple mode), so each item presses the same one.
     if (k === "search") palOpen(); else if (k === "sync") $("#syncBtn")?.click(); else if (k === "theme") themeToggle();
     else if (k === "system") $("#sysBtn")?.click(); else if (k === "about") openAbout(); else if (k === "tools") location.hash = "#/more"; else if (k === "full") uiSetLevel("full"); else if (k === "news") newsShow(true); else if (k === "help") palOpen("help");
+    else if (k === "update") $("#sysUpdate")?.click(); else if (k === "stop") $("#sysStop")?.click();
     return;
   }
   if (moreOpen && !e.target.closest?.("#moreMenu")) moreClose(false);

@@ -2,6 +2,30 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.72.0 (2027-01-01)
+
+A search for every place where a person could get stuck, on every system, from the download to the second day.
+
+### Added
+- **Close Lazycow completely**, and **Update Lazycow**, in the ⋯ menu. Before, closing its window left it running with no way to stop it, and an update needed a terminal. Update is offered where Start Lazycow installed the studio.
+- **Linux has a file to open**: right-click *Start Lazycow.sh*, then *Run as a Program*. It works without `curl`, which a fresh Ubuntu does not have.
+- **When the studio does not start, a page says so**, in English or Japanese, with what to do and the end of the log. Before, nothing happened.
+- **A real first install on real machines** before every release and every Monday: Windows, Windows on ARM, two Macs and three Ubuntus, under a name with a space, an apostrophe and Japanese in it. It makes the sample cafe's first video, closes, moves the folder and opens it again.
+
+### Changed
+- **Any browser will do.** Without Chrome or Edge, Lazycow opens in the one the computer uses.
+- **The guides say what each system really shows**: *Done* and then *Open Anyway* on a Mac, what it means when Windows has no *Run anyway*, and that it runs on a computer, not on a phone, a tablet or a Chromebook.
+
+### Fixed
+- **A second project, and the sample cafe, made silent videos.** The free music was fetched for the first project only. New projects share it.
+- **The first press of a newcomer could be refused** with "1 job is still running (music)", for up to five minutes.
+- **A moved or renamed folder opens again**, and the shortcut follows it.
+- **Another program on the same port** no longer stops Lazycow: it takes the next free one. An older copy still running is closed first.
+- **The desktop shortcut is made for every user name**, Thai, Japanese and Vietnamese too.
+- **Setup works behind a company or school's own certificates and proxy**, and asks a slow server again before it calls it unreachable.
+- **On a Japanese computer the system check is in Japanese** throughout, and a broken install says "open Start Lazycow again", not how to build a Python environment.
+- **On a phone, a window's last buttons were behind the menu.**
+
 ## 0.71.0 (2027-01-01)
 
 ### Added

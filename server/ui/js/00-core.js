@@ -342,9 +342,9 @@ const sys = {
   },
   render() {
     const h = this.health, v = this.verdict();
-    $("#sysUpdate").hidden = !h?.canUpdate;
+    $("#sysUpdate").hidden = !h?.canUpdate || !sysHere(); $("#sysStop").hidden = !sysHere();
     const ja = (c, part) => (lang === "ja" ? SYS_JA[`${c.id}.${part}${part === "fix" ? "." + c.level : ""}`] : null);
-    const row = (c) => { const fix = c.fix ? ja(c, "fix") || c.fix : ""; return `<div class="check ${c.level}"><span class="sysdot ${c.level}" style="margin-top:6px"></span><b>${esc(ja(c, "label") || c.label)}</b><span>${esc(c.found)}</span>${fix ? `<span class="fix">${esc(fix)}</span>` : ""}</div>`; };
+    const row = (c) => { const fix = c.fix ? ja(c, "fix") || c.fix : ""; return `<div class="check ${c.level}"><span class="sysdot ${c.level}" style="margin-top:6px"></span><b>${esc(ja(c, "label") || c.label)}</b><span>${esc(lang === "ja" ? sysFoundJa(c.found) : c.found)}</span>${fix ? `<span class="fix">${esc(fix)}</span>` : ""}</div>`; };
     const mine = !!h && h.verdict === "ok" && v !== "ok", pc = !h ? "" : `<h3>${ico("film", "sm")} ${tr("sys.thispc")}</h3><div class="checks">${h.checks.map(row).join("")}</div>`, web = `<h3>${ico("globe", "sm")} ${tr("sys.thisbrowser")}</h3><div class="checks">${(this.browser || []).map(row).join("")}</div>`;  // only the browser or the screen: that comes first
     $("#sysBody").innerHTML = !h ? `<div class="skel skel-line"></div><div class="skel skel-line"></div>` : `
       <div class="verdict ${v}"><span class="sysdot ${v}"></span><div><b>${tr(mine ? "sys.v.browser" : VERDICT_KEY[v])}</b><span class="meta">${tr("sys.reeltime", { t: span(h.buildSeconds) })} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span></div></div>
@@ -356,15 +356,24 @@ const sys = {
 /* Literal keys so the language test can see every label the page uses. */
 const VERDICT_KEY = { ok: "sys.v.ok", unknown: "sys.v.unknown", slow: "sys.v.slow", blocked: "sys.v.blocked", offline: "sys.v.offline" };
 const MATCH_KEY = { weak: "clip.weak", fair: "clip.fair", strong: "clip.strong" };
+/** This page is open on the computer the studio runs on. A phone neither closes nor updates it: it could not open it again. */
+const sysHere = () => /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+const sysWhy = (/** @type {any} */ e) => toast(`${ico("alert", "sm")} ${esc(e.code === "busy" ? tr("sys.busynow") : e.message)}`, 7000);
+/* What a check found, in Japanese: the words it uses, one after another ("stopped: …" keeps the program's own message). */
+const SYS_FOUND = [[/^found$/, "あります"], [/^missing$/, "見つかりません"], [/^reachable$/, "開けます"], [/^not reachable$/, "開けません"], [/^unknown$/, "わかりません"], [/^loaded/, "使えます"],
+  [/; it stopped and started again by itself (\d+) times? since the studio started/, "（止まって自動で再開：$1回）"], [/^loading the model.*$/, "準備中です（始めてから約20秒）"], [/^stopped/, "止まっています"],
+  [/^on the processor \(x264\)/, "プロセッサで作ります（x264）"], [/this ffmpeg could also use (.+) graphics encoders/, "$1 のグラフィックスも使えます"],
+  [/^(\d+) threads/, "$1スレッド"], [/\(([\d.]+) GB free now\)/, "（今の空き $1 GB）"], [/^([\d.]+) GB free/, "空き $1 GB"], [/room for about (\d+) more reels/, "あと約$1本ぶん"], [/older than (.+)$/, "$1 より古い版です"]];
+const sysFoundJa = (/** @type {string} */ s) => SYS_FOUND.reduce((t, [rx, to]) => t.replace(rx, to), String(s ?? ""));
 const SYS_JA = {
   "cpu.label": "プロセッサ", "ram.label": "メモリ", "disk.label": "書き出し用の空き容量", "python.label": "スタジオのエンジン（Python）",
   "ffmpeg.label": "動画ツール（ffmpeg）", "data.label": "スタジオのデータフォルダ", "media.label": "素材フォルダ", "helper.label": "素材検索", "gpu.label": "動画のエンコード",
   "cpu.fix.blocked": "1本の書き出しに30分以上かかります。4コア／8スレッド以上のパソコンを使ってください。", "cpu.fix.slow": "書き出しは遅めです。書き出し中はほかの重いアプリを閉じてください。",
   "ram.fix.blocked": "素材検索と書き出しで約4GB使います。最低6GBです。メモリの多いパソコンを使ってください。", "ram.fix.slow": "何本もまとめて作る前に、ブラウザのタブやほかのアプリを閉じてください。",
   "disk.fix.blocked": "新しい書き出しを止めています。データフォルダのあるドライブの空きを増やすか、STUDIO_DATAを大きなドライブにしてください。", "disk.fix.slow": "空きが少なくなっています。投稿しない古い下書きを消してください。",
-  "python.fix.blocked": "README の「First run」の手順で、スタジオ用の venv を作ってください。", "ffmpeg.fix.blocked": "ffmpeg.exe と ffprobe.exe を STUDIO_DATA\\bin に置いてください（README の「First run」）。",
-  "data.fix.blocked": "STUDIO_DATA のフォルダが存在し、書き込める必要があります。", "media.fix.slow": "Googleドライブは起動・ログインしていますか？リールの編集はできますが、新しい素材は読めません。",
-  "helper.fix.blocked": "次の検索で自動的に再起動します。止まり続ける場合は python -m studio service で原因を確認してください。",
+  "python.fix.blocked": "Lazycow のフォルダの Start Lazycow をもう一度開いてください。足りないものを入れ直します。", "ffmpeg.fix.blocked": "Lazycow のフォルダの Start Lazycow をもう一度開いてください。動画ツールを入れ直します。",
+  "data.fix.blocked": "できた動画を入れるフォルダが見つからないか、書き込めません。外付けドライブなら、つないでからもう一度確認してください。", "media.fix.slow": "Googleドライブは起動・ログインしていますか？リールの編集はできますが、新しい素材は読めません。",
+  "helper.fix.slow": "次に素材を探すときに、自動で始まります。何度も止まるときは、パソコンを再起動してください。", "helper.fix.blocked": "次の検索で自動的に再起動します。止まり続ける場合は python -m studio service で原因を確認してください。",
 };
 /* What only the browser knows: screen room for the editor, a real GPU for smooth preview, H.264 playback. */
 async function browserChecks() {
@@ -396,12 +405,12 @@ document.addEventListener("click", async (e) => {
   const upd = e.target.closest("#sysUpdate");
   if (upd) {
     upd.disabled = true;
-    try { await post("/api/update", {}); toast(esc(tr("sys.updating")), 20000); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 7000); }
+    try { await post("/api/update", {}); toast(esc(tr("sys.updating")), 20000); } catch (err) { sysWhy(err); }
     upd.disabled = false; return;
   }
   if (e.target.closest("#sysStop")) {
     if (!await askDrop(tr("sys.stopask"), tr("sys.stop"))) return;
-    try { await post("/api/stop", {}); } catch (err) { if (!err.offline) return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 7000); }
+    try { await post("/api/stop", {}); } catch (err) { if (!err.offline) return sysWhy(err); }
     document.body.innerHTML = `<main class="stopped"><h1>${esc(tr("sys.stopped"))}</h1><p>${esc(tr("sys.stoppedsub"))}</p></main>`; return;
   }
   if (e.target.closest("#sysRecheck")) { sys.browser = null; sys.health = null; sys.render(); return sys.check(); }

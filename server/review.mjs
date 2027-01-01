@@ -3284,6 +3284,7 @@ async function answer(req, res) {
     if (req.method === "POST" && url.pathname === "/api/update") {
       if (req.door) return send(res, 403, { error: "Update Lazycow on the computer it runs on.", code: "here_only" });
       if (!canUpdate(ROOT)) return send(res, 409, { error: "This studio was not installed with Start Lazycow, so it cannot update itself. From a git clone: git pull && npm ci.", code: "not_installed" });
+      dropMusic();
       const at = [...jobs.values()].find((j) => j.status === "queued" || j.status === "running");
       if (at) return send(res, 409, { error: `${at.label || at.slug} is still being made. Update when it is ready.`, code: "busy" });
       openUpdate();
@@ -3292,6 +3293,8 @@ async function answer(req, res) {
     /* Close the studio completely (1 Jan 2027). It runs without a window, so a person who closed every window could not update, move or
        delete it: "Close the studio first", with nothing to close. Work that must not be cut off is named and refused, as for a restart. */
     if (req.method === "POST" && url.pathname === "/api/stop") {
+      // From a phone it could be closed, and never opened again from there.
+      if (req.door) return send(res, 403, { error: "Close Lazycow on the computer it runs on.", code: "here_only" });
       // Another copy that is being opened asks this too: it never closes a studio that runs from a git clone.
       dropMusic();
       if ((await body(req)).by === "start" && existsSync(join(ROOT, ".git"))) return send(res, 409, { error: "This studio runs from a git clone. Close it where you started it.", code: "clone" });

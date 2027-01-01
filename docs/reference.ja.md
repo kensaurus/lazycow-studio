@@ -10,11 +10,11 @@
 
 1. [Lazycow をダウンロード](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip)し、置いておく場所に展開します。
 2. まず **README.TXT** を開いてください。1997年ふうの説明書で、最後に日本語の手順もあります。
-3. **Start Lazycow** をダブルクリックします（Mac は初回だけ、**Start Lazycow.command** を一度開いてから「システム設定 › プライバシーとセキュリティ › このまま開く」）。「WindowsによってPCが保護されました」と出たら、「詳細情報」›「実行」を選びます。新しいファイルだという意味で、危険なファイルという意味ではありません。中身はすべて [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1) で読めます。
+3. **Start Lazycow** をダブルクリックします（Mac は **Start Lazycow.command** を開き、止められたら「完了」を押し、1時間以内に「システム設定 › プライバシーとセキュリティ › このまま開く」。Linux は **Start Lazycow.sh** を右クリックして「プログラムとして実行」）。「WindowsによってPCが保護されました」と出たら、「詳細情報」›「実行」を選びます。新しいファイルだという意味で、危険なファイルという意味ではありません。中身はすべて [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1) で読めます。
 4. **はじめる** を押します。できた動画の保存先は、ボタンの下の行で変えられます。（Mac と Linux では、1997年ふうの青い画面が、保存先と素材の場所を聞きます。）Node、Python、ffmpeg の固定版をダウンロードします。どれも SHA-256 を確認してからユーザーフォルダに置くので、管理者権限はいりません。10〜30分、約1.3 GB です。
 5. スタジオが開き、Lazy Kenji が案内します。次からは、デスクトップの **Lazycow Studio** をダブルクリックしてください。
 
-対応しているのは Windows 10/11（64ビット）と、Apple シリコンの Mac（macOS 14 以降）です。途中で止まったら、もう一度 **Start Lazycow** をダブルクリックしてください。続きから再開します。何が起きたかは `setup.log` に残ります。
+対応しているのは Windows 10/11（64ビット）、Apple のチップの Mac（macOS 14 以降）、64ビットの Linux です。スマホ、タブレット、Chromebook では動きません。途中で止まったら、もう一度 **Start Lazycow** をダブルクリックしてください。続きから再開します。何が起きたかは `setup.log` に残ります。
 
 ### 2. ターミナルから: `npx lazycow install`
 
@@ -102,21 +102,23 @@ claude mcp add --scope user lazycow -- npx -y lazycow mcp
 
 ## 更新・修復・削除
 
-**更新。** スタジオを閉じて、Node 20 以降の入ったパソコンのターミナルで実行します。リール、設定、サインイン、素材はそのまま残ります。
+**更新。** スタジオの右上の **⋯ › Lazycow を新しくする** を押します。別の画面が開き、新しくしてから Lazycow を開き直します。ほかの操作はいりません（0.72 から。Start Lazycow で入れたスタジオに出ます）。リール、設定、サインイン、素材はそのまま残ります。
+
+Node 20 以降が入っていれば、ターミナルからもできます。
 
 ```
 npx lazycow@latest update
 ```
 
-Node がないときは、新しい版の zip を展開し、中身をすべて今のスタジオのフォルダへコピーして上書きします。
+ボタンが出ず、Node もないときは、新しい版の zip を展開し、中身をすべて今のスタジオのフォルダへコピーして上書きします。
 
 **修復。** `npx lazycow@latest update --force` で、プログラムのファイルを元に戻します。
 
 **削除。** パソコン全体には何もインストールしていないので、フォルダを消すだけです。
 
 1. **先に、できたリールの場所を確かめます。** スタジオのフォルダの `.env` を開き、`STUDIO_DATA=` の行を見ます。残したいリールは、別の場所へコピーしてください。
-2. スタジオを閉じて、スタジオのフォルダ、`STUDIO_DATA` のフォルダ、部品のフォルダ（Windows は `%LOCALAPPDATA%\Lazycow`、Mac は `~/Library/Application Support/Lazycow`）を消します。
-3. デスクトップのショートカット **Lazycow Studio** を消します（Windows はスタートメニューにもあります）。
+2. **⋯ › Lazycow を完全に終了** を押します（窓を閉じるだけでは、予約投稿のために裏で動き続けます）。そのあと、スタジオのフォルダ、`STUDIO_DATA` のフォルダ、ご自分のユーザーフォルダの `.lazycow`（プロジェクトの一覧と記録）、部品のフォルダ（Windows は `%LOCALAPPDATA%\Lazycow`、Mac は `~/Library/Application Support/Lazycow`）を消します。
+3. デスクトップのショートカット **Lazycow Studio** を消します（Windows はスタートメニューにもあります）。「パソコンと一緒に始める」をオンにしていたときは、Windows+R を押して `shell:startup` と入力し、`Lazycow Studio.cmd` も消します。
 
 SNSで予約済みの投稿は残ります。先に**投稿**で取り消してください。
 
