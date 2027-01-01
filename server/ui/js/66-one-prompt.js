@@ -61,6 +61,8 @@ const spRows = (p, ask) => Object.entries(sp.v.groups).map(([g, name]) => { cons
 const spLeft = (p) => (p.left.length ? `<div class="sp-left"><b>${esc(tr("sp.left"))}</b>${p.left.map((l) => `<a class="btn" href="${escUrl(l.page)}" data-kind="open" title="${esc(l.why)}">${esc(spSay(l.what))}</a>`).join("")}</div>` : "");
 const spErr = () => (sp.err ? `<p class="cn-fix bad" role="alert">${ico("alert", "sm")}<span>${esc(sp.err)}</span></p>` : "");
 
+/** A plan with something in it. Opening "Ask me" and closing it again leaves a talk with no rows: the box stays as it was (1 Jan 2027). */
+const spWaits = () => (sp.v?.waiting?.rows?.length ? sp.v.waiting : null);
 /** A plan that waits: how far it is, and the way back to it. */
 const spPlan = (p) => `<h2>${esc(p.summary || tr("sp.plan"))}</h2>${spErr()}<p class="sp-wish">${esc(tr(p.rows.length === 1 ? "sp.n1" : "sp.nn", { n: p.rows.length }))}</p>
     <div class="sp-do"><button type="button" class="primary big" data-cvopen data-kind="open">${ico("sparkle", "sm")}${esc(tr("sp.carry"))}</button><button type="button" data-spdrop="${esc(p.id)}" data-kind="drop">${esc(tr("sp.drop"))}</button></div>`;
@@ -78,11 +80,11 @@ function spStart() {
       <div class="sp-do"><button type="submit" class="primary big" data-kind="ai">${ico("sparkle", "sm")}${esc(tr("sp.make"))}</button><button type="button" data-copy="spPrompt" data-kind="send">${ico("copy", "sm")}${esc(tr("sp.copy"))}</button><a href="#/keys/connect">${esc(tr("sp.connect"))} ›</a></div></form>
     <pre id="spPrompt" hidden>${esc(spPrompt())}</pre><p class="as-safe">${ico("shield", "sm")} ${esc(tr("sp.safe"))}</p>`;
 }
-const spHtml = () => (!sp.v ? `<p class="meta" role="status"><span class="spin"></span> ${esc(tr("sp.look"))}</p>` : sp.v.waiting ? spPlan(sp.v.waiting) : spStart() + spLast(sp.v.last));
+const spHtml = () => (!sp.v ? `<p class="meta" role="status"><span class="spin"></span> ${esc(tr("sp.look"))}</p>` : spWaits() ? spPlan(sp.v.waiting) : spStart() + spLast(sp.v.last));
 /** The box on Settings › Overview (56-setup.js). It draws itself again on its own news and keeps what is being typed. */
 function spBox() {
   if (sp.v) spHas(); else spLoad();
-  return `<section class="sp${sp.v?.waiting ? " has" : ""}" id="spBox" aria-live="polite">${spHtml()}</section>`;
+  return `<section class="sp${spWaits() ? " has" : ""}" id="spBox" aria-live="polite">${spHtml()}</section>`;
 }
 function spPaint() {
   cvPaint();
@@ -92,7 +94,7 @@ function spPaint() {
   if (box.spHtml === html) return;
   const held = focusHeld();
   box.innerHTML = html; box.spHtml = html;
-  box.classList.toggle("has", Boolean(sp.v?.waiting));
+  box.classList.toggle("has", Boolean(spWaits()));
   focusBack(held);
 }
 async function spDo(action, id, more = {}) {

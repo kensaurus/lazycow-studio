@@ -175,10 +175,12 @@
   #uploads[hidden], .uplist[hidden], .upnote[hidden] { display: none !important; }
   .ah-ups .uplist { display: grid; gap: 6px; margin: 10px 0 0; }
   .ah-ups .up { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 40%) 72px; gap: 10px; align-items: center; font: 12.5px var(--mono); }
-  .ah-ups .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ah-ups .st { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ah-ups .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ah-ups .up-st { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Why a file was refused, whole, under its name. */
+  :is(.ah-ups, #uploads) .up.error .up-st { grid-column: 1 / -1; text-align: left; white-space: normal; font-family: var(--ui); line-height: 1.4; }
   .ah-ups .bar, #uploads .bar { display: block; height: 8px; background: var(--panel3); overflow: hidden; } #uploads .bar { background: var(--t-bg2); }
   .ah-ups .bar i, #uploads .bar i { display: block; height: 100%; background: var(--meadow); transform-origin: left; }
-  .ah-ups .up.error .bar i { background: var(--bad); } .ah-ups .up.error .st { color: var(--bad); } .ah-ups .up.done .st { color: var(--moss2); font-weight: 700; }
+  .ah-ups .up.error .bar i { background: var(--bad); } .ah-ups .up.error .up-st { color: var(--bad); } .ah-ups .up.done .up-st { color: var(--moss2); font-weight: 700; }
   .upnote { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; font-weight: 600; }
   #uploads .upnote { color: var(--t-fg); background: var(--t-bg); padding: 0 10px 8px; margin: 0; font-weight: 400; font-size: 12.5px; }
   .flychip { position: fixed; z-index: 130; width: 22px; height: 16px; background: var(--larch); border: 1px solid var(--ink); pointer-events: none; will-change: transform, opacity; }

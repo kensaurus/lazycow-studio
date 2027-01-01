@@ -82,7 +82,7 @@ function anywhereCard() {
   const ago = (d) => tr("aw.seen", { t: uiAgo(new Date(d.seen).toISOString()) });
   return `<section class="aw-stage ${v.on ? "on" : ""}">${awStage(v)}</section>
     ${v.on || v.devices.length ? `<section class="sheet"><h2>${ico("phone", "sm")} ${esc(tr("aw.devs"))}</h2>${v.devices.length ? `<ul class="aw-devs">${v.devices.map((d) => `<li>${ico("phone", "sm")}<b>${esc(d.name)}</b><span>${esc([d.login, d.here ? tr("aw.this") : ago(d)].filter(Boolean).join(" · "))}</span>${d.here || v.from === "computer" ? `<button type="button" data-awdrop="${esc(d.id)}" data-kind="drop">${esc(tr(d.here ? "aw.signout" : "aw.remove"))}</button>` : ""}</li>`).join("")}</ul>` : `<p class="meta">${esc(tr("aw.nodevs"))}</p>`}</section>` : ""}
-    ${awSafe(v)}`;
+    ${uiLevel === "simple" ? "" : awSafe(v)}`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-awon],[data-awoff],[data-awcode],[data-awlook],[data-awdrop],[data-awq]"); if (!b || AW.busy) return;

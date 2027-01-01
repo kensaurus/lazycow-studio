@@ -109,7 +109,8 @@ function jnFilmHtml(h) {
       <span class="jf-pic${!p && !t.clip && t.drawn && !t.left ? " drawn" : ""}" aria-hidden="true">${shows(t, p)}</span>
       <span class="jf-txt"><b lang="${t.names ? lang : "ja"}">${esc(thName(t) || t.theme)}</b>${need ? `<span>${esc(need)}</span>` : ""}
         <span class="jf-meta"><em class="${t.left ? "" : "bad"}">${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span>${scenes(t)}</span></li>`; };
-  return `<div class="jf-top"><div class="jf-days${d != null && d < 21 ? " low" : ""}"><b>${d ?? h.reelsLeft}</b><span>${esc(tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
+  const some = d == null && !h.reelsLeft ? (autoFaces ? h.withPeople?.fresh ?? h.fresh : h.fresh) || 0 : 0;  // a bare 0 with unused clips there was not true
+  return `${woCanHtml(h)}<div class="jf-top"><div class="jf-days${d != null && d < 21 ? " low" : ""}"><b>${d ?? (some || h.reelsLeft)}</b><span>${esc(some ? tr(some === 1 ? "t43_foot.clip1" : "t43_foot.clips", { n: some }).replace(/^\d+ |：?\d+本$/g, "") : tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
       <span class="jf-gauge" role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div>
     <h4 id="fhShoot" tabindex="-1">${esc(tr("jn_f.h"))} <span class="count">${all.length}</span>${why("jn_f.why")}</h4>
     ${all.length ? `<ul class="jf-cards">${shown.map(card).join("")}</ul>${all.length > 8 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: all.length })}</button>` : ""}` : `<p class="okline">${ico("check", "sm")} ${esc(tr("fh.allgood"))}</p>`}`;

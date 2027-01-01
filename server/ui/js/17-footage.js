@@ -796,11 +796,11 @@ async function runAutopilot(list, { since, faces, cut, vary, learned, preset, fo
     const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text, asks, mood });  // learned undefined: the setting decides
     // Nothing made (no usable footage for the theme, ...): say why, never "Queued ." for an empty list.
     const why = (res.failed || []).map(makeWhy).join(" ");
-    if (!(res.made || []).length) fjStop();
     // BL-145: a theme that found too few clips stays said under Make, with one press to an "Any place" story (the toast
     // that said it went away after 6 s, with no way on).
     const few = (res.failed || []).map((l) => /^([a-z][a-z0-9-]*): only (\d+) usable assets? for this theme$/.exec(l)).find(Boolean);
     MK.fail = few ? { ...mkFew(few[1], +few[2]), why: makeWhy(few[0]) } : null;
+    if (!(res.made || []).length) fjStop();
     if (few) showMaker = true;
     if (!res.made?.length) throw new Error(tr("mk.nonemade", { why: why || "-" }));
     homeFilter = "making";

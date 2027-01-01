@@ -34,8 +34,15 @@ a{background:#2f7d4f;color:#fff}button{background:#e8e1cc;color:#222}.m{color:#6
 <h1>${esc(title)}</h1><p class="m">${esc(network ? `${network} に投稿 · Post on ${network}` : "")}</p>
 <a href="file" download="${esc(file)}">動画を保存 · Save the video</a>
 <textarea id="t" readonly>${esc(text)}</textarea>
-<button type="button" onclick="navigator.clipboard.writeText(document.getElementById('t').value).then(()=>{this.textContent='コピーしました · Copied'})">文章をコピー · Copy the words</button>
+<button type="button" id="c">文章をコピー · Copy the words</button>
+<p class="m">iPhone：保存した動画は「ファイル」アプリの「ダウンロード」にあります。開いて、共有ボタン、「ビデオを保存」で写真アプリに入ります。 · iPhone: the saved video is in the Files app, in Downloads. Open it, press Share, then Save Video, and it is in Photos.</p>
 <p class="m">保存して、文章を貼って、アプリから投稿してください。このページは${PICKUP_MINUTES}分で閉じます。 · Save it, paste the words, post from the app. This page closes in ${PICKUP_MINUTES} minutes.</p>
+<script>
+// navigator.clipboard is only there on https pages, and this one is http on the home network: the button did nothing (1 Jan 2027).
+var t=document.getElementById("t"),c=document.getElementById("c");
+c.onclick=function(){var ok=false;t.focus();t.setSelectionRange(0,t.value.length);try{ok=document.execCommand("copy")}catch(e){}
+c.textContent=ok?"コピーしました · Copied":"選びました。文章を長押しして「コピー」 · Selected: press and hold the words, then Copy"};
+</script>
 </body></html>`;
 }
 

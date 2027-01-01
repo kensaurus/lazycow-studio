@@ -217,6 +217,7 @@ document.addEventListener("click", async (e) => {
   if (rw) {
     e.stopPropagation(); e.preventDefault(); rw.disabled = true;
     try { const r = await post("/api/words/reword", { slug: rw.dataset.reword }); const again = !r.same && atHome() && page === "review"; if (again) await post("/api/render", { slug: rw.dataset.reword });  // Review has no button to make it again: the new words go straight into the video, like your own
+      if (r.same && atHome() && page === "review") { sbOpen = { slug: rw.dataset.reword, shot: 1 }; sbTyped = null; sbAsk(rw.dataset.reword, 1); renderHome(true); document.getElementById("sbWords")?.focus(); }  // none left: the box to write your own, opened
       toast(`${ico("type", "sm")} ${r.same ? tr("w.nomore") : tr(again ? "w.going" : "w.done", { h: esc(r.beats.find((b) => b.kind === "hook")?.ja.replace(/\n/g, " ") || "") })}`, 8000); wordsView = null; await loadOverview(); renderHome(true); }
     catch (err) { rw.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return;
@@ -328,7 +329,7 @@ function rvAskHtml() {
   if (!rvAsk || !w || w.ready.length || (uiLevel === "simple" && fjState()?.at === "ok")) return "";  // the first reel's card asks this itself
   return `<section class="rv-ask panel" role="region" aria-labelledby="rvAskT" tabindex="-1"><h3 id="rvAskT">${ico("send", "sm")} ${esc(tr("rv.ask.h"))}</h3>
     <p class="meta">${esc(tr(autoView?.settings?.plan?.on === false ? "rv.ask.bodymanual" : "rv.ask.body", { s: reelName(rvAsk.slug) }))}</p>
-    <div class="rv-ask-acts">${w.missing.length ? rvConnectLinks(w.missing) : `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("rv.nonet.go"))}</a>`}
+    <div class="rv-ask-acts"><button type="button" class="primary" data-fjphone="${esc(rvAsk.slug)}" data-kind="open">${ico("phone", "sm")}${esc(tr("fj_c.ok.phone"))}</button><button type="button" data-phhere="${esc(rvAsk.slug)}" data-kind="open">${ico("send", "sm")}${esc(tr("phr.btn"))}</button>${w.missing.length ? rvConnectLinks(w.missing) : `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("rv.nonet.go"))}</a>`}
       <button type="button" class="linkish" data-rvnotnow="1">${esc(tr("rv.ask.notnow"))}</button></div></section>`;
 }
 document.addEventListener("click", (e) => {
@@ -386,7 +387,7 @@ function renderReview() {
       r.sameWords > 0 ? "" : `<span class="tag t-match">${tr("rv.unique")}</span>`].join("");
     // What asks for a look before Yes; the rest says how the reel came about (simple mode folds it, 22 Dec 2026).
     const check = [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<span class="tag t-unsure">${ico("user", "sm")}${tr("rv.faces", { n: r.faces })}</span>` : "",
-      lookChecks(r).length ? `<a class="tag t-unsure" href="#/reel/${esc(r.slug)}" title="${esc(lookChecks(r).map((c) => `${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")}${tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length })}</a>` : "",
+      lookChecks(r).length ? `<button type="button" class="tag t-unsure" data-wolook="${esc(r.slug)}" data-kind="open" title="${esc(lookChecks(r).map((c) => `${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")}${tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length })}</button>` : "",
       r.sameWords > 0 ? `<span class="tag t-mismatch">${tr("w.same", { n: r.sameWords })}</span>` : ""].join("");
     const openBtn = one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn${fixFirst(r) && !rvFast(r.slug) ? " primary" : ""}" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr(fixFirst(r) && !rvFast(r.slug) ? "jn_r.fix" : "rv.open")}</a>`;  // first when the plan check says fix it, last otherwise
     const fast = fixFirst(r) && rvFast(r.slug) && r.status !== "approved";
@@ -664,7 +665,7 @@ document.addEventListener("click", async (e) => {
     const swap = rrAsksSwap(r);
     const sent = swap ? await post("/api/reels/approve", { slugs: [slug], ...(ok.dataset.words ? { words: [slug] } : {}), seen: { [slug]: seen } })
       : await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}), ...(r ? { seen } : {}) });
-    delete rvWords[slug]; shAsk(); aliveFly(pic, "post");
+    delete rvWords[slug]; aliveFly(pic, "post");
     if (r) { r.status = "approved"; revBusy = ""; if (revPlay === slug) revPlay = ""; renderHome(true); }  // on to the next reel now: reading the whole list again took three seconds, and Approve seemed to do nothing
     // Nothing can book it (no network ready): it is approved and kept; the first time, ask where it should go (BL-132).
     if (swap && (rrSwaps(r) || sent?.swapError || sent?.swaps?.length || sent?.byHand?.length || sent?.tooLate?.length)) { toast(`${ico("check", "sm")} ${esc(tr("rr.yes", { s: reelName(slug) }))}`, 4000); rrSwapped(slug, sent); }

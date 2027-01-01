@@ -11,19 +11,21 @@ import test from "node:test";
 const part = readFileSync(new URL("../server/ui/js/37-first-reel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const css = readFileSync(new URL("../server/ui/css/12-first-reel.css", import.meta.url), "utf8");
 const kindsPart = readFileSync(new URL("../server/ui/js/70-kinds.js", import.meta.url), "utf8");
+const wayOn = readFileSync(new URL("../server/ui/js/80-way-on.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const line = (start) => wayOn.split("\n").find((l) => l.startsWith(start));
 const body = (name, from = part) => { const at = from.indexOf(`function ${name}(`); return from.slice(at, from.indexOf("\n}", at) + 2); };
 
 const reel = (over = {}) => ({ slug: "cafe-1", house: false, rendered: false, status: "making", seconds: 12.5, clips: 8, hook: "k.jpg", ...over });
-function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0, chosen = ["vlog", "travel"] } = {}) {
+function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0, chosen = ["vlog", "travel"], fit = null, out = {}, faces = false } = {}) {
   const env = {
-    overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job }, connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
+    overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job, h: { out } }, autoFaces: faces, fjFew: null, mkIsAny: (k) => k === "any", mkAnyId: () => "any", connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
     inSample: () => sample, lsGet: () => tryat, busyJob: (r) => ["queued", "running"].includes(r.job?.status), wsView: {},
     tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: (s) => String(s), ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s left`,
-    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", addDropHtml: (t, s) => `<DROP ${t} ${s}>`, MK: { need: 4 }, p30PickHtml: () => "", phNext: () => null,
+    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", addDropHtml: (t, s) => `<DROP ${t} ${s}>`, MK: { need: 4, fit }, p30PickHtml: () => "", phNext: () => null,
     themes, uploads, vkLoad: () => {}, VK: { v: { chosen, kinds: [{ id: "vlog" }, { id: "travel" }, { id: "animation", page: "explainers" }] } }, VK_PAGE: { explainers: "#/explainer" }, vkName: (k) => k,
   };
   const names = Object.keys(env);
-  return new Function(...names, `${body("fjState")}\n${body("fjStage")}\n${body("vkOwnHtml", kindsPart)}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
+  return new Function(...names, `${line("const woAgreeBtn")}\n${line("const woUsed")}\n${["woShort", "woOutHtml", "woFewHtml"].map((n) => body(n, wayOn)).join("\n")}\n${body("fjState")}\n${body("fjStage")}\n${body("vkOwnHtml", kindsPart)}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
 }
 
 test("nothing to say with no footage and no reel, and once a reel is booked or out", () => {
@@ -119,6 +121,22 @@ test("with fewer clips than a reel needs, Today asks for more instead of offerin
   assert.doesNotMatch(two, /data-fjmake|<STORIES>/, "two clips can make no reel");
   assert.equal((two.match(/<li class="done"/g) || []).length, 0, "the first step is not done yet");
   assert.match(model({ lib: 4 }).fjHtml({ at: "pick" }), /<STORIES>/);
+});
+test("too few clips fit: the card says how many and why, with one way on that works (1 Jan 2027)", () => {
+  const themes = { "my-theme": { title: "A day here", own: true, edit: { shots: ["steam over a cup", "hands"] } } }, out = { people: 20, short: 3, filler: 0 };
+  const card = model({ lib: 36, themes, fit: { "my-theme": 1 }, out }).fjHtml({ at: "pick" });
+  assert.match(card, /wo\.t1\|\{"n":"?1"?,"need":"?4"?\}[\s\S]*wo\.people\|\{"n":"?20"?\}[\s\S]*wo\.short[\s\S]*primary big" data-woagree[\s\S]*data-woany[\s\S]*<DROP wo\.more\|\{"m":"?3"?\}[\s\S]*steam over a cup/);
+  assert.doesNotMatch(card, /data-fjmake|fj_c\.own\.t|wo\.filler/, "no promise it cannot keep, no reason that is none");
+  assert.equal((card.match(/primary big/g) || []).length, 1);
+  const agreed = model({ lib: 36, themes, fit: { "my-theme": 1 }, out, faces: true }).fjHtml({ at: "pick" });
+  assert.match(agreed, /primary big" data-woany/); assert.doesNotMatch(agreed, /data-woagree|wo\.people/, "people are in already");
+  assert.match(model({ lib: 36, themes, fit: { "my-theme": 9 }, out }).fjHtml({ at: "pick" }), /data-fjmake="my-theme"/, "enough clips: the offer as before");
+  assert.match(model({ lib: 36, themes, out }).fjHtml({ at: "pick" }), /data-fjmake="my-theme"/, "not counted yet is not too few");
+});
+test("another video: the ones not used yet, and a way back", () => {
+  const reels = [reel({ theme: "my-theme", rendered: true, status: "approved" })], themes = { "my-theme": { title: "A day here", own: true } };
+  const again = model({ lib: 12, themes, reels }).fjHtml({ at: "pick", more: true });
+  assert.match(again, /wo\.another<[\s\S]*<STORIES>[\s\S]*data-wohome/); assert.doesNotMatch(again, /data-fjmake="my-theme"/, "that one is made already");
 });
 test("the time left is said once it means something, not from the first percent", () => {
   const early = model({ reels: [reel({ job: { status: "running", stage: 1, stages: 7, pct: 6, eta: 900 } })] }).html();

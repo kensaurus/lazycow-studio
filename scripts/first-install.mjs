@@ -75,10 +75,13 @@ try {
     const jobs = (await ask("/api/jobs").catch(() => ({ jobs: [] }))).jobs, now = jobs.filter((/** @type {any} */ j) => j.status === "running").map((/** @type {any} */ j) => `${j.label || j.kind || j.slug}`).join(", ");
     if (now && now !== last) { last = now; console.log(`        ${now}`.slice(0, 160)); }
     const bad = jobs.find((/** @type {any} */ j) => j.status === "failed"); if (bad) stop(`a job failed: ${JSON.stringify(bad).slice(0, 600)}`);
-    film = find(join(home), /\.mp4$/, (f) => /1080x1920/.test(f));
+    // The studio's own word for "ready to watch". The files named 1080x1920 only come with Approve, and waiting for them failed on
+    // four machines that had made the video in six minutes (1 Jan 2027).
+    film = ((await ask("/api/overview").catch(() => ({ reels: [] }))).reels || []).find((/** @type {any} */ r) => !r.house && r.rendered);
   }
   if (!film) stop("no video after 20 minutes");
-  else note("first video", `${(statSync(film).size / 1e6).toFixed(1)} MB`);
+  const file = find(home, /\.mp4$/, (f) => f.includes(film.slug)); if (!file) stop(`${film.slug} is called ready, and there is no file`);
+  note("first video", `"${film.title || film.slug}", ${film.seconds} s, ${(statSync(String(file)).size / 1e6).toFixed(1)} MB`);
 
   // 4. The next day: the computer was restarted, and the same file is opened again. This time nothing is installed.
   //    Before that, the person tidied up: the folder went from Downloads to another place.

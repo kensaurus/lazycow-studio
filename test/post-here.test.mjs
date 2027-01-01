@@ -22,7 +22,8 @@ test("YouTube's title and description come apart, and no label of ours is pasted
 });
 
 const reel = (slug, over = {}) => ({ slug, status: "approved", rendered: true, house: false, ...over });
-const next = ({ reels, posts = [], signed = false, known = true, sample = false }) => run(["phNext"], { suNets: () => ({ known, signed }), inSample: () => sample, overview: { reels }, postsLog: posts, busyJob: () => false, isSkipped: () => false }, "phNext()")?.slug ?? null;
+let asked = 0;
+const next = ({ reels, posts = [], signed = false, known = true, sample = false }) => run(["phNext"], { phAsk: () => { asked++; }, suNets: () => ({ known, signed }), inSample: () => sample, overview: { reels }, postsLog: posts, busyJob: () => false, isSkipped: () => false }, "phNext()")?.slug ?? null;
 
 test("with nothing connected, each approved reel gets its way out, not the first one only", () => {
   const reels = [reel("one"), reel("two"), reel("three", { status: "rendered" })], out = [{ slug: "one", network: "youtube", status: "posted" }];
@@ -30,7 +31,7 @@ test("with nothing connected, each approved reel gets its way out, not the first
   assert.equal(next({ reels, posts: [...out, { slug: "two", network: "x", status: "planned" }] }), null, "one that is planned has its way");
   assert.equal(next({ reels, posts: [...out, { slug: "two", network: "x", status: "failed" }] }), "two", "one that failed has none");
   assert.equal(next({ reels, posts: out, signed: true }), null, "the studio posts it");
-  assert.equal(next({ reels, posts: out, known: false }), null, "not known yet: nothing is said");
+  assert.equal(next({ reels, posts: out, known: false }), null, "not known yet: nothing is said"); assert.equal(asked, 1, "and Today asks for it");
   assert.equal(next({ reels, posts: out, sample: true }), null, "the sample is nobody's to post");
   assert.match(first, /const r = phNext\(\); return r \? \{ at: "ok", r, later: true \} : null;/);
 });

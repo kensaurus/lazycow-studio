@@ -155,7 +155,7 @@ Object.assign(I18N.ja, { "key.alltime": "リール用AIツールの累計（こ�
    Posts the studio sends itself (queued) need this computer on and the studio running at their time; YouTube and the
    networks that hold their own schedule do not. Amber when a post failed or went missing in the last 7 days. */
 function p30Health() {
-  if (!postsLoaded) return "";
+  if (!postsLoaded || woByHand()) return "";  // nothing is booked and nothing can be: "every booked post has its way out" said nothing
   const now = Date.now(), week = now + 7 * 864e5, back = now - 7 * 864e5;
   const mine = postsLog.filter((p) => p.status === "queued" && !handingOver(p) && p.network !== "all" && p.at && Date.parse(p.at) > now && Date.parse(p.at) < week)
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));

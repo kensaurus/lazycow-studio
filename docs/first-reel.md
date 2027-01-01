@@ -22,6 +22,8 @@ From the download to one reel: a short, upright video for the phone. About ten m
 4. Press **Set it up**. Setup downloads about 1.3 GB, asks nothing, and opens the studio. (Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question to take the suggestion.)
 5. A blank page asks what you do. Write one sentence, look at what it will set, and press **Set it up**. Or press **Skip** and do it later. [What to write](use-cases.md)
 
+**Next time:** open **Lazycow Studio** on your desktop. Not there? Open **Start Lazycow** in the folder you unpacked. Everything is as you left it.
+
 ![Settings › Overview: a card for each thing the studio needs, with what is set and what is left](img/pages/setup.gif)
 
 **No clips at hand?** Press **Skip** on the blank page, then **Try it with a sample cafe**. It opens a separate project with ten photos of a cafe that does not exist and

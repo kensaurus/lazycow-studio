@@ -32,8 +32,14 @@ function phWords(text) {
   return m ? { title: m[1].trim(), text: m[2].replace(/^DESCRIPTION:[ \t]*\n?/, "").trim() } : { title: "", text: t };
 }
 /** The next approved reel that is not out yet, for somebody who posts by hand: the card left after the first post, and the second reel had no way out. */
+/** Today asks for the accounts itself: only Settings did, so the card for the second video came to nobody who had not been there (1 Jan 2027). */
+function phAsk() {
+  if (phAsk.at && Date.now() - phAsk.at < 20_000) return; phAsk.at = Date.now();
+  loadAccounts().then(() => { if (page === "home" && suNets().known) renderHome(true); });
+}
 function phNext() {
-  const s = suNets(); if (!s.known || s.signed || inSample()) return null;
+  const s = suNets(); if (!s.known) phAsk();
+  if (!s.known || s.signed || inSample()) return null;
   return overview.reels.find((r) => !r.house && r.status === "approved" && r.rendered && !busyJob(r) && !isSkipped(r.slug) && !postsLog.some((p) => p.slug === r.slug && p.network !== "all" && !["failed", "missing", "canceled"].includes(p.status))) || null;
 }
 const phKey = () => (/Mac|iPhone|iPad/.test(navigator.platform || "") ? "⌘ V" : "Ctrl + V");

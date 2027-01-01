@@ -65,7 +65,7 @@ export async function listenFree(s, port) {
 export function dropState() {
   if (!state) return { open: false };
   const { token, until, received, bytes, folders, lastAt, host, port } = state;
-  return { open: true, until: new Date(until).toISOString(), url: host ? `http://${host}:${port}/d/${token}` : null, host, port, received, bytes, folders: [...folders], lastAt };
+  return { open: true, until: new Date(until).toISOString(), url: host ? `http://${host}:${port}/d/${token}/` : null, host, port, received, bytes, folders: [...folders], lastAt };
 }
 
 /** Open the drop box for `hours` (1-12). inbox: the folder files go to. onFiles(): called once uploads go quiet.
@@ -83,7 +83,7 @@ export async function openDrop({ hours = 3, inbox, onFiles, place = "" }) {
   const port = await opening;
   s.on("error", () => closeDrop());
   server = s;
-  state = { port, token: randomBytes(9).toString("base64url"), until: Date.now() + h * 3600e3, received: 0, bytes: 0, folders: new Set(), lastAt: null, host, inbox, onFiles, quiet: null,
+  state = { port, token: randomBytes(9).toString("base64url"), until: Date.now() + h * 3600e3, received: 0, bytes: 0, active: 0, unread: 0, folders: new Set(), lastAt: null, host, inbox, onFiles, quiet: null,
     page: dropPage(place) };
   state.timer = setTimeout(closeDrop, h * 3600e3);
   return dropState();
@@ -91,7 +91,7 @@ export async function openDrop({ hours = 3, inbox, onFiles, place = "" }) {
 export function closeDrop() {
   if (!state) return dropState();
   clearTimeout(state.timer); clearTimeout(state.quiet);
-  const done = state.received ? state.onFiles : null;
+  const done = state.unread ? state.onFiles : null;  // what came in and was not read yet
   state = null;
   try { server?.close(); server?.closeAllConnections?.(); } catch { /* already closed */ }
   server = null;
@@ -109,7 +109,10 @@ async function handle(req, res) {
   const m = /^\/d\/([A-Za-z0-9_-]{6,40})(\/[a-z.]*)?$/.exec(url.pathname);
   if (!m || !sameToken(m[1], state.token)) return send(res, 404, "Not found. Ask for the current link or QR code.");
   const sub = m[2] || "";
-  if (req.method === "GET" && (sub === "" || sub === "/")) return send(res, 200, state.page, "text/html; charset=utf-8");
+  /* The page asks for app.js and sends to up beside itself, so its address must end with a slash. Without one both were
+     looked for one folder up: the page opened, and nothing could be sent (1 Jan 2027; the tests had added the slash). */
+  if (req.method === "GET" && sub === "") { res.writeHead(302, { ...HEAD, location: `/d/${m[1]}/` }); return res.end(); }
+  if (req.method === "GET" && sub === "/") return send(res, 200, state.page, "text/html; charset=utf-8");
   if (req.method === "GET" && sub === "/app.js") return send(res, 200, APP, "text/javascript; charset=utf-8");
   if (req.method === "POST" && sub === "/up") return upload(req, res, url);
   return send(res, 404, "Not found.");
@@ -183,14 +186,23 @@ export function saveUpload(req, res, { inbox, name: rawName, folder, onSaved, re
 
 async function upload(req, res, url) {
   const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-  const folderName = `${day}_${slugWho(url.searchParams.get("who") || "")}`;
+  const folderName = `${day}_${slugWho(url.searchParams.get("who") || "")}`, mine = state;
+  clearTimeout(mine.quiet); mine.active += 1;  // the phone sends one after the other: read when none is on its way
+  res.on("close", () => { mine.active -= 1; readSoon(mine); });
   saveUpload(req, res, { inbox: state.inbox, name: url.searchParams.get("name") || "", folder: folderName, reply: (code, msg) => send(res, code, code === 507 ? "This computer is nearly full. Tell the owner." : msg),
     onSaved: ({ bytes }) => {
       if (!state) return;
-      state.received += 1; state.bytes += bytes; state.folders.add(folderName); state.lastAt = new Date().toISOString();
-      // Catalog once things go quiet (a minute after the last file), not after every photo.
-      clearTimeout(state.quiet); const cb = state.onFiles; state.quiet = setTimeout(() => cb?.(), 60e3);
+      state.received += 1; state.unread += 1; state.bytes += bytes; state.folders.add(folderName); state.lastAt = new Date().toISOString();
+      readSoon(state);
     } });
+}
+/* Read what came once things go quiet, not after every photo. It was a minute after the last file: a person who had sent
+   two videos saw "0 clips" and sent them again (1 Jan 2027). */
+const QUIET = Number(process.env.STUDIO_DROP_QUIET) || 6000;
+function readSoon(/** @type {any} */ s) {
+  clearTimeout(s.quiet);
+  if (s !== state || !s.unread || s.active) return;
+  s.quiet = setTimeout(() => { s.unread = 0; s.onFiles?.(); }, QUIET);
 }
 
 const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -228,6 +240,7 @@ li.ok .bar i { background:var(--g); } li.bad .bar i { background:var(--p); width
   <label>お名前（任意） <span class="en">Your name (optional)</span><input type="text" id="who" maxlength="40" autocomplete="name"></label>
   <label class="pick" for="files">写真・動画を選ぶ<small>Choose photos and videos · 何枚でも</small></label>
   <input type="file" id="files" accept="image/*,video/*" multiple>
+  <p class="en" id="stay" hidden>全部届くまで、この画面を開いたままにしてください。 Keep this page open until every file says received.</p>
   <div class="sum" id="sum" hidden></div>
   <ul id="list"></ul>
   <p class="en">送った写真・動画は、{USE_JA}に使わせていただくことがあります。 Sent photos and videos may be used in {USE_EN}.</p>
@@ -241,6 +254,7 @@ who.addEventListener("change", () => { try { localStorage.setItem("who", who.val
 let queue = [], busy = false, ok = 0, okBytes = 0;
 const mb = (n) => (n / 1048576).toFixed(n > 104857600 ? 0 : 1) + " MB";
 document.getElementById("files").addEventListener("change", (e) => {
+  document.getElementById("stay").hidden = false;
   for (const f of e.target.files) {
     const li = document.createElement("li");
     li.innerHTML = '<span class="n"></span><span class="bar"><i></i></span><span class="st">待機中 · waiting</span>';

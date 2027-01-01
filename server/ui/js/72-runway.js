@@ -70,6 +70,7 @@ function rwRowHtml() {
 /** Today: the same, in one line that leads there. */
 function rwTodayHtml() {
   if (!postsLogIn || !overviewLoaded) return "";
+  const mine = woByHand(); if (mine) return woPosted() ? `<a class="rw-line" href="#/posting">${ico("check", "sm")}<span>${esc(tr("wo.hand.out", { n: woPosted() }))}</span></a>` : "";  // one they posted themselves is not "booked"
   const v = rwNow(); if (!v.last) return "";
   return `<a class="rw-line" href="#/posting"><span class="rw-mini" aria-hidden="true">${rwBars(v, 4).map((w) => `<span>${w}</span>`).join("")}</span><span>${esc(rwSay(v, 0)[0])} ${esc(tr("rw.videos", { n: v.videos }))}</span></a>`;
 }

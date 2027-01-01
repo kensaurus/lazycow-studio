@@ -175,6 +175,17 @@ def coverage(videos: list[dict], led=None) -> dict:
             "share": round(100 * shown / usable) if usable else 0, "open": len(videos) - resting, "resting": resting}
 
 
+def left_out(rows: list[dict]) -> dict:
+    """What Make reels may not use and why: {people, short, filler, place, kind: how many} (studio.assemble.out_code; people:
+    only those a yes to people would bring in, so one that is too short as well counts as short), and
+    withPeople: how many it could use, and how many of those are in no reel yet, if people may be shown."""
+    from studio.assemble import can_use, out_code
+
+    out = Counter(out_code(r, True) or c for r in rows if (c := out_code(r)))
+    also = [r for r in rows if can_use(r, True)]
+    return {"out": dict(out), "withPeople": {"usable": len(also), "fresh": sum(1 for r in also if r["kind"] == "video" and not r["usedIn"])}}
+
+
 def estimate(rows: list[dict], used=None) -> dict:
     """How many reels the footage holds, counted on the clips Make reels can actually use (studio.assemble.can_use: the
     same filters, so the two never disagree; BL-134: "about 0 more reels possible" while reels were being made from
@@ -255,7 +266,7 @@ def _health(now: datetime | None = None) -> dict:
                        **({"shots": theme["slots"], "shotsJa": theme.get("slots_ja")} if theme.get("own") else {})})
     shoot = sorted((t for t in themes if t["short"]), key=lambda t: (t["left"], t["theme"]))
     return {
-        **est, "reuse": reuse, "seconds": seconds, "moments": _moments_status(),
+        **est, "all": len(rows), **left_out(rows), "reuse": reuse, "seconds": seconds, "moments": _moments_status(),
         "mostReused": [{"file": r["file"], "uses": len(r["usedIn"]), "camera": cam(r)} for r in most],
         "cameras": cameras, "unknownCameras": sum(1 for r in ranch if cams.get(r["path"]) is None),  # never read ('' = read, none recorded)
         "shoot": shoot, "themes": len(themes), "asOf": now.isoformat(),

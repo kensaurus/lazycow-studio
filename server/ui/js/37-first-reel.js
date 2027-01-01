@@ -42,8 +42,14 @@ Object.assign(I18N.ja, { "fj_c.phone3": "動画を保存し、言葉をコピー
     (a reel booked or out, or an account connected after the first approval) or has nothing to show yet. */
 var fjAdd = 0;  // when the first folder was added: Today shows it being read before the server lists the work
 var fjGo = 0;  // when Make was pressed for the first reel: its card shows before the server lists the reel
-function fjStart() { if (overviewLoaded && !overview.reels.some((r) => !r.house)) { fjGo = Date.now(); location.hash = "#/home"; } }
-function fjStop() { if (fjGo) { fjGo = 0; location.hash = "#/reels"; fjWhy(); } }  // nothing could be made: Make reels says why
+function fjStart() { fjMore = false; fjFew = null; if (overviewLoaded && !overview.reels.some((r) => !r.house)) { fjGo = Date.now(); location.hash = "#/home"; } }
+/** Nothing could be made. Too few clips fit: Today says so and what helps (80-way-on.js). Anything else: Make reels says why. */
+function fjStop() {
+  const first = !!fjGo, few = MK.fail?.key && MK.fail.n != null && (first || page === "home") ? { key: MK.fail.key, n: MK.fail.n } : null;
+  fjGo = 0;
+  if (few) { MK.fail = null; fjFew = few; fjMore = !first; if (page === "home") renderHome(true); else location.hash = "#/home"; }
+  else if (first) { location.hash = "#/reels"; fjWhy(); }
+}
 /** The reason stands beside the Make button, far below the kinds of video: brought into view, or the press seems to have done nothing. */
 function fjWhy(left = 20) {
   const w = page === "reels" && document.getElementById("mkWhy");
@@ -90,8 +96,9 @@ function fjOwnHtml(mine) {
 function fjHtml(s) {
   if (!s) return "";
   const { at, r, job } = s, lib = overview.library?.ranch || overview.library?.total || 0;
-  const few = at === "pick" && !s.no && lib > 0 && lib < MK.need;  // "ready to make" with two clips was a promise Make could not keep (1 Jan 2027)
-  const now = few ? 0 : { read: 0, pick: 1, make: 1, fail: 1, ready: 2, ok: 3 }[at];
+  const own = Object.entries(themes || {}).filter(([k, t]) => t.own && !(s.more && woUsed(k)));
+  const few = at === "pick" && !s.no && lib > 0 && lib < MK.need, short = at === "pick" && !few ? woShort(s.no ? [] : own) : null;  // "ready to make" with two clips was a promise Make could not keep (1 Jan 2027)
+  const now = few || short ? 0 : { read: 0, pick: 1, make: 1, fail: 1, ready: 2, ok: 3 }[at];
   const steps = `<ol class="fj-steps">${["fj_c.s1", "fj_c.s2", "fj_c.s3", "fj_c.s4"].map((k, i) => `<li class="${i < now ? "done" : i === now ? "now" : ""}"${i === now ? ' aria-current="step"' : ""}><i aria-hidden="true">${i < now ? ico("check", "sm") : i + 1}</i><span>${esc(tr(k))}</span></li>`).join("")}</ol>`;
   const pct = Math.max(2, Math.min(99, job?.pct || 0));
   const bar = `<div class="fj-bar${job?.pct ? "" : " fj-wait"}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${job?.pct ? ` aria-valuenow="${Math.round(pct)}"` : ""} aria-label="${esc(tr(at === "read" ? "fj_c.read.t" : "fj_c.make.t"))}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
@@ -102,15 +109,15 @@ function fjHtml(s) {
   const pic = r?.hook ? `style="background-image:url('${thumb(r.hook, 480)}&v=${r.updated || 0}')"` : "";
   const left = job?.eta != null && (job.typical || job.pct >= 25) ? mins(job.eta) : tr("fj_c.make.wait");  // an early guess was twice too long
   const phone = `<button type="button" class="primary big" data-fjphone="${esc(r?.slug || "")}" data-kind="open">${ico("phone", "sm")}${esc(tr("fj_c.ok.phone"))}</button>`;
-  const mine = s.no ? [] : Object.entries(themes || {}).filter(([, t]) => t.own);  // the setup chat made one: it is not asked again what it is about
+  const mine = s.no ? [] : own;  // the setup chat made one: it is not asked again what it is about
   const say = {
-    pick: () => few ? `<h2>${esc(tr("fj_c.few.t", { m: MK.need - lib }))}</h2>${addDropHtml(esc(tr("ah.drop")), esc(tr("fj_c.few.sub", { n: lib, need: MK.need })), "hm-drop")}` : `<h2>${esc(tr(s.no ? "fj_c.no.t" : mine.length ? "fj_c.own.t" : "fj_c.pick.t"))}</h2><p>${esc(s.no ? tr("fj_c.no.sub") : tr(mine.length ? "fj_c.own.sub" : "fj_c.pick.sub", { n: lib.toLocaleString() }))}</p>${mine.length ? fjOwnHtml(mine) : homeStoriesHtml()}${s.no ? `<p><a href="#/reel/${esc(r.slug)}">${esc(tr("fj_c.no.see"))} ›</a></p>` : ""}`,
+    pick: () => few ? `<h2>${esc(tr("fj_c.few.t", { m: MK.need - lib }))}</h2>${addDropHtml(esc(tr("ah.drop")), esc(tr("fj_c.few.sub", { n: lib, need: MK.need })), "hm-drop")}` : short ? `${woFewHtml(short)}${s.more ? "" : `<details class="fj-else"><summary>${esc(tr("fj_c.own.else"))}</summary>${homeStoriesHtml()}</details>`}` : `<h2>${esc(tr(s.more ? "wo.another" : s.no ? "fj_c.no.t" : mine.length ? "fj_c.own.t" : "fj_c.pick.t"))}</h2><p>${esc(s.more ? tr("wo.anothersub") : s.no ? tr("fj_c.no.sub") : tr(mine.length ? "fj_c.own.sub" : "fj_c.pick.sub", { n: lib.toLocaleString() }))}</p>${mine.length ? fjOwnHtml(mine) : homeStoriesHtml()}${s.no ? `<p><a href="#/reel/${esc(r.slug)}">${esc(tr("fj_c.no.see"))} ›</a></p>` : ""}${s.more ? `<p><button type="button" class="linkbtn" data-wohome="1" data-kind="quiet">‹ ${esc(tr("wo.back"))}</button></p>` : ""}`,
     read: () => `<h2>${esc(tr(s.copy ? "fj_c.copy.t" : s.open ? "hm.try.busy" : "fj_c.read.t"))}</h2>${bar}<p class="fj-line" role="status">${job?.of ? `${job.done || 0} / ${job.of}` : ""}</p><p class="meta">${esc(tr(s.open ? "hm.try.sub" : "fj_c.read.sub"))}</p>${strip}`,
     make: () => `<h2>${esc(tr("fj_c.make.t"))}</h2>${r ? `<p class="fj-name" lang="ja">${esc(reelName(r.slug))}</p>` : ""}${bar}<p class="fj-line" role="status"><b>${esc(fjStage(job))}</b> · ${esc(left)}</p><p class="meta">${esc(tr(r ? "fj_c.make.sub" : "fj_c.make.hold"))}</p>${strip}`,
     ready: () => `<h2>${esc(tr(s.next ? "fj_c.ready.t2" : "fj_c.ready.t"))}</h2><p>${esc(tr("fj_c.ready.sub", { s: Math.round(r.seconds || 0), n: r.clips || 0 }))}</p><div class="row wrap"><a class="btn primary big" href="#/review" data-fjwatch="${esc(r.slug)}" data-kind="open">${ico("play", "sm")}${esc(tr("fj_c.ready.go"))}</a></div>`,
     fail: () => `<h2>${esc(tr("fj_c.fail.t"))}</h2><p>${esc(job.cause ? job.cause[lang === "ja" ? 1 : 0] : plainFail((job.lines || []).filter(Boolean).slice(-1)[0]))}</p><div class="row wrap"><button type="button" class="primary big" data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${esc(tr("fj_c.fail.go"))}</button><a class="btn" href="#/making" data-kind="open">${esc(tr("fj_c.fail.more"))}</a></div>`,
     ok: () => (inSample() ? `<h2>${esc(tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sample"))}</p><div class="row wrap">${wsView.pinned ? "" : `<button type="button" class="primary big" id="hmTryBack" data-kind="open">${esc(tr("hm.try.back"))}</button>`}${phone.replace("primary big", "")}</div>`
-      : `<h2>${esc(s.later ? tr("phr.next", { t: reelName(r.slug) }) : tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sub"))}</p><div class="fj-ways">${phone}<button type="button" class="big" data-phhere="${esc(r?.slug || "")}" data-kind="open">${ico("send", "sm")}${esc(tr("phr.btn"))}</button></div><div class="row wrap"><button type="button" data-fjposted="${esc(r?.slug || "")}" data-kind="do">${ico("check", "sm")}${esc(tr("fj_c.posted"))}</button><a class="btn" href="#/accounts" data-kind="bring">${ico("link", "sm")}${esc(tr("phr.auto"))}</a><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.ok.more"))}</a></div>`),
+      : `<h2>${esc(s.later ? tr("phr.next", { t: reelName(r.slug) }) : tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sub"))}</p><div class="fj-ways">${phone}<button type="button" class="big" data-phhere="${esc(r?.slug || "")}" data-kind="open">${ico("send", "sm")}${esc(tr("phr.btn"))}</button></div><div class="row wrap"><button type="button" data-fjposted="${esc(r?.slug || "")}" data-kind="do">${ico("check", "sm")}${esc(tr("fj_c.posted"))}</button><a class="btn" href="#/accounts" data-kind="bring">${ico("link", "sm")}${esc(tr("phr.auto"))}</a><button type="button" data-fjmore="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.ok.more"))}</button></div>`),
   }[at]();
   return `<section class="fj panel at-${at}" aria-label="${esc(tr("fj_c.aria"))}">${steps}<div class="fj-main"><div class="fj-pic${["make", "pick"].includes(at) ? " making" : ""}" ${pic} aria-hidden="true">${at === "ready" ? ico("play") : show || (at === "read" || !pic ? ico("film") : "")}</div><div class="fj-say">${say}</div></div></section>`;
 }
@@ -130,7 +137,7 @@ document.addEventListener("click", (e) => {
   if (net) {
     net.disabled = true;
     post("/api/posts/plan", { slug: net.dataset.slug, network: net.dataset.fjnet, at: zonedIso(wallOf(Date.now())) }).then((x) => post("/api/posts/done", { id: x.id, url: "" })).then(loadPosting).then(() => {
-      document.getElementById("fpBox")?.close(); toast(`${ico("check", "sm")} ${esc(tr("fj_c.posted.ok", { n: NET_NAME[net.dataset.fjnet] || net.dataset.fjnet }))}`, 5000); renderHome(true);
+      document.getElementById("fpBox")?.close(); shAsk(); toast(`${ico("check", "sm")} ${esc(tr("fj_c.posted.ok", { n: NET_NAME[net.dataset.fjnet] || net.dataset.fjnet }))}`, 5000); renderHome(true);
     }, (err) => { net.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); });
     return;
   }
