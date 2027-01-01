@@ -2,6 +2,49 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.71.0 (2027-01-01)
+
+### Added
+- **Post from this computer, with nothing connected.** Beside *Send to my phone* on an approved reel: pick the app, and one press saves the video, copies the words and opens its upload page. For YouTube the title and the description are copied one after the other. While no account is connected, every reel you approve gets this, not only the first.
+- **On Windows, setup is one window with one button.** Press *Set it up* and leave it: it asks nothing, says how far it is, and opens the studio when it is done. If something stops, it says why in plain words, and *Try again* carries on from there. Opened inside the zip, it tells you to unpack the folder first.
+- **Photo posts on your Facebook Page and on Bluesky**, as one post with every slide, now or at a booked time, each slide with its alt text (Make › Photo posts). For AI agents: `book_photo_set`, for a set a person approved.
+- **Your bookings in your own calendar app.** Post › *In my calendar* makes a private address that a calendar app reads by itself, or a file to import. It holds titles, networks and times, and you can end it.
+- **Will it post?** The post panel compares a video and its text with the limits on each network's own pages, names the page and the day it was read, and the question before a post names the account. It tells you and never stops you.
+- **A reel's cut for another editor**, as an OpenTimelineIO file (the reel's Files tab). Tried with OpenTimelineIO itself, not yet in DaVinci Resolve or Premiere.
+- **Ideas from your own footage** (Learn › Look things up): this week in an earlier year, and good shots never posted. Free, no key needed.
+- **The owner's note**, a new genre: a few words of your own in handwriting over slow shots. It says your lines as you wrote them.
+- **The place's own sound.** New reels keep a quiet, even stretch of it under the cuts, so the sound jumps less. *Place sound* in the editor switches it on or off. A reel whose clips have no even stretch gets none. A clip far louder than the others, such as a fire close to the phone, is turned down towards them.
+- **A reel's Instagram Story can start with its cover and end on its last picture.** Tick *Three parts* when you book it; it is off by default, for reels of 54 seconds at most.
+- **Other sizes for a photo set:** 3:4 for Xiaohongshu, or its plain photos at 3:2, as a zip.
+- **[A comparison](docs/compare.md)** with Postiz and OpusClip, and when each of them is the better choice.
+
+### Changed
+- **The approved folder holds each video once.** A network's folder there has its cover and words, and `README.txt` says which video each network gets. On Google Drive every copy is a whole file: 295 GB for 91 GB of videos in our own studio.
+- **New reels move less.** At most one shot in three pushes in, and only where the picture stands still. Lines come in on a note of the music when one is close to the cut. Reels made before keep their look.
+- **New reels prefer to cut on a movement**, or just as it settles.
+- **Photo posts lean towards the looks whose Stories reached more people**, keep every look in the mix, and say why a look was picked.
+- **Learning counts the 15 posts on the network it steers by**, and a try can now be a headline pattern or a length, not only a look.
+
+### Fixed
+- **The Videos page waits for the list of posts** before it counts what is approved, booked and posted.
+- **Your first video starts where you pressed.** Make reels flashed past for a second and a half before Today came back.
+- **Cuts sit on the beat again in reels whose music begins with a quiet moment.** The cuts were counted from the start of the file, and the music was played from its first sound.
+- **The setup chat no longer opens over your work.** Whoever added videos or went on to another page in the first seconds found it over that page.
+- **From my phone and Send to my phone work in two studios at once.** The second one showed a QR code that led nowhere.
+- *Use as cover* reaches every network that gets an explainer's tall file, and Review counts an explainer's scenes.
+- Google Photos can be connected in a studio on another port.
+- The setup's downloads carry on where they stopped, instead of from the start.
+- On a phone, the open tab stays in view when the numbers beside the tabs arrive, and Words gives its empty column back to the words.
+- The self-hosting page says correctly which networks a server can post to. The guides say what 0.70.0 does.
+- **Lazycow works when your Windows user name has Japanese or accented letters in it.** With a name like 健二 or Zoë every clip stayed unread, and no reel could be made; with one like O'Brien the colour looks and the steadying failed. Clips that were left aside for this reason are looked at again by themselves.
+- **`npx lazycow install` works from PowerShell 7.** The setup stopped at its first download there, with “Get-FileHash is not recognized”.
+- **Pictures show again when a folder has an apostrophe in its name**, such as “Mom's cafe”.
+- **After your first post by hand, Today says that your reel is out**, and no longer “Nothing is booked yet”.
+- **“You can close this page” is said only when it is true.** While the studio was still taking the order for a first video, closing the page lost it.
+- **With one to three clips, Today asks for the missing ones** instead of offering a video that could not be made, and when a video cannot be made, the reason is brought into view.
+- **A story is told in its order.** The lines of an idea such as “A day here” could come mixed, with the evening before the morning.
+- **Photo posts no longer carry a camping tag for every business.** The words for Bluesky had one written in, and the Instagram text could name one place's arrival days. Sets made before are cleaned too.
+
 ## 0.70.0 (2027-01-01)
 
 ### Added

@@ -114,7 +114,12 @@ Cafe Kumo (`examples/cafe-kumo`) with Kichijoji (吉祥寺) as its home place.
 
 - `items[].kind`: `web` | `news`; `date` is the news date as Firecrawl writes it ("3 days ago") or `null` for web.
 - `keywords` leave out the topic's own words; they need ≥ 2 pages.
-- `angles` (3–5): `from` is `ai` (OpenRouter) or `template`. Each cites only URLs from `items`. `guard` lists fact-guard
+- `angles`, 3–5 from the web: `from` is `ai` (OpenRouter) or `template`. Each cites only URLs from `items`. After them, up to
+  two from the studio's own footage, `from: "own"`, with no AI: `kind: "last-year"` (filmed within 3 days of this date in the
+  nearest earlier year with footage) and `kind: "never"` (usable footage, in the better half by look, that no post or photo
+  set shows; a clip that looks like a shown one counts as shown). They have `footage: [{id, file, day, thumb}]`, `titleJa` and
+  `whyJa`, and no `sources`. `{ "own": true }` returns only these: no search, no key, no credits.
+  `guard` lists fact-guard `guard` lists fact-guard
   hits in the angle's own words (prices, banned phrases): show them as a warning.
 
 ## POST /api/research/site-check — the website against our facts

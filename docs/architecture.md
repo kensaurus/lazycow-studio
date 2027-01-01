@@ -326,7 +326,7 @@ What you lose without keys, and what happens instead:
 | AI reviewer, hook and look scores | Not available, unless [your own vision model](#use-your-own-llm) is set: it reviews still frames (no sound, no motion) and the review is marked partial. Without either, reel scores (`/api/perf/scores`) leave those parts out and say the score is partial. |
 | A better version of a booked reel | Still made; a person judges it instead of the reviewer. |
 | Suggested new lines | Refused with a message, unless [your own model](#use-your-own-llm) is set. Write and approve lines yourself on the Words page. |
-| Post angles in Ideas | Fixed templates, or [your own model](#use-your-own-llm). (Ideas itself needs a Firecrawl key.) |
+| Post angles in Ideas | Fixed templates, or [your own model](#use-your-own-llm). (The web search needs a Firecrawl key; ideas from your own footage need nothing.) |
 | Long-video titles from pictures, caption check | CLIP-based names stay; the result says the captions were not checked. A local vision model ([your own model](#use-your-own-llm)) does this offline. |
 | Music for a reel or a long video | Free CC0 and public-domain tracks from Openverse (no key, but a web search). |
 | Sharpen, slow motion, living photo, sound for silent shots, voice, headline behind the subject | Not available. |

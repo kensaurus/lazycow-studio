@@ -23,7 +23,7 @@ const DAILY_KEYS = ["id", "from", "label", "on", "seconds", "hour", "crop", "tri
 
 /** @param {Record<string, any>} use */
 export function footageRoutes(use) {
-  const { WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView,
+  const { PORT, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView,
     jobs, folderArg, writeEvent, jobView, daily, manifestOf, reviewRows, send, allowed, body } = use;
   /** The library: a search, or the newest clips. Every page asks for the second when it opens (1 s, 200 KB): one minute's
    *  answer is shared, and any write or finished job forgets it. */
@@ -86,7 +86,7 @@ export function footageRoutes(use) {
     if (req.method === "POST" && url.pathname === "/api/intake/drop") {
       const b = await body(req);
       if (b.open === false) return send(res, 200, { drop: closeDrop() });
-      try { return send(res, 200, { drop: openDrop({ hours: b.hours, inbox: COLLECT_INBOX, place: WORKSPACE, onFiles: () => { startWatch("collected footage"); writeEvent("collect", dropState()); } }) }); }
+      try { return send(res, 200, { drop: await openDrop({ hours: b.hours, inbox: COLLECT_INBOX, place: WORKSPACE, onFiles: () => { startWatch("collected footage"); writeEvent("collect", dropState()); } }) }); }
       catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
     /* Files dragged from this computer onto the studio page: saved to the collected-footage inbox (a folder per day),
@@ -125,7 +125,7 @@ export function footageRoutes(use) {
       if (!allowed(file) || !existsSync(file)) return send(res, 404, { error: "The video file is missing; press Prepare files again." });
       const name = channelsView().channels.find((c) => c.id === own)?.name || net;
       const words = ch ? String(ch.post || "") : (m.beats || []).filter((x) => x.kind !== "end").map((x) => String(x.ja || "").replace(/\s*\n\s*/g, /[\u3000-\u9fff]/.test(x.ja) ? "" : " ")).join("\n");
-      try { return send(res, 200, openPickup({ file, title: headlineOf(m, own) || slug, text: net ? words.replace(/utm_source=[a-z-]+/g, `utm_source=${net}`) : words, network: name })); }
+      try { return send(res, 200, await openPickup({ file, title: headlineOf(m, own) || slug, text: net ? words.replace(/utm_source=[a-z-]+/g, `utm_source=${net}`) : words, network: name })); }
       catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
     if (req.method === "GET" && url.pathname === "/api/intake/qr") {
@@ -217,7 +217,7 @@ export function footageRoutes(use) {
       return send(res, 200, importing() ? { ...g, ask: [] } : g);  // asked when all of it is here, not half way
     }
     if (req.method === "GET" && url.pathname === "/api/gphotos/connect") {
-      const { url: to } = await pyResult(["gphotos", "auth-url"]);
+      const { url: to } = await pyResult(["gphotos", "auth-url", "--port", String(PORT)]);
       res.writeHead(302, { location: to });
       return res.end();
     }

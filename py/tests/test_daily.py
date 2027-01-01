@@ -253,14 +253,14 @@ def test_an_approved_line_is_used_only_when_the_film_shows_what_it_is_about(data
 
 
 def test_the_second_file_comes_in_over_the_same_moments(tmp_path):
-    """The two files are cut from one film: at the join both show the same frames (src/Story.tsx lays the next shot over the last FADE frames)."""
-    import re
+    """The two files are cut from one film: at the join both show the same frames (src/Story.tsx lays the next shot over the last frames: shared/looks.json "overlap")."""
+    import json
     import subprocess
 
     from studio.config import ROOT, ffmpeg_bin
 
 
-    assert int(re.search(r"^const FADE = (\d+);", (ROOT / "src" / "Story.tsx").read_text(encoding="utf-8"), re.M)[1]) == daily.JOIN
+    assert json.loads((ROOT / "shared" / "looks.json").read_text(encoding="utf-8"))["overlap"]["other"] == daily.JOIN
     import cv2
 
     files = []

@@ -18,7 +18,7 @@ From the download to one reel: a short, upright video for the phone. About ten m
 3. Windows may say "Windows protected your PC", because it has not seen this file before. Press
    **More info**, then **Run anyway**. The code is open, if you want to read it first.
    On a Mac, the first time: open **System Settings › Privacy & Security** and press **Open Anyway**.
-4. A window full of writing opens. That is normal. Press Enter at each question to take the suggestion. Setup downloads about 1.3 GB and opens the studio in your browser.
+4. Press **Set it up**. Setup downloads about 1.3 GB, asks nothing, and opens the studio. (Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question to take the suggestion.)
 5. A blank page asks what you do. Write one sentence, look at what it will set, and press **Set it up**. Or press **Skip** and do it later. [What to write](use-cases.md)
 
 ![Settings › Overview: a card for each thing the studio needs, with what is set and what is left](img/pages/setup.gif)
@@ -71,8 +71,10 @@ Nothing has been posted. Approving only says that the reel may go out.
 [Watch how](https://kensaur.us/lazycow/guide/#post)
 
 - **The quick way:** press **Send to my phone** and point the phone's camera at the square. Post it from your phone, with the words the studio wrote.
-- **The way that keeps going:** on YouTube and Facebook, the studio posts for you. Connect the account once in **Settings › Accounts**; the page
-  shows each step, and YouTube takes about ten minutes. For Instagram, TikTok and the others it gets the video and the words ready, and you
+- **Without the phone:** press **Post from this computer** and pick the app. One press saves the video, copies the words and opens its upload page.
+  Nothing has to be connected, and every reel you approve gets these two buttons.
+- **The way that keeps going:** on YouTube, Facebook, Instagram Stories, Bluesky and Mastodon, the studio posts for you. Connect the account once in **Settings › Accounts**; the page
+  shows each step, and YouTube takes about ten minutes. For TikTok, the Instagram feed and the others it gets the video and the words ready, and you
   press the last button. From then on, each reel you approve gets a day and a time: at most one a day, and five a week, on each network. Leave the computer on at posting times.
 
 ## If it stops

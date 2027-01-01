@@ -198,3 +198,19 @@ def test_a_second_try_starts_from_the_sound_before_any_encode(tmp_path):
     trim_loudness(hot, before["lufs"], lossless=flat)
     assert abs(_measure(hot)["lufs"] - other["lufs"]) < 0.6, "the sound is the lossless one"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["flat.wav", "hot.mp4"]
+
+
+def test_cuts_are_fitted_to_the_track_as_the_mix_plays_it(monkeypatch):
+    """The mix skips the quiet at the top of a track, so the beats the cuts aim for are counted from there too."""
+    from studio import assemble, sound
+
+    seen = {}
+    monkeypatch.setattr(sound, "track_beats", lambda f: [0.5, 1.0, 1.5, 2.0, 2.5, 3.0])
+    monkeypatch.setattr(sound, "track_energy", lambda f: {"energy": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], "downbeats": [0.5, 2.5]})
+    monkeypatch.setattr(sound, "fit_cuts", lambda beats, n, **kw: seen.update(beats=beats, **kw))
+    shape = {"mood": "calm", "arc": "even"}
+    assemble._on_the_beat({}, [{}] * 3, music={"file": "x.mp3", "lead": 1.2}, shape=shape)
+    assert seen["beats"] == [0.3, 0.8, 1.3, 1.8]
+    assert seen["energy"] == [0.3, 0.4, 0.5, 0.6] and seen["downbeats"] == [1.3]
+    assemble._on_the_beat({}, [{}] * 3, music={"file": "x.mp3", "lead": 0.0}, shape=shape)
+    assert seen["beats"][0] == 0.5 and len(seen["energy"]) == 6

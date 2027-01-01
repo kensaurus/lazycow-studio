@@ -141,13 +141,37 @@ def test_approve_can_leave_the_copy_for_later(tmp_path, monkeypatch):
     status = lambda: ra._row("story-unit-ready")["status"]  # noqa: E731
     folder = approve("story-unit-ready", copy=False)
     assert status() == "approved" and not folder.exists()
-    assert ra.copy_ready("story-unit-ready") == folder and (folder / "x" / "reel.mp4").read_bytes() == b"video"
+    assert ra.copy_ready("story-unit-ready") == folder and (folder / "reel.mp4").read_bytes() == b"video"
     with connect() as con:
         con.execute("UPDATE drafts SET status = 'rendered' WHERE slug = 'story-unit-ready'")
-    monkeypatch.setattr(ra.shutil, "copytree", lambda *a, **k: (_ for _ in ()).throw(OSError("Drive is full")))
+    monkeypatch.setattr(ra.shutil, "copy2", lambda *a, **k: (_ for _ in ()).throw(OSError("Drive is full")))
     with pytest.raises(OSError):
         approve("story-unit-ready")
     assert status() == "rendered", "with the copy inside the approval, a failed copy still stops it"
+
+
+def test_the_ready_folder_holds_each_video_once(tmp_path):
+    """Google Drive has no links: a 175 MB video for 12 networks took 2 GB there (1 Jan 2027)."""
+    from studio import review_actions as ra
+
+    drafts, folder = tmp_path / "drafts", tmp_path / "ready"
+    for net, name, data in (("x", "r_1080x1920.mp4", b"tall"), ("tiktok", "r_1080x1920.mp4", b"tall"), ("facebook", "r_1080x1350.mp4", b"feed"),
+                            ("old", "r_1080x1920.mp4", b"another")):
+        (drafts / net).mkdir(parents=True, exist_ok=True)
+        (drafts / net / name).write_bytes(data)
+        (drafts / net / "post.txt").write_text(f"words for {net}", encoding="utf-8")
+    (drafts / "x" / "r.old-1.mp4").write_bytes(b"gone")
+    (folder / "tiktok").mkdir(parents=True)
+    (folder / "tiktok" / "r_1080x1920.mp4").write_bytes(b"approved this morning, on 0.70.0")
+    (folder / "tiktok" / "mine.mp4").write_bytes(b"put there by the person")
+    ra._ready_copy(drafts, folder)
+    assert (folder / "tiktok" / "mine.mp4").is_file(), "only the studio's own older copy goes"
+    videos = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*.mp4") if p.name != "mine.mp4")
+    assert len(videos) == 3 and {(folder / v).read_bytes() for v in videos} == {b"tall", b"feed", b"another"}, videos
+    assert "r_1080x1350.mp4" in videos and "r_1080x1920.mp4" in videos
+    assert all((folder / n / "post.txt").read_text(encoding="utf-8") == f"words for {n}" for n in ("x", "tiktok", "facebook", "old"))
+    lines = dict(l.split(": ") for l in (folder / "README.txt").read_text(encoding="utf-8").splitlines() if ": " in l)
+    assert lines["facebook"] == "r_1080x1350.mp4" and {(folder / lines[n]).read_bytes() for n in ("x", "tiktok")} == {b"tall"}
 
 
 def test_a_yes_or_a_no_is_taken_back_until_a_booking_used_it(tmp_path):

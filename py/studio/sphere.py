@@ -40,6 +40,7 @@ import math
 import re
 from pathlib import Path
 
+from studio.formats import filter_path
 from studio.media import only_footage
 
 PHOTO_360 = {".insp"}       # Insta360 photos: already stitched equirect JPEGs
@@ -618,11 +619,6 @@ def whip_blur(seconds: float, out_w: int, head: str | None, tail: str | None, fp
         steps.append(f"avgblur=sizeX={light}:sizeY=1:enable='between(t,{a:.4f},{b:.4f})'")
         steps.append(f"avgblur=sizeX={heavy}:sizeY=1:enable='between(t,{c:.4f},{e:.4f})'")
     return steps
-
-
-def filter_path(path: Path) -> str:
-    """A path as an ffmpeg filter option value (forward slashes, drive colon escaped)."""
-    return str(path).replace("\\", "/").replace(":", "\\:")
 
 
 def chain(move: str, seconds: float, size: tuple[int, int], script_path: Path, direction: int = 1, yaw0: float = 0.0, fps: int = 30,

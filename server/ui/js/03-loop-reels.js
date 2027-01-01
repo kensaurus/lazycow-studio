@@ -22,6 +22,9 @@ function lpaLoad(force) {
   ]).finally(() => { LPA.busy = false; LPA.failed = !LPA.loop; draw(); });
 }
 const lpaNeed = () => perfView?.needed || 15;
+/* Posts measured on the network that steers new reels (studio.learn steering): what the wait for 15 counts. */
+const lpaSteered = () => perfView?.steer?.measured ?? lpaMeasured();
+const lpaOn = () => (perfView?.steer?.name ? (lang === "ja" ? `${perfView.steer.name}で` : ` on ${perfView.steer.name}`) : "");
 const lpaMeasured = () => (typeof perfView?.measured === "number" ? perfView.measured : null);
 const lpaExplore = () => LPA.loop?.learn?.explore ?? 30;
 // WEEKLY VIEWS: Track B's weekViews() (one definition for Today and Results, BL-108): shown here, never summed again.
@@ -59,16 +62,16 @@ const lpaSortThemes = (entries) => entries.map((e, i) => ({ e, i, r: lpaThemeRes
    there the default is a switch on this line (the same POST /api/autopost as Workflow's), not a link to a hidden page. */
 let autoLearned = null;
 function lpaLearnedNow() {
-  const m = lpaMeasured();
+  const m = lpaSteered();
   if (m == null || m < lpaNeed()) return undefined;  // not enough to learn from: the setting decides (random either way)
   return autoLearned ?? (LPA.loop?.learn?.steer !== false);
 }
 function lpaUseHtml() {
   lpaLoad();
-  const m = lpaMeasured(), need = lpaNeed(), ready = m != null && m >= need, on = !!lpaLearnedNow();
+  const m = lpaSteered(), need = lpaNeed(), ready = m != null && m >= need, on = !!lpaLearnedNow();
   if (m == null || (!ready && uiLevel === "simple")) return "";  // nothing to learn from yet: simple mode does not say so
   return `<div class="lpa-use"><label class="${ready ? "" : "dis"}" title="${esc(tr("lpa_a.use.tip"))}"><input type="checkbox" id="lpaUse" ${on ? "checked" : ""} ${ready ? "" : "disabled"}> ${esc(tr("lpa_a.use"))}</label>
-    <span class="meta">${esc(ready ? tr(learnProven() ? "lpa_a.use.n" : "t43_use.none", { m, x: lpaExplore() }) : tr("lpa_a.use.wait", { need, m }))}${lpaDefaultHtml()}</span></div>`;
+    <span class="meta">${esc(ready ? tr(learnProven() ? "lpa_a.use.n" : "t43_use.none", { m, x: lpaExplore() }) : tr("lpa_a.use.wait", { need, m, on: lpaOn() }))}${lpaDefaultHtml()}</span></div>`;
 }
 function lpaDefaultHtml() {
   if (ftShown("workflow")) return ` · <a href="#/workflow" data-lpafold="1">${esc(tr("lpa_a.use.how"))}</a>`;

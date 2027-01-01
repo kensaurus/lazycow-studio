@@ -1,8 +1,8 @@
 """
 FILE: py/studio/genres.py
 PURPOSE: Genre presets any project can use (BL-195, shared/genre-presets.json): a common myth, before you come, which
-         one?, just the sound (no music), one take. Each is a starter theme in neutral words plus what the genre sets
-         on every reel made from it (cut, music off, look, recipe, kicker).
+         one?, just the sound (no music), one take, the owner's note. Each is a starter theme in neutral words plus what the genre sets
+         on every reel made from it (cut, music off, look, recipe, letters, kicker).
 OVERVIEW: apply() saves a preset as the project's own theme through the theme editor's own check (assemble.save_theme:
           words, shots, the copy guard) and keeps its make settings beside it in <data>/theme-genres.json, because the
           editor's theme holds only words and shots. defaults(key) reads them back; service._autopilot and the single
@@ -19,6 +19,7 @@ from studio.config import DATA, ROOT
 PRESETS = ROOT / "shared" / "genre-presets.json"
 GENRE_FILE = DATA / "theme-genres.json"
 CUTS = ("short", "long", "walk", "take")  # service.CUTS
+LETTERS = ("typeKit", "palette", "motion")  # of studio.typekits.FIELDS: what a genre may set (the owner's note is handwritten)
 
 
 def presets() -> list[dict]:
@@ -44,6 +45,7 @@ def editor_theme(p: dict, lang: str = "en") -> dict:
 def make_settings(p: dict) -> dict:
     """What the genre sets on each reel (known values only)."""
     from studio.staging import LOOKS, RECIPES
+    from studio.typekits import FIELDS, table
 
     m = p.get("make") or {}
     out: dict = {"preset": p["id"]}
@@ -55,6 +57,11 @@ def make_settings(p: dict) -> dict:
         out["look"] = m["look"]
     if m.get("recipe") in RECIPES:
         out["recipe"] = m["recipe"]
+    for f in LETTERS:
+        if m.get(f) in [r["id"] for r in table()[FIELDS[f]]]:
+            out[f] = m[f]
+    if m.get("words") == "own":
+        out["words"] = "theme"
     k = m.get("kicker")
     if isinstance(k, dict) and k.get("ja") and k.get("en"):
         out["kicker"] = {"ja": k["ja"], "en": k["en"]}
@@ -117,6 +124,14 @@ def apply(pid: str, key: str | None = None, lang: str = "en") -> dict:
     return {"key": key, "theme": saved, "genre": data[key]}
 
 
+def words_for(key: str) -> str:
+    """Whose words a reel of this theme says (assemble's `words`): the theme's own, as written, for a genre that is somebody's
+    own words (the owner's note); otherwise fresh ones from the approved bank."""
+    g = defaults(key)
+    own = g.get("words") or make_settings(preset(g.get("preset") or "") or {"id": ""}).get("words")  # a theme made before 0.71 has no `words`
+    return "theme" if own == "theme" else "fresh"
+
+
 def cut_for(key: str, cut: str) -> str:
     """The cut a reel of this theme is made in: the genre's (one take) when the run asked for the default short cut or
     left it to be drawn ("auto", studio.premise)."""
@@ -125,14 +140,14 @@ def cut_for(key: str, cut: str) -> str:
 
 
 def apply_make(project: dict, key: str) -> list[str]:
-    """Set the genre's music, look, recipe and kicker on a reel just made from theme key. Returns what it set."""
+    """Set the genre's music, look, recipe, letters and kicker on a reel just made from theme key. Returns what it set."""
     g = defaults(key)
     done = []
     if g.get("music") == "off":
         project["music"] = "off"
         project["sfx"] = False
         done.append("music off")
-    for k in ("look", "recipe", "kicker"):
+    for k in ("look", "recipe", *LETTERS, "kicker"):
         if k in g:
             project[k] = g[k]
             done.append(k)

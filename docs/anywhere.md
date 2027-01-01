@@ -19,6 +19,7 @@ The computer has to be on. **Turn off** closes the way in at once. **Remove** pu
 | The door (`server/door.mjs`) | A second listener on `127.0.0.1` (the studio's port + 20). Everything from outside comes through it, and it lets in only paired devices |
 | The code | 8 characters, 10 minutes, one use, closed to whoever sent 10 wrong ones. The QR code carries it after `#`, which no server or log sees |
 | A device | A random 256-bit secret in a `__Host-` cookie (HTTPS only, not readable by scripts). The computer keeps only its SHA-256, in `STUDIO_HOME/anywhere.json`. 90 days without a visit end it |
+| A calendar address | A paired device can make one (**Post › In my calendar**). A calendar app has no cookie, so its key stands in the address. It reads titles, networks and times, and ends with its device |
 | Only at the computer | Turning it on or off, adding a device, removing another one, and connecting a channel. A lost phone cannot let anyone in |
 
 A paired device can do what you can do in the studio, so remove a lost phone.

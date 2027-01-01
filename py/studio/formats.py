@@ -221,3 +221,9 @@ def problem(out: Path, seconds: float, source_light: float | None) -> str | None
     if (source_light is None or source_light <= 0.85) and sum(frames) / len(frames) > WHITE:
         return "came out white"
     return None
+
+
+def filter_path(path: Path | str) -> str:
+    """A path to stand between '…' in an ffmpeg filter: forward slashes, the drive's colon and an apostrophe escaped
+    (C:/Users/O'Brien). ffmpeg reads the value twice, so the apostrophe closes the quotes, comes escaped twice, and opens them."""
+    return str(path).replace("\\", "/").replace(":", "\\:").replace("'", r"'\\\''")

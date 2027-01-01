@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -286,7 +287,12 @@ def _refuse_twice(slug: str, net: str, when: datetime | None, post_id: int | Non
             raise ValueError(f"{slug} went out on {networks.name(net)} {max(1, round((_now() - at).total_seconds() / 60))} minutes ago (booking {r['id']}): it is not posted twice")
 
 
-def publish(slug: str, net: str, at: str | None = None, post_id: int | None = None) -> dict:
+def publish(slug: str, net: str, at: str | None = None, post_id: int | None = None, three: bool | None = None) -> dict:
+    """three: an Instagram Story in three parts (studio.story_three); None = as its row says, off for a new one."""
+    from studio import story_three
+
+    if three and net != "instagram-story":
+        raise ValueError("three parts are for an Instagram Story only")
     assert_approved(slug)
     mod = _module(net)
     st = mod.status()
@@ -297,20 +303,30 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
     chosen = net == "instagram-story" and (later or not post_id)  # a person's own, not a waiting row whose time has come
     _refuse_twice(slug, net, when if later else None, post_id)
     video, text = file_for(slug, net)  # fail early, before anything is queued
+    if three is None and net == "instagram-story" and post_id:
+        three = any(r["id"] == int(post_id) and r["parts"] == 3 for r in posting.posts())
+    if three:
+        story_three.check(video)
     if later and not mod.can_schedule:
         if chosen:
             _refuse_second(slug, when, post_id)
         if post_id:
             posting.retire(post_id)  # a missed post stays as history; a planned or failed one is replaced
         pid = posting.queue(slug, net, when.isoformat(timespec="minutes"), note=posting.CHOSEN if chosen else "")
+        if three:
+            posting.set_parts(pid, True)
         back = _give_way(posting.posts()) if chosen else []
         return {"id": pid, "status": "queued", "at": when.isoformat(timespec="minutes"), "network": net, "slug": slug, **({"instead_of": back} if back else {})}
     if not post_id:
         post_id = posting.record(slug, net, "queued", (when if later else _now()).isoformat(timespec="minutes"), note=posting.CHOSEN if chosen else "")
+    if net == "instagram-story":
+        posting.set_parts(post_id, bool(three))
     from studio.connectors.kit import Unsure
 
     try:
-        with sending(post_id, mod.NAME):
+        with sending(post_id, mod.NAME), tempfile.TemporaryDirectory(prefix="story-") as tmp:
+            if three:
+                video = story_three.build(video, Path(tmp) / f"{slug}_story.mp4")  # from the reel's files of this moment
             extra = {"job": _job(slug, net, post_id)} if getattr(mod, "WANTS_JOB", False) is True else {}
             out = mod.post(video, text, when if later else None, **extra)
     except AlreadySending:
@@ -579,7 +595,7 @@ def _run_due() -> list[dict]:
         if retry and retry[1] and retry[1] > now:
             continue  # its next try is not yet due
         try:
-            if row["network"] == "photo-story":  # a photo post's Story (studio.stills), not a reel
+            if networks.photo_of(row["network"]):  # a photo post (studio.stills), not a reel
                 from studio import stills
 
                 results.append(stills.send_due(row))

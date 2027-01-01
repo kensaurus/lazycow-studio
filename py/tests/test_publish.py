@@ -602,3 +602,31 @@ def test_a_cover_keeps_the_sides_of_a_wide_frame():
     assert "overlay" not in cover_filter((1920, 1080), (1280, 720)), "the same shape is only scaled"
     assert "overlay" not in cover_filter((1080, 1920), (1080, 1350)), "a tall frame loses top and bottom, never its sides"
     assert "overlay" not in cover_filter((0, 0), (1200, 900)), "an unreadable size falls back to fill and crop"
+
+
+def test_use_as_cover_reaches_every_network_of_a_film_made_tall_only(tmp_path, monkeypatch):
+    """BL-162: an explainer has the 9:16 master alone, so the networks whose first file is 16:9 (X, Bluesky) kept their old cover."""
+    import json
+
+    from studio import projects, reels
+
+    out, drafts = tmp_path / "renders" / "story-ex-a", tmp_path / "drafts"
+    out.mkdir(parents=True)
+    (out / "ex-a_9x16.mp4").write_bytes(b"film")
+    (out / "manifest.json").write_text(json.dumps({"durationSec": 20}), encoding="utf-8")
+    wide = [c for c, s in reels.CHANNELS.items() if s["files"][0]["aspect"] == "16x9"]
+    tall = [c for c, s in reels.CHANNELS.items() if s["files"][0]["aspect"] == "9x16"]
+    assert wide and tall
+    for c in (wide[0], tall[0]):
+        (drafts / "ex-a" / c).mkdir(parents=True)
+        (drafts / "ex-a" / c / "cover_1x1.jpg").write_bytes(b"old")
+    cuts = []
+    monkeypatch.setattr(reels, "DATA", tmp_path)
+    monkeypatch.setattr(reels, "DRAFTS", drafts)
+    monkeypatch.setattr(reels, "_cover", lambda src, t, dest, size=None: (cuts.append((src.name, dest.parent.name)), dest.write_bytes(b"new"))[0])
+    monkeypatch.setattr(projects, "load", lambda slug: None)
+    assert set(reels.set_cover("ex-a", 3.0)["channels"]) == {wide[0], tall[0]}
+    assert ("ex-a_9x16.mp4", wide[0]) in cuts and not (drafts / "ex-a" / wide[0] / "cover_1x1.jpg").exists()
+    (out / "ex-a_16x9.mp4").write_bytes(b"wide")  # a reel with a wide master still takes its wide covers from it
+    reels.set_cover("ex-a", 3.0)
+    assert ("ex-a_16x9.mp4", wide[0]) in cuts

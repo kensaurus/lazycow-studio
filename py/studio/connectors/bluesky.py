@@ -1,6 +1,6 @@
 """
 FILE: py/studio/connectors/bluesky.py
-PURPOSE: Post a finished reel to Bluesky as a video post, with clickable links and hashtags.
+PURPOSE: Post a finished reel to Bluesky as a video post, or a photo post's pictures, with clickable links and hashtags.
 OVERVIEW: Two ways in. "Sign in with Bluesky" (bluesky_oauth.py: Bluesky's own sign-in page,
           a session that lasts two weeks) or the other way, a handle and an app password (never
           the account password), which never runs out. Either is stored encrypted with the
@@ -34,6 +34,10 @@ TECHNICAL DETAILS (read 2026-11-08):
   Limits: post text 300 graphemes and 3000 UTF-8 bytes (app.bsky.feed.post); video up to 300 MB
   (app.bsky.embed.video); the account email must be verified and there is a daily video quota.
   Facets (app.bsky.richtext.facet) index UTF-8 byte offsets, end exclusive.
+  Pictures (lexicons read 2027-01-01): each goes up with POST <pds>/xrpc/com.atproto.repo.uploadBlob (the file, its type)
+    -> {blob}, then into the record's embed. Up to 4: app.bsky.embed.images {images: [{image, alt, aspectRatio}]}. 5 or more:
+    app.bsky.embed.gallery {items: [{$type: "app.bsky.embed.gallery#image", image, alt, aspectRatio}]}, which allows 20 and
+    asks clients to stop at 10; Bluesky's own app does the same (social-app PR #10707, merged 2026-06-04). 2 000 000 bytes a picture.
 NOTES: Bluesky cannot hold a post until a time (can_schedule = False); the studio's runner calls
        post() at the planned time. Grapheme counting is an approximation of Unicode extended
        grapheme clusters (combining marks, ZWJ emoji, flags, skin tones, variation selectors),
@@ -77,6 +81,8 @@ SECRET_NAME = "bluesky"
 MAX_GRAPHEMES = 300
 MAX_BYTES = 3000
 MAX_VIDEO = 300_000_000
+MAX_PHOTO = 2_000_000       # bytes, in both embeds
+FEW, MAX_PHOTOS = 4, 10     # as many as embed.images takes; more go into embed.gallery
 POLL = 2.0            # seconds between job status checks
 POLL_LIMIT = 15 * 60  # give up on processing after this long
 EARLY = 5 * 60        # a post may go out at most this long before its planned time
@@ -426,24 +432,8 @@ def tid() -> str:
     return "".join(TID_LETTERS[n >> 5 * i & 31] for i in range(12, -1, -1))
 
 
-def post(video: Path, text: str, at: datetime | None = None) -> dict:
-    video = Path(video)
-    check_text(text)
-    if at is not None:
-        when = at if at.tzinfo else at.astimezone()
-        if when.timestamp() - time.time() > EARLY:
-            raise RuntimeError("Bluesky cannot hold a post until later; the studio posts it at the planned time")
-    if not video.exists():
-        raise RuntimeError(f"the video {video.name} is missing; render the reel first")
-    if video.stat().st_size > MAX_VIDEO:
-        raise RuntimeError("Bluesky takes videos up to 300 MB; this file is larger")
-    did, pds, handle, call = account()
-    _check_limits(pds, call)
-    blob = _upload(video, did, pds, call)
-    embed = {"$type": "app.bsky.embed.video", "video": blob}
-    ratio = _aspect(video)
-    if ratio:
-        embed["aspectRatio"] = ratio
+def _create(text: str, embed: dict, did: str, pds: str, handle: str, call) -> dict:
+    """Write the post record: the step that makes it public."""
     record = {
         "$type": "app.bsky.feed.post",
         "text": text,
@@ -469,3 +459,60 @@ def post(video: Path, text: str, at: datetime | None = None) -> dict:
         raise RuntimeError(_xrpc_error(status_, body) + " (the post was not created)")
     rkey = uri.rsplit("/", 1)[-1]
     return {"url": f"https://bsky.app/profile/{handle}/post/{rkey}", "remote_id": uri, "scheduled": False}
+
+
+def post_photos(photos: list[dict], text: str) -> dict:
+    """One post with these pictures ({path, alt}), now: the files go straight to the account's server, each with its alt text."""
+    from PIL import Image
+
+    check_text(text)
+    if not 1 <= len(photos) <= MAX_PHOTOS:
+        raise RuntimeError(f"a Bluesky post has 1 to {MAX_PHOTOS} pictures at most; this one has {len(photos)}")
+    for p in photos:
+        kit.photo_ready(p, MAX_PHOTO)
+    did, pds, handle, call = account()
+    items = []
+    for i, p in enumerate(photos, 1):
+        print(f"STAGE 1/2 sending picture {i} of {len(photos)} to Bluesky", flush=True)
+        path = Path(p["path"])
+        with Image.open(path) as im:
+            w, h = im.size
+        status_, _, body = call("POST", f"{pds}/xrpc/com.atproto.repo.uploadBlob", data=path.read_bytes(), headers={"content-type": "image/jpeg"}, timeout=300)
+        blob = _json(body).get("blob")
+        if status_ != 200 or not blob:
+            raise RuntimeError(_xrpc_error(status_, body) + f" (picture {i} was not taken; nothing was posted)")
+        items.append({"image": blob, "alt": p["alt"], "aspectRatio": {"width": w, "height": h}})
+    print("STAGE 2/2 publishing the post", flush=True)
+    embed = ({"$type": "app.bsky.embed.images", "images": items} if len(items) <= FEW
+             else {"$type": "app.bsky.embed.gallery", "items": [{"$type": "app.bsky.embed.gallery#image", **i} for i in items]})
+    return _create(text, embed, did, pds, handle, call)
+
+
+def photos_state(uri: str) -> tuple[str, str]:
+    """("there", ""), ("gone", why) or ("unknown", why) for a photo post the studio sent: does the account still hold it?"""
+    did, pds, _, call = account()
+    status_, _, body = call("GET", f"{pds}/xrpc/com.atproto.repo.getRecord?{urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'rkey': uri.rsplit('/', 1)[-1]})}")
+    if status_ == 200 and _json(body).get("uri"):
+        return "there", ""
+    return ("gone", "Bluesky does not have this post") if _json(body).get("error") == "RecordNotFound" else ("unknown", _xrpc_error(status_, body))
+
+
+def post(video: Path, text: str, at: datetime | None = None) -> dict:
+    video = Path(video)
+    check_text(text)
+    if at is not None:
+        when = at if at.tzinfo else at.astimezone()
+        if when.timestamp() - time.time() > EARLY:
+            raise RuntimeError("Bluesky cannot hold a post until later; the studio posts it at the planned time")
+    if not video.exists():
+        raise RuntimeError(f"the video {video.name} is missing; render the reel first")
+    if video.stat().st_size > MAX_VIDEO:
+        raise RuntimeError("Bluesky takes videos up to 300 MB; this file is larger")
+    did, pds, handle, call = account()
+    _check_limits(pds, call)
+    blob = _upload(video, did, pds, call)
+    embed = {"$type": "app.bsky.embed.video", "video": blob}
+    ratio = _aspect(video)
+    if ratio:
+        embed["aspectRatio"] = ratio
+    return _create(text, embed, did, pds, handle, call)

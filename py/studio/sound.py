@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import ssl
 import subprocess
 import threading
@@ -293,6 +294,29 @@ def track_beats(path: str) -> list[float]:
         times = []
     if side.exists() or meta:
         meta["beats"] = times
+        side.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return times
+
+
+ONSETS_FOR = 75  # seconds of a track read for its onsets: longer than any reel plays
+
+
+def track_onsets(path: str) -> list[float]:
+    """The moments a note or a hit begins (librosa), in seconds from the track's own beginning, cached in the licence
+    sidecar next to the beats. [] when none can be found."""
+    side = _sidecar(Path(path))
+    meta = json.loads(side.read_text(encoding="utf-8")) if side.exists() else {}
+    if isinstance(meta.get("onsets"), list):
+        return [float(t) for t in meta["onsets"]]
+    try:
+        import librosa
+
+        samples, rate = librosa.load(path, sr=22050, mono=True, duration=ONSETS_FOR)
+        times = [round(float(t), 3) for t in librosa.onset.onset_detect(y=samples, sr=rate, units="time")]
+    except Exception:  # noqa: BLE001 - a track that cannot be read: the words come in on the cut, as before
+        return []
+    if meta:
+        meta["onsets"] = times
         side.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return times
 
@@ -591,7 +615,9 @@ def sfx_plan(reel: dict) -> list[dict]:
         lines = []
     for k, b in enumerate(lines):
         name = whooshes[k % len(whooshes)]
-        plan.append({"name": name, "file": str(have[name]), "at": round(max(0.0, b["startSec"] - 0.1 - 0.42), 2), "gain": 0.32})
+        cut = b.get("cutSec")  # a line that waits for a note of the music; moved by hand since, its own time counts again
+        cut = cut if cut is not None and -0.2 <= b["startSec"] - 0.1 - cut <= 0.3 else b["startSec"] - 0.1
+        plan.append({"name": name, "file": str(have[name]), "at": round(max(0.0, cut - 0.42), 2), "gain": 0.32})
     hook = next((b for b in reel["beats"] if b["kind"] == "hook"), None)
     if recipe == "myth" and hook and "hit" in have:
         plan.append({"name": "hit", "file": str(have["hit"]), "at": strike_at(hook), "gain": 0.3})  # softer than the end card's
@@ -605,10 +631,10 @@ def sfx_plan(reel: dict) -> list[dict]:
 PEAK_SAFE = -1.3  # dBTP a finished mix must stay under (the QA gate allows -1.0; AAC adds a few tenths)
 
 
-def _measure(path: Path) -> dict:
+def _measure(path: Path, first: str = "") -> dict:
     from studio.verify import parse_ebur128
 
-    err = subprocess.run([str(ffmpeg_bin()), "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0?", "-af", "ebur128=peak=true", "-f", "null", "-"],
+    err = subprocess.run([str(ffmpeg_bin()), "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0?", "-af", f"{first}ebur128=peak=true", "-f", "null", "-"],
                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900).stderr
     return parse_ebur128(err)
 
@@ -676,20 +702,142 @@ def trim_loudness(path: Path, target: float, tolerance: float = 0.5, lossless: P
             extra.unlink(missing_ok=True)
 
 
+BED_UNDER = (10.0, 16.0)  # LU the bed of the place's own sound lies under the clips' sound: with no music, and under music
+BED_SEC = (4.0, 10.0)  # s, the stretch it is made of (a judgement, not measured)
+BED_REACH = 4.0      # s before and after the seconds a shot shows that may be listened to
+BED_SPREAD = 8.0     # dB between its loud and quiet tenths of a second at most; sound that swings further (made-up syllables in test_ambience.py) is not even
+BED_HEARD = -55.0    # dBFS: quieter than this counts as nothing worth hearing (a judgement)
+BED_MELT = 0.8       # s its end melts into its beginning
+
+
+def steady_stretch(samples, rate: int) -> dict | None:
+    """The longest even stretch of a mono sound: {"at", "sec", "spread", "db"}, or None when it is silent, windy, or never
+    even for BED_SEC[0] seconds. It measures levels only: it does not know speech from any other sound."""
+    import numpy as np
+
+    from studio.quality import wind_of, windy
+
+    step = rate // 10
+    n = len(samples) // step
+    db = 10 * np.log10((np.asarray(samples[: n * step], np.float64).reshape(n, step) ** 2).mean(1) + 1e-12) if n else np.zeros(0)
+    for size in range(min(n, round(BED_SEC[1] * 10)), round(BED_SEC[0] * 10) - 1, -5):
+        found = []
+        for at in range(0, n - size + 1, 2):
+            lo, hi = np.percentile(db[at:at + size], (5, 98))
+            found.append((float(hi - lo), at))
+        for spread, at in sorted(found)[:3]:
+            part = samples[at * step:(at + size) * step]
+            level = float(db[at:at + size].mean())
+            if spread <= BED_SPREAD and level >= BED_HEARD and not windy(wind_of(part, rate)):
+                return {"at": at / 10, "sec": size / 10, "spread": round(spread, 1), "db": round(level, 1)}
+    return None
+
+
+EVEN_OVER, EVEN_UNDER, EVEN_LIFT = 3.0, 9.0, 8.0  # dB a clip may be over and under the common level, and the most a quiet one is raised
+
+
+def even_levels(video: Path, shots: list[float], overlap: float = 0.0) -> list[dict]:
+    """A gain for each shot whose own sound is far louder or quieter than the others' (a fire close to the phone beside a
+    quiet field was 33 dB, 1 Jan 2027: a blast, then nothing). `shots`: their seconds, in order, as `video` plays them.
+    `overlap`: the seconds each clip already sounds before its cut (studio.staging.overlap_sec). They belong to two clips,
+    so nothing is measured there and the smaller of the two gains holds: a roar never arrives early and unturned.
+    The common level is that of the louder clips, so quiet ones are raised a little and the hiss in them is not.
+    [{"at", "sec", "gain"}], only for shots that change; [] when fewer than two carry a sound."""
+    import numpy as np
+
+    from studio.quality import audio_of
+
+    rate, x, at, rows = 16000, audio_of(video), 0.0, []
+    for k, sec in enumerate(shots):
+        alone = sec - (overlap if k < len(shots) - 1 else 0.0)  # until the next clip starts to sound under it
+        cut = x[round((at + 0.05) * rate):max(0, round((at + alone - 0.05) * rate))]
+        rows.append((at, sec, max(0.0, alone), 20 * math.log10(float(np.sqrt(np.mean(cut ** 2))) + 1e-6) if len(cut) else -120.0))
+        at += sec
+    heard = [db for *_, db in rows if db > -60]
+    if len(heard) < 2:
+        return []
+    common = float(np.percentile(heard, 75))
+    gains = []
+    for *_, db in rows:
+        gain = (min(0.0, common + EVEN_OVER - db) or min(EVEN_LIFT, max(0.0, common - EVEN_UNDER - db))) if db > -60 else 0.0
+        gains.append(round(10 ** (gain / 20), 3) if abs(gain) >= 1 else 1.0)
+    out = []
+    for k, (start, sec, alone, _) in enumerate(rows):
+        parts = [(start, alone, gains[k])]
+        if alone < sec:
+            parts.append((start + alone, sec - alone, min(gains[k], gains[k + 1])))
+        out += [{"at": round(a, 3), "sec": round(s, 3), "gain": g} for a, s, g in parts if g != 1.0 and s > 0]
+    return out
+
+
+def _even_filter(even: list[dict] | None) -> str:
+    """Those gains as one ffmpeg filter (with its comma), or "". Small frames: the change falls on the cut."""
+    if not even:
+        return ""
+    steps = "+".join(f"{e['gain'] - 1:.3f}*gte(t,{e['at']:.3f})*lt(t,{e['at'] + e['sec']:.3f})" for e in even)
+    return f"asetnsamples=n=128,volume='1+{steps}':eval=frame,".replace("+-", "-")
+
+
+def ambience(clips: list[dict], seconds: float, video: Path, folder: Path, music: bool = False, even: list[dict] | None = None) -> dict | None:
+    """One quiet bed of the footage's own sound for the whole reel, so the place falls silent and jumps less at a cut
+    (BL-010): the most even stretch of any of its clips, near the seconds that are shown, melted into itself, BED_UNDER
+    below the clips' own sound (`video`, the render before its music) and never louder than it was recorded.
+    `even`: the gains of even_levels(), which the mix gives those clips.
+    clips: [{"src", "start", "sec"}]. {"file", "gain", "from", "at", "sec", "lufs"}, or None when no clip has one worth
+    hearing, or the reel plays no sound of its clips at all."""
+    import numpy as np
+    import soundfile as sf
+
+    from studio.formats import seek_input
+    from studio.quality import audio_of
+
+    rate, best = 16000, None
+    for c in clips:
+        start = max(0.0, float(c["start"]) - BED_REACH)
+        got = steady_stretch(audio_of(c["src"], start, float(c["start"]) + float(c["sec"]) + BED_REACH - start, rate), rate)
+        if got and (best is None or (got["sec"], -got["spread"]) > (best["sec"], -best["spread"])):
+            best = {**got, "src": Path(c["src"]), "at": round(start + got["at"], 2)}
+    under = _measure(video, _even_filter(even)).get("lufs") if best else None
+    if under is None or under < -60:
+        return None
+    raw = subprocess.run([str(ffmpeg_bin()), "-v", "error", *seek_input(best["src"], best["at"], best["sec"]), "-map", "0:a:0", "-af", "highpass=f=70,lowpass=f=9000",
+                          "-ac", "2", "-ar", "48000", "-f", "f32le", "-"], stdin=subprocess.DEVNULL, capture_output=True, timeout=120).stdout
+    one = np.frombuffer(raw[: len(raw) // 8 * 8], np.float32).reshape(-1, 2).copy()
+    melt, want = round(BED_MELT * 48000), round(seconds * 48000)
+    if len(one) < 3 * melt:
+        return None
+    up = np.sin(np.linspace(0, np.pi / 2, melt, dtype=np.float32))[:, None]
+    bed = one
+    while len(bed) < want:
+        bed = np.concatenate([bed[:-melt], bed[-melt:] * up[::-1] + one[:melt] * up, one[melt:]])
+    dest = folder / "ambience.wav"
+    sf.write(str(dest), bed[:want], 48000, subtype="PCM_16")
+    own = _measure(dest).get("lufs")
+    if own is None:
+        dest.unlink(missing_ok=True)
+        return None
+    gain = min(0.0, under - BED_UNDER[1 if music else 0] - own)
+    return {"file": str(dest), "gain": round(10 ** (gain / 20), 4), "from": best["src"].name, "at": best["at"], "sec": best["sec"], "lufs": round(own + gain, 1)}
+
+
 def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[dict], voice: dict | None = None,
-        foley: list[dict] | None = None, peak: float = -1.5, duck: tuple[float, float] = (0.05, 4.0)) -> dict:
+        foley: list[dict] | None = None, peak: float = -1.5, duck: tuple[float, float] = (0.05, 4.0), ambience: dict | None = None,
+        even: list[dict] | None = None) -> dict:
     """Picture copied from `video`; sound = clip + ducked music + effects, loudness-normalised.
     `voice` (studio.ai): {"lines": [{"file", "at", "tempo"}], "gain"}: a read-aloud track over the rest; music and
     clip sound dip under it. Without a voice the filter graph is exactly the one before voices existed.
     `duck`: (threshold, ratio) of the music's dip under the clip's own sound. A long video passes a higher threshold
-    so the music dips for speech, not for every breeze or bird (its windy stretches are already turned down)."""
+    so the music dips for speech, not for every breeze or bird (its windy stretches are already turned down).
+    `ambience` (ambience(), above): one quiet bed of the place under the whole reel. It moves no other level: the music
+    dips for the clips, not for it. Without one the filter graph is exactly the one before it existed.
+    `even` (even_levels(), above): gains that bring the clips' own sounds nearer to each other."""
     lines = [v for v in ((voice or {}).get("lines") or []) if v.get("file") and Path(str(v["file"])).is_file()]
     level = SPEC["loudnessLufs"]
     ff = str(ffmpeg_bin())
     inputs = ["-i", str(video)]
     graph = []
     if _has_audio(video):
-        graph.append(f"[0:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{seconds:.3f}[clip0]")
+        graph.append(f"[0:a]aresample=48000,aformat=channel_layouts=stereo,{_even_filter(even)}atrim=0:{seconds:.3f}[clip0]")
     else:
         graph.append(f"anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:{seconds:.3f}[clip0]")
     n = 1
@@ -748,9 +896,21 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
         graph.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={s['gain']:.2f},adelay={ms}|{ms}[fx{n}]")
         mixes.append(f"[fx{n}]")
         n += 1
+    if ambience:
+        inputs += ["-i", str(ambience["file"])]
+        graph.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{seconds:.3f},volume={float(ambience['gain']):.4f},"
+                     f"afade=t=in:d=0.12,afade=t=out:st={max(0.0, seconds - 0.8):.2f}:d=0.8[amb]")
+        mixes.append("[amb]")
+        n += 1
+    # loudnorm rides the level from what it heard in the first seconds: after a loud opening shot and two quiet ones it put
+    # the opening 8 dB over everything (1 Jan 2027). Clips that were evened get one gain for the whole reel, and trim_loudness does the rest.
+    heard = _measure(video, _even_filter(even)).get("lufs") if even and not music and not lines else None
+    onto = f"loudnorm=I={level}:TP={peak}:LRA=11"
+    if heard is not None and heard > -50:
+        onto = f"volume={max(-20.0, min(30.0, level - heard)):.2f}dB,alimiter=limit={10 ** (peak / 20):.4f}:attack=1:release=60:level=disabled"
     graph.append(
         f"{''.join(mixes)}amix=inputs={len(mixes)}:duration=first:normalize=0,"
-        f"loudnorm=I={level}:TP={peak}:LRA=11,atrim=0:{seconds:.3f}[out]"
+        f"{onto},atrim=0:{seconds:.3f}[out]"
     )
     dest.parent.mkdir(parents=True, exist_ok=True)
     cmd = [ff, "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "0:v", "-map", "[out]",
@@ -769,6 +929,8 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
         out["voice"] = {"ai": True, "model": (voice or {}).get("model"), "voiceId": (voice or {}).get("voiceId"), "lines": len(lines)}
     if fol:
         out["foley"] = {"ai": True, "model": "fal-ai/mmaudio-v2", "shots": len(fol)}
+    if ambience:
+        out["ambience"] = {k: ambience.get(k) for k in ("from", "at", "sec", "lufs")}
     return out
 
 

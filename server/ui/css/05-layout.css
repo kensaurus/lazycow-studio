@@ -188,7 +188,7 @@
   .ly-sort:focus-visible { box-shadow: var(--focus); }
   .wt tbody tr { cursor: pointer; } .wt tbody tr:hover { background: var(--panel2); } .wt tbody tr.on { background: color-mix(in srgb, var(--pop) 22%, var(--panel)); box-shadow: inset 3px 0 0 var(--accent); }
   .wt tbody tr.worn { box-shadow: inset 4px 0 0 var(--bad); } .wt tbody tr.worn.on { box-shadow: inset 4px 0 0 var(--bad), inset 0 0 0 1px var(--accent); }
-  .wt-mark { width: 64px; } @media (min-width: 701px) { .wt-text { max-width: 0; width: 46%; } } @media (max-width: 700px) { .wt-text { max-width: 220px; } } .wt-text .wja { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wt-mark { width: 64px; } @media (min-width: 701px) { .wt-text { max-width: 0; width: 46%; } } @media (max-width: 700px) { .wt-mark { width: 1px; padding-inline: 6px 0; } .wt-text { max-width: 250px; } } .wt-text .wja { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wt-text .meta { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wt-bar { width: 150px; } .wt-bar .cw-track { height: 9px; } .wt-bar .cw-num { font-size: 12px; } .wt tr.worn .cw-track { border-color: var(--bad); } .wt tr.worn .cw-track i.o { background: var(--bad); }
   .wt-act { text-align: right; } .wt-act button { min-height: 28px; padding-block: 2px; }
@@ -302,7 +302,7 @@
   .ph-res { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
   .ph-bar .note { margin: 0 0 4px; }
   .ph-phone.story video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; display: block; }
-  .ph-slides { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .ph-slides { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .ph-slides + .ph-slides { margin-top: 6px; }
   /* the mock-ups fit the window's height, so the page stays one screen (owner: no long pages) */
   .ph-view .ph-phone { width: clamp(220px, calc((100vh - 620px) * 0.8), 340px); }
   .ph-view .ph-phone.story { width: clamp(220px, calc((100vh - 460px) * 0.5625), 340px); }

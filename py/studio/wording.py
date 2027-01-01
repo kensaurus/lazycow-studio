@@ -431,14 +431,59 @@ def post_months(slug: str | None) -> set[int]:
     return got or {today.month, nxt}
 
 
+def about(theme: dict) -> set[str]:
+    """What the theme is about: its own headline and its shots (not every word of every line it happens to use)."""
+    return topics_of(theme["beats"][0][1]) | set().union(*(topics_of(s, english=True) for s in theme["slots"])) or {"view"}
+
+
+def theme_hooks(theme: dict, hooks: list[dict]) -> list[dict]:
+    """A genre theme (myth, before you come, which one?) opens with its own patterns."""
+    if not theme.get("families"):
+        return hooks
+    from studio.novelty import family
+
+    own = {_key(ja) for _, ja, _ in theme["beats"]}
+    return [r for r in hooks if family(r["ja"]) in set(theme["families"]) or _key(r["ja"]) in own] or hooks
+
+
+def hook_patterns(theme_key: str) -> list[str]:
+    """The headline patterns (studio.novelty.family) a new reel of this theme could open with now: each has an approved
+    headline about what the theme is about that was not seen lately. What an explore turn may try (learn.explore_turn)."""
+    from studio import novelty
+    from studio.assemble import THEMES
+
+    theme, led, months = THEMES[theme_key], novelty.ledger(), post_months(None)
+    if not theme.get("beats") or not theme.get("slots"):
+        return []
+    own, want = {_key(ja) for _, ja, _ in theme["beats"]}, about(theme)
+    hooks = theme_hooks(theme, [r for r in bank() if r["kind"] == "hook" and _usable(r, months)])
+    return sorted({novelty.family(r["ja"]) for r in hooks if (set(r["topics"]) & want or _key(r["ja"]) in own)
+                   and led.exposure("line", _key(r["ja"])) < HOOK_SEEN})
+
+
+def _in_story_order(chosen: list[dict], theme: dict, at: list[int | None], under: list[list[dict | None]] | None) -> list[dict]:
+    """The theme's own lines told in the order they were written ("the morning starts early" before "a calm evening"), in the
+    places they were drawn for; other lines stay where they are. Left as drawn when a line would not suit its new shots."""
+    order = {_key(ja): i for i, (_, ja, _) in enumerate(theme["beats"])}
+    spots = [i for i, r in enumerate(chosen) if _key(r["ja"]) in order]
+    out = list(chosen)
+    for i, r in zip(spots, sorted((chosen[i] for i in spots), key=lambda r: order[_key(r["ja"])])):
+        out[i] = r
+    if under and not all(picture_fits(out[i]["ja"], under[k + 1]) for k, i in enumerate(at) if i is not None and k + 1 < len(under)):
+        return chosen
+    return out
+
+
 def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | None = None, skip_slug: str | None = None, tries: int = 40,
-         avoid: set[str] | None = None, under: list[list[dict | None]] | None = None) -> dict:
+         avoid: set[str] | None = None, under: list[list[dict | None]] | None = None, pattern: str | None = None) -> dict:
     """A headline and proof lines for one reel of this theme. `slots` are the shot searches the lines sit on
     (one per line, in order). Returns {hook: (ja, en), lines: [(ja, en)…], fresh: bool, signature, at, leftOut}.
     under: what the library knows of the shots under the headline and each line. A line goes only over shots it suits
     (picture_fits); where no approved line suits them, that place is left empty (7 Dec 2026: every seed put "park the
     car, that is your bed" over kitchen shots, because the reel had no car in it). `at` gives, per line position, the
-    index into `lines` or None; leftOut the positions left empty."""
+    index into `lines` or None; leftOut the positions left empty.
+    pattern: open with a headline of this pattern (studio.novelty.family) when one that was not seen lately suits the
+    shots; else the headline is drawn as usual."""
     from studio.assemble import THEMES
 
     theme = THEMES[theme_key]
@@ -447,8 +492,7 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
     used = usage()
     seen = signatures(skip_slug)
     own = {_key(ja) for _, ja, _ in theme["beats"]}
-    # What the theme is about: its own headline and its shots (not every word of every line it happens to use).
-    want = topics_of(theme["beats"][0][1]) | set().union(*(topics_of(s, english=True) for s in theme["slots"])) or {"view"}
+    want = about(theme)
     recent = _recent_lines(skip_slug)
     n_lines = n_lines if n_lines is not None else max(1, len(theme["beats"]) - 1)
     # Headline patterns (〜からこそ, 〜がないから, questions, numbers, ...: studio.novelty.family) pulled towards an even
@@ -513,10 +557,7 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
 
     by_key = {_key(r["ja"]): r for r in rows}
     core = topics_of(theme["beats"][0][1]) - {"sleep"}  # what this theme is about, from its own headline
-    hooks = [r for r in rows if r["kind"] == "hook"]
-    if theme.get("families"):  # a genre theme (myth, before you come, which one?) opens with its own patterns
-        fit = [r for r in hooks if novelty.family(r["ja"]) in set(theme["families"]) or _key(r["ja"]) in own]
-        hooks = fit or hooks
+    hooks = theme_hooks(theme, [r for r in rows if r["kind"] == "hook"])
     if avoid:  # headlines already going out on this reel's networks around its dates: never again, if anything else fits
         free = [r for r in hooks if _key(r["ja"]) not in avoid and weight(r) > 0]
         hooks = free or hooks
@@ -525,6 +566,8 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
         fit = [r for r in hooks if picture_fits(r["ja"], under[0]) and weight(r) > 0]
         hook_fits = bool(fit)  # none does: the caller can open on another shot (studio.assemble._open_on_hook)
         hooks = fit or hooks
+    if pattern and hook_fits:
+        hooks = [r for r in hooks if novelty.family(r["ja"]) == pattern and weight(r) > 0 and led.exposure("line", _key(r["ja"])) < HOOK_SEEN] or hooks
     lines = [r for r in rows if r["kind"] == "line"]
     best = None
     for _ in range(tries):
@@ -560,6 +603,7 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
         return {"hook": (hook[1], hook[2]), "lines": own_lines, "fresh": False, "signature": "",
                 "hookFits": not under or picture_fits(hook[1], under[0]), "at": list(range(len(own_lines))), "leftOut": []}
     h, chosen, sig, _, at = best
+    chosen = _in_story_order(chosen, theme, at, under)
     for text in [h["ja"], h["en"], *[c["ja"] for c in chosen], *[c["en"] for c in chosen]]:
         assert_copy(text)
     return {"hook": (h["ja"], h["en"]), "lines": [(c["ja"], c["en"]) for c in chosen], "fresh": sig not in seen, "signature": sig,

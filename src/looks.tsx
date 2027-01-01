@@ -22,6 +22,7 @@ import { CameraMotionBlur } from "@remotion/motion-blur";
 import { evolvePath, getLength, getPointAtLength } from "@remotion/paths";
 import { Unit, type Place } from "./upright";
 import { abBoxes, checklistBox, chipBoxes, kickerBox, meterBox, numeralBox, railBox, revealBox, routeBand, splitChips, stampBoxes, storyLayout, uprightUnits } from "../shared/story-layout.mjs";
+import LOOK_TABLE from "../shared/looks.json";
 import { LOOP_FRAMES, checklistAt, headlineAlpha, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
 
 export { parseMeter, splitGroups, strikeAt };
@@ -36,7 +37,7 @@ const SHADOW = "0 2px 22px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.5)";
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const OUT = Easing.out(Easing.cubic);
 
-type Shot = { src: string; durationSec: number; push?: number; label?: string; labelEn?: string; portrait?: boolean };
+type Shot = { src: string; durationSec: number; push?: number; plain?: "video" | "photo"; label?: string; labelEn?: string; portrait?: boolean };
 type Beat = { kind: "hook" | "line" | "end"; ja: string; en: string; startSec: number; endSec: number; side?: "left" | "right"; n?: number };
 type Style = "column" | "centre" | "lower" | "split";
 
@@ -85,8 +86,9 @@ function beatAlpha(t: number, beat: Beat) {
 
 /* ---------------------------------------------------------------- looks: picture */
 
-/** A video still is a photo (push 0.09) or a 360 move (push 0): those never ramp. */
-const ramps = (shot: Shot, frames: number) => (shot.push ?? 0.04) > 0 && (shot.push ?? 0.04) < 0.08 && frames >= 45;
+/** A video still is a photo (push 0.09) or a 360 move (push 0): those never ramp. A video left without a push
+    (py/studio/reels.py few_pushes) says so itself: plain. */
+const ramps = (shot: Shot, frames: number) => (shot.plain === "video" || ((shot.push ?? 0.04) > 0 && (shot.push ?? 0.04) < 0.08)) && frames >= 45;
 
 /**
  * Punch: a hard cut that lands 14% in and settles, sliding from alternating sides, and on video a
@@ -128,8 +130,11 @@ export const PunchShot: React.FC<{ shot: Shot; frames: number; index: number }> 
    what holds viewers (docs/research/2026-11-09-reel-cuts.md). Only transform, opacity, filter and clip-path. */
 
 type Move = "whip" | "zoom" | "ridge" | "slats" | "iris" | "hard" | "spin" | "cube" | "glitch" | "burn" | "bars" | "window";
-/** Frames two shots overlap. A look not listed cross-fades (Story's FADE); punch, jump and pulse cut hard. */
-export const OVERLAP: Partial<Record<Look, number>> = { punch: 0, jump: 0, pulse: 0, steps: 0, hold: 0, impact: 0, whip: 9, zoom: 10, ridge: 13, slats: 12, iris: 12, mix: 11, spin: 10, cube: 12, glitch: 8, burn: 13, bars: 12, window: 12, print: 12, letters: 11 };
+/** Frames two shots overlap (shared/looks.json, which the sound reads too: studio.sound.even_levels). A look not listed
+ * cross-fades (FADE); punch, jump and pulse cut hard. */
+const { other: FADE_FRAMES, ...LOOK_OVERLAP } = LOOK_TABLE.overlap;
+export const FADE = FADE_FRAMES;
+export const OVERLAP: Partial<Record<Look, number>> = LOOK_OVERLAP;
 const MOVES = new Set<Look>(["whip", "zoom", "ridge", "slats", "iris", "mix", "spin", "cube", "glitch", "burn", "bars", "window", "letters"]);
 export const isMoveLook = (l?: Look | null) => !!l && MOVES.has(l);
 /** Mix: a different cut each time, and every fourth one hard, so the rhythm itself changes. */
@@ -267,7 +272,7 @@ export const PrintShot: React.FC<{ shot: Shot; len: number; index: number; first
   const frame = useCurrentFrame();
   const e = first ? 1 : interpolate(frame, [0, 10], [0, 1], { ...CLAMP, easing: OUT });
   const tilt = [-3.4, 2.6, -1.8, 3.6, -2.8, 1.6][index % 6];
-  const push = interpolate(frame, [0, len], [1, 1.06], CLAMP);
+  const push = interpolate(frame, [0, len], [1, shot.plain ? 1 : 1.06], CLAMP);
   return (
     <AbsoluteFill style={{ background: index === 0 ? "#1d211a" : "transparent", justifyContent: "center", alignItems: "center" }}>
       <div style={{ width: "86%", height: "76%", background: PAPER, padding: 20, boxSizing: "border-box", overflow: "hidden", boxShadow: "0 30px 70px rgba(0,0,0,0.55)", opacity: Math.min(1, e * 3), transform: `rotate(${(tilt + (1 - e) * 9 * (index % 2 ? 1 : -1)).toFixed(2)}deg) scale(${(1 + (1 - e) * 0.42).toFixed(3)})` }}>

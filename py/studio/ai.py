@@ -66,7 +66,7 @@ import urllib.parse
 from datetime import date, datetime
 from pathlib import Path
 
-from studio import fallback, schemas
+from studio import cvio, fallback, schemas
 from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, own_dir, ranch_data, shelf, write_private
 from studio.lock import only
 from studio.onerow import one_row
@@ -1048,7 +1048,7 @@ def tool_clip(item: dict, x: dict, slug: str) -> tuple[dict, float]:
 
             from studio.shot import flat_photo
 
-            img = cv2.imread(str(flat_photo(x["src"])))
+            img = cvio.imread(str(flat_photo(x["src"])))
             if img is None:
                 raise AiError(f"Could not read the photo {x['src'].name}.", "bad_input", 400)
             h, w = img.shape[:2]
@@ -1056,7 +1056,7 @@ def tool_clip(item: dict, x: dict, slug: str) -> tuple[dict, float]:
             if k < 1:
                 img = cv2.resize(img, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA)
             jpg = work / "still.jpg"
-            cv2.imwrite(str(jpg), img, [cv2.IMWRITE_JPEG_QUALITY, 93])
+            cvio.imwrite(str(jpg), img, [cv2.IMWRITE_JPEG_QUALITY, 93])
             gen = _generate(item, {"prompt": LIVING_PROMPT, "negative_prompt": LIVING_NEGATIVE, "seconds": LIVING_SECONDS},
                             {"image": (jpg, "image/jpeg")})
             if m.get("conforms"):

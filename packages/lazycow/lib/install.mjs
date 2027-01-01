@@ -64,7 +64,7 @@ function unzip(zip, into) {
     : process.platform === "darwin" ? [["ditto", ["-x", "-k", zip, into]], ["unzip", ["-q", zip, "-d", into]]]
     : [["unzip", ["-q", zip, "-d", into]], ["bsdtar", ["-xf", zip, "-C", into]]];
   for (const [cmd, args] of tries) {
-    const r = spawnSync(cmd, args, { stdio: "inherit" });
+    const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, PSModulePath: undefined } });  // PowerShell 7's modules do not load in Windows' own
     if (r.status === 0) return;
   }
   throw new Error(`Could not unpack ${zip}${process.platform === "linux" ? " (it needs unzip: sudo apt install unzip, or bsdtar)" : ""}.`);

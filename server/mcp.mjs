@@ -275,6 +275,8 @@ function scriptSays(v) {
     ...(v.warnings || []).map((w) => `- note: ${w}`)].filter(Boolean).join("\n"), v];
 }
 const slimJob = (j) => (j && j.status !== "none" ? { status: j.status, kind: j.kind, pct: j.pct, label: j.label, position: j.position, eta: j.eta } : null);
+/** Will it post? One network's answer (py/studio/willpost.py) as {network, ok, change}: change holds the sentences on what to change. */
+const fitOf = (f) => ({ network: f.network, ok: f.ok ?? null, change: (f.checks || []).map((c) => c.say).filter(Boolean) });
 function slimReel(r) {
   return {
     slug: r.slug, title: r.title, theme: r.theme, status: r.status, house: !!r.house, rendered: !!r.rendered,
@@ -325,7 +327,7 @@ const STORY_SCENE = { type: "object", additionalProperties: false, properties: {
    test/story-formats.test.mjs keeps the two in step). */
 const STORY_FORMATS = ["poll", "quiz", "sequence", "slider", "trio", "countdown", "addyours"];
 /* The genre presets (shared/genre-presets.json, BL-195; inlined for the same reason: test/genre-presets.test.mjs). */
-const GENRE_PRESETS = ["myth", "before", "which", "sound", "take"];
+const GENRE_PRESETS = ["myth", "before", "which", "sound", "take", "note"];
 const STARTER_STORIES = ["cafe", "guesthouse", "campsite", "shop", "restaurant", "app", "day-here", "how-made", "come-visit"];  // shared/starter-stories.json
 /* A product render's encoding (shared/product-presets.json encoding.fields, inlined for the same reason; test/product.test.mjs
    keeps the ranges in step). The studio checks each value again, and the preset's store rules: a rule the store requires
@@ -585,14 +587,14 @@ const TOOLS = [
   {
     name: "reel_details",
     title: "Reel details",
-    description: "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, and its current render job.",
+    description: "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, whether it fits each of them (fits: what to change), and its current render job.",
     inputSchema: {
       type: "object",
       properties: { slug: { type: "string", pattern: SLUG, description: "The reel's slug, e.g. \"fire-1107\" (from list_reels)." } },
       required: ["slug"],
       additionalProperties: false,
     },
-    outputSchema: shape({ overview: { type: ["object", "null"] }, review: { type: ["object", "null"], properties: { status: S, notes: SN } }, job: JOB_OR_NONE, manifest: { type: ["object", "null"] } }, ["job"]),
+    outputSchema: shape({ overview: { type: ["object", "null"] }, review: { type: ["object", "null"], properties: { status: S, notes: SN } }, job: JOB_OR_NONE, manifest: { type: ["object", "null"] }, fits: { type: "array", items: { type: "object", properties: { network: S, ok: { type: ["boolean", "null"] }, change: { type: "array", items: S } } } }, otio: { type: "string", description: "The studio's address of this reel as an OpenTimelineIO file, for another editor." } }, ["job"]),
     annotations: { title: "Reel details", ...RO },
     async run(a) {
       const slug = bare(a.slug);
@@ -602,15 +604,17 @@ const TOOLS = [
       try { manifest = await studio("GET", `/api/reel?slug=${encodeURIComponent(slug)}`); } catch (err) { if (!row) throw err; }
       if (!row && !manifest) throw new ToolError(`No reel called ${slug}. list_reels shows the slugs.`);
       const status = draft?.status || row?.status || (manifest ? "rendered" : "draft");
-      const lead = `${slug}: ${status}${row?.title ? ` (${row.title})` : ""}. Job: ${jobLine(job)}.${manifest ? "" : " Not rendered yet, so there is no manifest."}`;
+      // Will it post? Only what does not fit, in words (py/studio/willpost.py); an answer that does not come is left out.
+      const fits = manifest ? (await studio("GET", `/api/posts/fits?slug=${encodeURIComponent(slug)}`).catch(() => null))?.networks?.map(fitOf) : undefined;
+      const lead = `${slug}: ${status}${row?.title ? ` (${row.title})` : ""}. Job: ${jobLine(job)}.${manifest ? "" : " Not rendered yet, so there is no manifest."}${(fits || []).flatMap((f) => f.change).map((c) => `\n${c}`).join("")}`;
       return reply(lead, { overview: row ? slimReel(row) : null, review: draft ? { status: draft.status, faces: draft.faces, consent: !!draft.consent, notes: draft.notes } : null,
-        job: slimJob(job), manifest });
+        job: slimJob(job), manifest, ...(fits ? { fits } : {}), ...(manifest?.shots?.[0]?.timelineStart == null ? {} : { otio: `/api/reel/otio?slug=${encodeURIComponent(slug)}` }) });
     },
   },
   {
     name: "list_themes",
     title: "List themes",
-    description: "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take). Use a theme key with make_reels or make_reel.",
+    description: "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take, the owner's note). Use a theme key with make_reels or make_reel.",
     inputSchema: noArgs,
     outputSchema: shape({ themes: O, presets: { type: "array", items: shape({ id: S }, ["id"]) } }, ["themes", "presets"]),
     annotations: { title: "List themes", ...RO },
@@ -626,7 +630,7 @@ const TOOLS = [
   {
     name: "add_theme_preset",
     title: "Add a starter story or genre preset as a theme",
-    description: "For a first reel, save a ready-made starter story as this project's own theme: cafe, guesthouse, campsite, shop, restaurant, app (an app or online service), or for any place day-here, how-made, come-visit. Or save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
+    description: "For a first reel, save a ready-made starter story as this project's own theme: cafe, guesthouse, campsite, shop, restaurant, app (an app or online service), or for any place day-here, how-made, come-visit. Or save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots), note (the owner's note: a few first-person words in handwriting over slow shots; rewrite them in the owner's own words). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, the handwriting, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
     inputSchema: {
       type: "object",
       properties: {
@@ -776,7 +780,7 @@ const TOOLS = [
       properties: {
         themes: { type: "array", items: { type: "string" }, description: "Theme keys from list_themes. Leave out for every theme." },
         render: { type: "boolean", default: true, description: "false: plan only, nothing is rendered. Look at it with reel_storyboard, exchange a picture with swap_shot, then render_reel." },
-        since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD). Default: the last 60 days." },
+        since: { type: "string", pattern: DATE, description: "Prefer footage shot on or after this date (YYYY-MM-DD); an older shot is still used where it fits the line much better. Default: the last 60 days." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
         kind: { type: "string", enum: ["auto", "none", ...VIDEO_KINDS], default: "auto", description: "The kind of video, which decides the cut, pace, sound and words you leave open: advert, product, review, event, behind (the scenes), news, explainer, teaching, language (lessons), recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music (background music), dj (live sets), relax, beforeafter. auto = the project's own kinds take turns (video_kinds); none = no kind." },
         cut: { type: "string", enum: ["short", "long", "walk", "take", "auto"], description: "Left out: the kind of video decides, and without one it is short. auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
@@ -835,7 +839,7 @@ const TOOLS = [
         theme: { type: "string", description: "Theme key from list_themes." },
         slug: { type: "string", pattern: SLUG, description: "A new name: lowercase letters, digits and dashes, e.g. \"fire-1108\"." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces." },
-        since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD)." },
+        since: { type: "string", pattern: DATE, description: "Prefer footage shot on or after this date (YYYY-MM-DD); an older shot is still used where it fits the line much better." },
         render: { type: "boolean", default: true, description: "false: plan only, nothing is rendered. Look at it with reel_storyboard, exchange a picture with swap_shot, then render_reel." },
       },
       required: ["theme", "slug"],
@@ -1182,17 +1186,20 @@ const TOOLS = [
   {
     name: "remix_reel",
     title: "Remix a reel's sound",
-    description: "Re-render only the sound of a reel (music and effects mix), keeping the picture. Queued behind any running render; follow it with job_status.",
+    description: "Re-render only the sound of a reel (music and effects mix), keeping the picture. ambience switches the quiet sound of the place under the cuts on or off. Queued behind any running render; follow it with job_status.",
     inputSchema: {
       type: "object",
-      properties: { slug: { type: "string", pattern: SLUG, description: "The reel's slug." } },
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel's slug." },
+        ambience: { type: "boolean", description: "true: one quiet stretch of the clips' own sound goes on under the whole reel, so the sound jumps less at each cut; nothing is added when no clip has an even one. false: off. Left out: as the reel has it (on in reels made since January 2027)." },
+      },
       required: ["slug"],
       additionalProperties: false,
     },
     annotations: { title: "Remix a reel's sound", ...LOCAL_WRITE },
     async run(a) {
       const slug = bare(a.slug);
-      const job = await studio("POST", "/api/remix", { slug });
+      const job = await studio("POST", "/api/remix", { slug, ...(typeof a.ambience === "boolean" ? { ambience: a.ambience } : {}) });
       return reply(`Sound remix for ${slug}: ${jobLine(job)}.`, slimJob(job));
     },
   },
@@ -1570,7 +1577,7 @@ const TOOLS = [
       properties: {
         n: { type: "integer", minimum: 1, maximum: 20, description: "How many sets (default 3 with storyFormat, else 10)." },
         storyFormat: { type: "string", enum: STORY_FORMATS, description: `A 9:16 Story format instead of a carousel: ${STORY_FORMATS.join(", ")}.` },
-        look: { type: "string", pattern: "^[a-z]{2,20}$", description: "Carousels only: one look (e.g. pano, polaroid, film, magazine). Leave out for every look." },
+        look: { type: "string", pattern: "^[a-z]{2,20}$", description: "Carousels only: one look (e.g. pano, polaroid, film, magazine). Leave out for a mix of looks; those whose Stories reached more people come up more often." },
         subject: { type: "string", pattern: "^[a-z]{2,20}$", description: "One subject (e.g. views, food, night). Leave out for any subject the library has photos of." },
         seed: { type: "integer", minimum: 1, description: "The same seed picks the same photos and draws the same way." },
       },
@@ -1584,6 +1591,59 @@ const TOOLS = [
       const what = a.storyFormat ? `${n} ${a.storyFormat} Stor${n === 1 ? "y" : "ies"}` : `${n} photo post${n === 1 ? "" : "s"}`;
       const hand = a.storyFormat && !["sequence", "trio"].includes(a.storyFormat) ? " Each set names the sticker to add by hand in the Instagram app (the publishing API cannot add one)." : "";
       return reply(`Making ${what}: ${jobLine(job)}. Follow it with job_status slug=stills; the sets then wait on the Photo posts page.${hand}`, slimJob(job));
+    },
+  },
+  {
+    name: "book_photo_set",
+    title: "Book a photo set on Facebook or Bluesky",
+    description: "Book a photo post (a set from make_photo_posts) as one post with every slide on the Facebook Page or Bluesky; the studio sends it at its time, straight from this computer, each slide with its alt text. Only a set a person approved on the Photo posts page can be booked, and one where a slide shows someone's face is left to them. Without id: the sets, which are approved, and where each is booked or out. With take_back, the booking is removed before it goes. It never posts to the Instagram feed.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{2,80}$", description: "The photo post's id. Leave out to list them." },
+        network: { type: "string", enum: ["facebook", "bluesky"], description: "Where it goes." },
+        at: { type: "string", pattern: TIME, description: "When (YYYY-MM-DDTHH:MM, optionally +HH:MM). Leave out for the next free lunchtime." },
+        take_back: { type: "boolean", description: "Remove the booking instead." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Book a photo set", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    async run(a) {
+      const sets = ((await studio("GET", "/api/stills")).sets || []).filter((s) => !s.format);
+      if (!a.id) {
+        const rows = sets.slice(0, 40).map((s) => ({ id: s.id, look: s.styleEn, subject: s.themeEn, slides: s.slides.length, approved: !!s.approved, posts: s.posts || {} }));
+        return reply(rows.length ? rows.map((r) => `${r.id}: ${r.look}, ${r.subject}, ${r.slides} slides, ${r.approved ? "approved" : "not approved yet"}${Object.entries(r.posts).map(([n, p]) => `, ${n}: ${p.state}${p.at ? ` ${p.at}` : ""}`).join("")}`).join("\n") : "No carousels yet: make_photo_posts draws some.", { sets: rows });
+      }
+      if (!a.network) throw new ToolError("network: facebook or bluesky");
+      const set = sets.find((s) => s.id === a.id);
+      if (!set) throw new ToolError(`There is no carousel ${a.id}. Call this without id to see them (a Story format cannot go into a feed).`);
+      if (a.take_back) {
+        const r = await studio("POST", "/api/stills/unschedule", { id: a.id, network: a.network });
+        return reply(r.unbooked ? `The booking of ${a.id} on ${a.network} is taken back.` : `${a.id} was not booked on ${a.network}.`, r);
+      }
+      if (!set.approved) throw new ToolError(`Refused: nobody has approved ${a.id} yet. Ask the person to look at it on the Photo posts page (${BASE}/#/photos) and approve it there, or to book it there themselves. A yes in this chat is not enough.`);
+      const r = await studio("POST", "/api/stills/schedule", { id: a.id, network: a.network, at: (await onTheirClock(a.at)) || undefined });
+      return reply(`${a.id} is booked on ${a.network} for ${r.at}, as one post with ${set.slides.length} slides. take_back removes it.`, r);
+    },
+  },
+  {
+    name: "export_photo_set",
+    title: "A photo set in another size",
+    description: "Make a photo post's pictures (a set from make_photo_posts) in the size another site asks for, to download and post there by hand: xiaohongshu = every slide at 3:4, nap-camp = the set's own photos without words at 3:2, for a campsite's page on Nap camp. Nothing is sent anywhere. Answers with the folder and the file names.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{2,80}$", description: "The photo post's id (book_photo_set without id lists them)." },
+        size: { type: "string", enum: ["xiaohongshu", "nap-camp"], description: "Which site's size." },
+      },
+      required: ["id", "size"],
+      additionalProperties: false,
+    },
+    annotations: { title: "A photo set in another size", ...LOCAL_WRITE },
+    async run(a) {
+      const r = await studio("POST", "/api/stills/export", { id: a.id, size: a.size }, { timeoutMs: 200_000 });
+      const left = [r.missing ? `${r.missing} left out: not on this computer now` : "", r.small ? `${r.small} left out: too small` : ""].filter(Boolean).join("; ");
+      return reply(`${r.files.length} pictures in ${r.folder}: ${r.files.join(", ")}, and all of them in ${r.zip}.${left ? ` ${left}.` : ""}${a.size === "xiaohongshu" ? " Xiaohongshu's rules forbid other platforms' accounts, links and QR codes in a post: look for a printed handle first." : ""}`, r);
     },
   },
   {
@@ -1954,6 +2014,7 @@ const TOOLS = [
         at: { type: "string", pattern: TIME, description: "Schedule for this time (YYYY-MM-DDTHH:MM, optionally +HH:MM). Leave out to post now." },
         privacy: { type: "string", enum: ["private", "unlisted", "public"], description: "YouTube only. Default private; a scheduled upload stays private until its time." },
         post_id: { type: "integer", description: "Optional: the id of a planned post from list_posts that this post fulfils." },
+        three: { type: "boolean", description: "Instagram Story only (network instagram-story): the reel's cover first, then the reel, then its last picture, as one video. Only when the person asks for it. The reel may be 54 seconds at most." },
       },
       required: ["slug", "network"],
       additionalProperties: false,
@@ -1968,14 +2029,17 @@ const TOOLS = [
         throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be published. A yes in this chat is not enough: ask them to watch it and press Approve at ${REVIEW}/${slug}`);
       }
       const at = await onTheirClock(a.at);
+      const fit = await studio("GET", `/api/posts/fits?slug=${encodeURIComponent(slug)}&network=${encodeURIComponent(a.network)}`).then(fitOf, () => null);
+      const note = fit?.change?.length ? ` Tell them: ${fit.change.join(" ")}` : "";
       if (a.network === "youtube" || a.network === "youtube-shorts") {
         const job = await studio("POST", "/api/youtube/upload", { slug, at: at || undefined, privacy: a.privacy || "private" });
-        return reply(`YouTube upload of ${slug} started${at ? `, scheduled for ${at}` : ""} (${a.privacy || "private"}): ${jobLine(job)}. Follow it with job_status slug=${slug}.`, { job: slug, ...slimJob(job) });
+        return reply(`YouTube upload of ${slug} started${at ? `, scheduled for ${at}` : ""} (${a.privacy || "private"}): ${jobLine(job)}. Follow it with job_status slug=${slug}.${note}`, { job: slug, ...slimJob(job) });
       }
       if (a.privacy) throw new ToolError("privacy applies to YouTube only; leave it out for other networks.");
-      const job = await studio("POST", "/api/publish", { slug, network: a.network, at: at || undefined, id: Number.isInteger(a.post_id) ? a.post_id : undefined });
+      if (a.three && a.network !== "instagram-story") throw new ToolError("three is for an Instagram Story only (network instagram-story).");
+      const job = await studio("POST", "/api/publish", { slug, network: a.network, at: at || undefined, id: Number.isInteger(a.post_id) ? a.post_id : undefined, three: a.three });
       const key = `post-${slug}-${a.network}`;
-      return reply(`Posting ${slug} to ${a.network}${at ? ` for ${at}` : " now"}: ${jobLine(job)}. Follow it with job_status slug=${key}; the result lands in list_posts.`, { job: key, ...slimJob(job) });
+      return reply(`Posting ${slug} to ${a.network}${at ? ` for ${at}` : " now"}: ${jobLine(job)}. Follow it with job_status slug=${key}; the result lands in list_posts.${note}`, { job: key, ...slimJob(job) });
     },
   },
   {
@@ -2130,20 +2194,22 @@ const TOOLS = [
   {
     name: "research_ideas",
     title: "Research: ideas and trends",
-    description: "Search recent web pages and news (Japanese and English) about a topic (default: the open project's name and home place) and return the pages with their URLs, frequent hashtags and keywords, and 3-5 suggested post angles, each citing the pages it came from. Read-only: suggestions for a person, never post copy, never posted. Uses Firecrawl credits (cached 24 h).",
+    description: "Search recent web pages and news (Japanese and English) about a topic (default: the open project's name and home place) and return the pages with their URLs, frequent hashtags and keywords, and 3-5 suggested post angles, each citing the pages it came from, plus angles from the studio's own footage (from: own): this week in an earlier year, and good footage never posted, each naming its files. own: true gives only those, with no search, key or credits. Read-only: suggestions for a person, never post copy, never posted. The search uses Firecrawl credits (cached 24 h).",
     inputSchema: {
       type: "object",
       properties: {
         topic: { type: "string", description: "A few words to search for. Leave out for the project's default topic." },
         days: { type: "integer", minimum: 1, maximum: 365, default: 30, description: "How far back to look." },
         fresh: { type: "boolean", default: false, description: "Skip the 24 h cache (spends credits again)." },
+        own: { type: "boolean", default: false, description: "Only ideas from the studio's own footage: free, nothing is searched." },
       },
       additionalProperties: false,
     },
     annotations: { title: "Research: ideas and trends", ...RO_WEB },
     async run(a) {
-      const r = await research("ideas", { topic: a.topic, days: a.days, fresh: a.fresh || undefined });
-      return reply(withSources(r), { angles: r.angles, hashtags: r.hashtags, keywords: r.keywords, items: r.items, note: r.note, cached: r.cached, cost: r.cost });
+      const r = await research("ideas", { topic: a.topic, days: a.days, fresh: a.fresh || undefined, own: a.own || undefined });
+      const mine = (r.angles || []).filter((x) => x.from === "own").map((x) => `\n- ${x.title}: ${x.why}`).join("");  // they cite files, not pages
+      return reply(withSources(r, mine && `\n\nFrom your own footage:${mine}`), { angles: r.angles, hashtags: r.hashtags, keywords: r.keywords, items: r.items, note: r.note, cached: r.cached, cost: r.cost });
     },
   },
   {
@@ -2349,7 +2415,7 @@ const TOOLS = [
   {
     name: "perf_suggest",
     title: "Performance: what to try next",
-    description: "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › General › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted.",
+    description: "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › General › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured (on the network asked about, when one is) every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2955,6 +3021,8 @@ const ASKED_AS = {
   trip_films: "vlog long video youtube travel episodes | 旅行動画 長い動画 旅の動画 vlog 一覧",
   make_trip_films: "vlog long video youtube travel episodes series create | 旅行動画を作 長い動画を作 旅の動画を作 vlogを作",
   make_photo_posts: "carousel image slideshow story stories poll quiz pictures instagram | 写真 カルーセル ストーリーズ 画像 投票 クイズ",
+  book_photo_set: "schedule send several pictures facebook page bluesky | 写真を予約 カルーセルを予約 複数の写真を投稿",
+  export_photo_set: "download size ratio 3:4 3:2 xiaohongshu rednote nap camp campsite listing | 小紅書 なっぷ 写真のサイズ 書き出し ダウンロード",
   reel_versions: "compare candidates better cut | バージョン 別版 比べ 候補",
   recut_reels: "re-edit reedit edit again redo improve fix wrong picture pictures approved booked automatic | 再編集 編集し直 作り直 編集 直して カットを変 映像を変",
   keep_live_version: "discard candidate reject new cut | 今の版のまま 新しい版を捨て 候補を捨て",

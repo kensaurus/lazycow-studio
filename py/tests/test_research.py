@@ -427,3 +427,63 @@ def test_an_overdrawn_account_has_no_credits_left_not_minus_500(env, monkeypatch
     # 15 Dec 2026: Firecrawl answers below zero once a plan is overdrawn, and the page said "-500 web search credits left".
     use(monkeypatch, [("GET", "/v2/team/credit-usage", [(200, {"success": True, "data": {"remainingCredits": -500, "planCredits": 1000}})])])
     assert research.run("status", {})["summary"] == "Research is ready. 0 Firecrawl credits left."
+
+
+# ---------- ideas from the studio's own footage (BL-012, 1 Jan 2027): no AI, no key, no search ----------
+
+def _clip(i, name, captured, aes=6.0, **more):
+    return {"id": i, "path": f"/f/{name}", "file": name, "kind": "photo", "place": "ranch", "faces": 0, "person": 0, "junk": 0, "top": [],
+            "thumbs": [f"/t/{i}.jpg"], "aesthetic": aes, "captured": captured, **more}
+
+
+def _own(monkeypatch, clips, today, posted=(), sets=(), embs=None):
+    import numpy as np
+
+    from studio import seen
+
+    monkeypatch.setattr(seen, "there", set)
+    embs = embs or {c["id"]: np.eye(20)[c["id"]] for c in clips}
+    projects = [{"slug": "r", "shots": [{"src": f, "sec": 2} for f in posted], "beats": []}]
+    rows = [{"slug": "r", "network": "youtube", "status": "posted", "at": "2026-12-01T10:00:00+09:00"}]
+    return research.own_angles(today, seen.Library(clips, embs), projects, rows, list(sets))
+
+
+def test_this_week_in_an_earlier_year_names_its_footage_across_new_year(monkeypatch):
+    clips = [_clip(1, "snow.mp4", "2025-12-30T10:00:00+09:00", kind="video", duration=8), _clip(2, "may.jpg", "2026-05-01T10:00:00+09:00"),
+             _clip(3, "older.jpg", "2024-01-01T10:00:00+09:00"), _clip(4, "today.jpg", "2026-12-31T10:00:00+09:00"),
+             _clip(5, "guest.jpg", "2025-12-31T10:00:00+09:00", faces=1)]
+    a = _own(monkeypatch, clips, date(2027, 1, 1))[0]
+    assert (a["kind"], a["from"], [f["file"] for f in a["footage"]]) == ("last-year", "own", ["snow.mp4"]), "the nearest year, no people, not this week's own"
+    assert a["title"] == "This week last year: 30 Dec 2025" and a["titleJa"] == "1年前の今週：2025年12月30日"
+    assert "snow.mp4" in a["why"] and "snow.mp4" in a["whyJa"] and "No post has shown it yet" in a["why"] and a["footage"][0]["day"] == "2025-12-30"
+    assert "No post has shown" not in _own(monkeypatch, clips, date(2027, 1, 1), posted=["snow.mp4"])[0]["why"]
+    assert _own(monkeypatch, clips, date(2028, 2, 29))[0]["kind"] == "never", "29 February is a date like any other"
+
+
+def test_never_posted_leaves_out_what_a_post_a_photo_set_or_a_look_alike_showed(monkeypatch):
+    import numpy as np
+
+    clips = [_clip(i, f"{n}.jpg", "2026-08-01T10:00:00+09:00", aes) for i, (n, aes) in enumerate(
+        [("posted", 9), ("twin", 9), ("in-set", 9), ("good", 8), ("good-twin", 7), ("also", 7.5), ("dull", 2), ("dull2", 1), ("dull3", 1)], 1)]
+    eye = np.eye(20)
+    embs = {c["id"]: eye[c["id"]] for c in clips} | {2: eye[1] + 0.1 * eye[2], 5: eye[4] + 0.1 * eye[5]}
+    a, = _own(monkeypatch, clips, date(2027, 1, 1), posted=["posted.jpg"], sets=[{"photos": [{"file": "in-set.jpg"}]}], embs=embs)
+    assert a["kind"] == "never" and [f["file"] for f in a["footage"]] == ["good.jpg", "also.jpg"]
+    assert all(f["file"] in a["why"] for f in a["footage"])
+    assert _own(monkeypatch, [], date(2027, 1, 1)) == []
+
+
+def test_own_ideas_need_no_key_and_a_problem_there_never_loses_a_search(env, monkeypatch):
+    mine = [{"title": "Never posted", "why": "x a.jpg", "sources": [], "from": "own", "kind": "never", "footage": [{"file": "a.jpg"}]}]
+    monkeypatch.setattr(research, "own_angles", lambda: [dict(a) for a in mine])
+    monkeypatch.setattr(research, "api_key", lambda: pytest.fail("no key is asked for"))
+    fake = use(monkeypatch, [])
+    out = research.run("ideas", {"own": True})
+    assert not fake.calls and out["cost"]["credits"] == 0 and out["angles"][0]["guard"] == [] and "1 file)" in out["summary"]
+    monkeypatch.setattr(research, "api_key", lambda: KEY)
+    hit = {"web": [{"url": "https://a.example/", "title": "テラス席 の店", "description": "テラス席"}, {"url": "https://b.example/", "title": "テラス席", "description": "x"}]}
+    use(monkeypatch, [("POST", "/v2/search", [(200, {"success": True, "data": hit, "creditsUsed": 2})])])
+    assert research.run("ideas", {})["angles"][-1]["from"] == "own"
+    monkeypatch.setattr(research, "own_angles", lambda: 1 / 0)
+    got = research.run("ideas", {})
+    assert got["angles"] and all(a["from"] == "template" for a in got["angles"])

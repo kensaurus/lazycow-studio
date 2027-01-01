@@ -152,3 +152,29 @@ test("the setup chat: a project with videos is never asked how to begin, a new o
     assert.deepEqual(errors, []); await ctx.close();
   }
 });
+
+test("ideas from your own footage come without a key, and a photo post says why it got its look (BL-012, BL-096)", async (t) => {
+  if (!browser) return t.skip(why);
+  const own = { summary: "2 ideas.", items: [], hashtags: [], keywords: [], sources: [], angles: [
+    { from: "own", kind: "last-year", title: "This week last year: 30 Dec 2025", titleJa: "1年前の今週：2025年12月30日", why: "No post has shown it yet. Footage from then: snow.mp4", whyJa: "まだどの投稿にも出ていません。そのときの素材：snow.mp4", sources: [], guard: [], footage: [{ id: 1, file: "snow.mp4", day: "2025-12-30", thumb: "C:/t/1.jpg" }] },
+    { from: "own", kind: "never", title: "Never posted", titleJa: "まだ投稿していない素材", why: "Good footage no post from this studio has shown: oven.jpg, garden.jpg", whyJa: "このスタジオの投稿にまだ出ていない、きれいな素材：oven.jpg, garden.jpg", sources: [], guard: [], footage: [{ id: 2, file: "oven.jpg", day: null, thumb: "C:/t/2.jpg" }, { id: 3, file: "garden.jpg", day: null, thumb: "C:/t/3.jpg" }] }] };
+  const set = { id: "0101-090000-1", themeJa: "朝のカフェ", theme: "cafe", style: "plain", slides: ["1.jpg"], story: "story.jpg", captions: {}, photos: [], created: "2027-01-01T09:00:00+09:00",
+    lookWhy: { en: "This look: 4 Stories, about 120 people each.", ja: "この見た目：ストーリーズ4件、平均120人に届きました。" } };
+  const { ctx, page, errors } = await open({ width: 1440, height: 900, full: true, stubs: { ...returning(), "/api/research": { ready: false, summary: "No Firecrawl key yet." }, "/api/stills": { sets: [set], looks: [], themes: [], styles: [] } } });
+  const asked = [];
+  await page.route("**/api/research/**", (r) => { asked.push([new URL(r.request().url()).pathname, r.request().postDataJSON()]); return r.fulfill({ json: own }); });
+  await page.route(/\/(file|api\/stills\/file)\?/, (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#7a9"/></svg>' }));
+  await page.goto(`${base}/#/ideas/ideas`); await page.locator('[data-idea="own"]').waitFor({ timeout: 30_000 }); await quiet(page);
+  assert.ok(await page.locator('[data-idea="ideas"]').isDisabled(), "a web search needs the key");
+  await page.locator('[data-idea="own"]').click(); await page.locator("#tool-own .icard").first().waitFor();
+  assert.deepEqual(asked, [["/api/research/ideas", { own: true }]]);
+  const text = await page.locator("#tool-own").innerText();
+  for (const w of ["This week last year", "snow.mp4", "Never posted", "oven.jpg, garden.jpg"]) assert.ok(text.includes(w), w);
+  assert.equal(await page.locator("#tool-own .sn-pic img").count(), 3);
+  await page.evaluate(() => { lang = "ja"; renderHome(true); });
+  assert.match(await page.locator("#tool-own").innerText(), /1年前の今週/);
+  await page.goto(`${base}/#/photos`); await page.locator('[data-phtab="story"]').click({ timeout: 30_000 });
+  await page.locator(".ph-side", { hasText: "ストーリーズ4件、平均120人に届きました" }).waitFor({ timeout: 30_000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

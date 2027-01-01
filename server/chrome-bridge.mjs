@@ -98,7 +98,8 @@ public static string List() { var r = new List<string>(); EnumWindows((h, l) => 
 "@
 `;
 function powershell(script) {
-  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", timeout: 20000, windowsHide: true });
+  // Without PowerShell 7's module folders, when the studio was started from there: Add-Type is "not recognized" with them.
+  const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, PSModulePath: undefined }, encoding: "utf8", timeout: 20000, windowsHide: true });
   return r.status === 0 ? String(r.stdout || "") : "";
 }
 /** Chrome's visible top-level windows: [{hwnd, title}] (empty off Windows). */

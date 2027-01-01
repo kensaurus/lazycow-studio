@@ -187,3 +187,44 @@ def test_a_skip_written_with_the_review_slug_is_stored_under_the_reel():
     assert [(r["slug"], r["status"]) for r in rows] == [("skip-test-1130", "skipped")]
     posting.skip("story-skip-test-1130", on=False)
     assert not [p for p in posting.posts() if p["network"] == "all" and "skip-test-1130" in p["slug"]]
+
+
+def _events(text: str) -> list[dict]:
+    """The events of a calendar, each {name: value}, with the folded lines joined again."""
+    lines = text.replace("\r\n ", "").split("\r\n")
+    out = []
+    for x in lines:
+        if x == "BEGIN:VEVENT":
+            out.append({})
+        elif out and ":" in x:
+            out[-1].setdefault(x.split(":", 1)[0], x.split(":", 1)[1])
+    return out
+
+
+def test_the_calendar_holds_every_booking_and_only_title_network_and_time(tmp_path, monkeypatch):
+    import json
+
+    from studio import config
+
+    monkeypatch.setattr(config, "PROJECTS", tmp_path)
+    (tmp_path / "cal-a.json").write_text(json.dumps({"beats": [{"kind": "hook", "ja": "朝の\nコーヒー, 一杯; どうぞ" + "。とても長い題名です" * 6}]}), encoding="utf-8")
+    now = datetime.now().astimezone().replace(second=0, microsecond=0)
+    at = lambda days: (now + timedelta(days=days)).isoformat(timespec="minutes")  # noqa: E731
+    ids = {k: posting.record("cal-a", net, status, at(days), note="a private note", url="https://example.com/secret")
+           for k, net, status, days in [("hand", "tiktok", "planned", 1), ("sent", "bluesky", "queued", 2), ("held", "youtube", "scheduled", 400), ("out", "x", "posted", -3),
+                                        ("old", "x", "posted", -90), ("failed", "x", "failed", 1), ("gone", "x", "dropped", 1)]}
+    text = posting.calendar("My cafe; two", now=now)
+    assert "a private note" not in text and "example.com" not in text and str(config.READY) not in text
+    assert all(len(x.encode("utf-8")) <= 75 for x in text.split("\r\n")), "RFC 5545: 75 bytes a line"
+    assert "X-WR-CALNAME:My cafe\\; two\r\n" in text
+    mine = {e["UID"].split("@")[0].rsplit("-", 1)[1]: e for e in _events(text)}
+    assert {k for k, i in ids.items() if str(i) in mine} == {"hand", "sent", "held", "out"}
+    hand, held = mine[str(ids["hand"])], mine[str(ids["held"])]
+    monkeypatch.setattr(config, "RANCH", False)
+    here = {e["UID"] for e in _events(posting.calendar("a", now=now))}
+    monkeypatch.setattr(config, "DATA", tmp_path / "second-project")
+    assert here and not here & {e["UID"] for e in _events(posting.calendar("b", now=now))}, "two projects in one calendar"
+    assert hand["SUMMARY"].startswith("Post by hand: 朝の コーヒー\\, 一杯\\; どうぞ") and hand["TRIGGER"] == "-PT10M"
+    assert "TRIGGER" not in held and held["SUMMARY"].endswith("· YouTube")
+    assert held["DTSTART"] == posting._stamp(now + timedelta(days=400))
+    assert "自分で投稿：" in "".join(e["SUMMARY"] for e in _events(posting.calendar(ja=True, now=now)))

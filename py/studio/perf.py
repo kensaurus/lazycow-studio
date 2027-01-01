@@ -649,6 +649,11 @@ class PhotoStory(InstagramStory):
     network, name = "photo-story", "Instagram Stories (photo posts)"
 
 
+class PhotoBluesky(Bluesky):
+    """A photo post on Bluesky (studio.stills): the same public counts, kept apart from the reels'."""
+    network, name = "photo-bluesky", "Bluesky (photo posts)"
+
+
 # ---------- Instagram reels sent by the studio (studio.connectors.instagram_reel) ----------
 # IG Media Insights, updated 2026-09-11 (read 2026-11-27):
 #   https://developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights
@@ -763,7 +768,7 @@ class XPosts(Collector):
         return out, notes
 
 
-COLLECTORS: dict[str, Collector] = {c.network: c for c in (YouTube(), Facebook(), Bluesky(), InstagramStory(), PhotoStory(), InstagramReel(), XPosts())}
+COLLECTORS: dict[str, Collector] = {c.network: c for c in (YouTube(), Facebook(), Bluesky(), InstagramStory(), PhotoStory(), PhotoBluesky(), InstagramReel(), XPosts())}
 
 
 def collected(post: dict) -> bool:
@@ -1033,7 +1038,7 @@ def _old_account(p: dict, since: dict) -> bool:
 
 # Networks that show no numbers per post: LINE's message list and Google's "From the owner". The helper only looks there
 # to see that the post is out. Maps keeps just the newest posts, so after GBP_LOOK_H an unseen one cannot be found.
-NO_NUMBERS = ("line-oa", "gbp")
+NO_NUMBERS = ("line-oa", "gbp", "photo-facebook")
 GBP_LOOK_H = 168
 
 

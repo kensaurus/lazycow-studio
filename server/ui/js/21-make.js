@@ -36,8 +36,13 @@ async function mkStarterGo(id) {
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("[data-starter]");
-  if (a && !a.closest(".mk-stories")) mkStarterGo(a.dataset.starter);
-});
+  if (!a || a.closest(".mk-stories")) return;
+  // The first reel: Today stays and says it is being made. Make reels flashed past for a second and a half (1 Jan 2027).
+  if (page !== "home" || !overviewLoaded || overview.reels.some((r) => !r.house)) return mkStarterGo(a.dataset.starter);
+  e.preventDefault(); e.stopPropagation();
+  fjGo = Date.now(); renderHome(true);
+  mkStarterGo(a.dataset.starter).finally(() => { if (!autoWaiting) fjStop(); });  // nothing started: Make reels says why
+}, true);  // before the link's own press ([data-openmaker], 02-nav-tools.js) opens Make reels
 /* The gallery: one card per story, the whole card is the button. `first`: the project has no themes yet (the gallery
    stands where the theme pills go, with Write my own beside it). */
 function mkStoriesHtml(first) {
@@ -61,7 +66,7 @@ function mkStoriesHtml(first) {
 }
 /* ---------- BL-195: genre presets (shared/genre-presets.json, GET /api/themes/presets) ----------
    The gallery's second tab: reel shapes any place can use (a common myth, before you come, which one?, just the sound,
-   one take). One press saves one as the project's own theme with what its genre sets on each reel (music off, the
+   one take, the owner's note). One press saves one as the project's own theme with what its genre sets on each reel (music off, the
    one-take cut, a look, a recipe: POST /api/themes/presets/apply), then makes its first reel as a story does. Keys sf.*. */
 MK.tab = "stories"; MK.genres = null; MK.genresP = null;
 function mkLoadGenres() {

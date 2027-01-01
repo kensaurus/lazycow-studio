@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.70.0",
+  "version": "0.71.0",
   "description": "Turn your own phone videos into short reels on your computer, free. Claude drafts, plans posts and reads the results; you press Approve.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -52,11 +52,11 @@
     },
     {
       "name": "reel_details",
-      "description": "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, and its current render job."
+      "description": "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, whether it fits each of them (fits: what to change), and its current render job."
     },
     {
       "name": "list_themes",
-      "description": "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take). Use a theme key with make_reels or make_reel."
+      "description": "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take, the owner's note). Use a theme key with make_reels or make_reel."
     },
     {
       "name": "make_reels",
@@ -88,7 +88,7 @@
     },
     {
       "name": "perf_suggest",
-      "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › General › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
+      "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › General › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured (on the network asked about, when one is) every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
     },
     {
       "name": "check_words",

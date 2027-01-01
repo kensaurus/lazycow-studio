@@ -35,6 +35,7 @@ import numpy as np
 
 from studio import schemas
 from studio.config import DATA, ROOT, ffmpeg_bin, own_dir
+from studio.formats import filter_path
 from studio.media import only_footage
 
 SIZE = (1920, 1080)
@@ -2350,7 +2351,7 @@ def _face(name: str) -> str:
     f = Path("C:/Windows/Fonts") / name
     if not f.exists():
         f = ROOT / "public" / "fonts" / "ShipporiMincho-Bold.ttf"
-    return f.as_posix().replace(":", r"\:")
+    return filter_path(f)
 
 
 # A thumbnail per look: (face, title case, title colour, kicker text colour, kicker box, extra drawing). Same frame.
@@ -2369,7 +2370,7 @@ def _thumbnail(master: Path, at: float, title: str, kicker: str, dest: Path, loo
     """1280x720: the strongest frame darkening towards the bottom, a gold tag ("PART 1 · HIGHLANDS & COAST") and the
     title in at most two lines of a bold upright face, sized to fit. It has to read at the size YouTube shows it
     (about 320 px wide), so: heavy type, solid contrast, few words. Never cut off at the edge."""
-    font = (ROOT / "public" / "fonts" / "ShipporiMincho-Bold.ttf").as_posix().replace(":", r"\:")
+    font = filter_path(ROOT / "public" / "fonts" / "ShipporiMincho-Bold.ttf")
     esc = lambda t: t.replace("\\", "").replace("'", "’").replace(":", r"\:").replace("%", r"\%")  # noqa: E731
     lines = _wrap(title, 22)[:2]
     if len(_wrap(title, 22)) > 2:

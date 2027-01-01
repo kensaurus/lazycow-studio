@@ -165,6 +165,8 @@ test("phones: one header row with the project's name, tab rows show a fade when 
   assert.match(phone, /\.seg \.flow-sep, \.seg \.seg-gap \{ display: none; \}/);
   assert.match(script, /const FADE_ROWS = "\.topnav, \.subtabs, \.posttabs";/);
   assert.match(html, /:is\(header \.topnav, \.subtabs, \.posttabs\)\.more-r \{ mask-image/);
+  // The counts come after the tabs and make them wider: the open tab is brought back into view then (1 Jan 2027).
+  assert.match(script, /if \(wider\) \{ tabsInView\(\); navFades\(\); \}/);
 });
 
 test("a swapped-out booking is history: never counted as sent or listed twice (Post › Sent, Results)", () => {

@@ -59,7 +59,7 @@ function page(api) {
     function dayOf(iso) { return String(iso || "").slice(0, 10); }
     function bookedAhead() { return postsLog.filter((p) => ["planned", "scheduled", "queued"].includes(p.status) && p.network !== "all" && p.at); }
     function recentPosts() { return []; }
-    const RW = null, BY = {}, trayPool = () => [], rwRowHtml = () => "", byRowHtml = () => "", rwAfter = () => {};
+    const CAL = null, RW = null, BY = {}, trayPool = () => [], rwRowHtml = () => "", byRowHtml = () => "", rwAfter = () => {};
     function stateCounts() { return { all: 0, topost: 0 }; }
     function postNetBar() { return ""; }
     function vxPostBar() { return ""; }

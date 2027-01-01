@@ -321,14 +321,16 @@ function cvNextHtml() {
     <p class="meta">${kinds.length ? `${esc(tr("cv.next.k", { k: kinds.map(cvKindName).join(lang === "ja" ? "・" : ", ") }))} ` : ""}<a href="#/setup">${esc(tr("cv.next.c"))} ›</a></p>${own ? `<p class="hm-own">${own}</p>` : ""}</div></section>`;
 }
 /** A project with nothing in it starts with the chat, once; it can be left at once and is always on Settings. It opens when
-    the studio is ready to talk, and not at all where nothing may be changed. */
+    the studio is ready to talk, and not at all where nothing may be changed. Getting ready takes a moment: whoever has gone to
+    another page by then, or has added videos, is not interrupted (1 Jan 2027: it covered the Footage page). */
 function cvFirst() {
   const key = `lc.cv.first.${wsView?.running || ""}`;
   if (cv.first || !wsView?.running || inSample() || lsGet(key, "")) return;
   cv.first = true;
   (async () => { await spLoad(); if (sp.v.gone || sp.v.last) return;
     const v = await post("/api/setup", { action: "open", lang }).catch(() => null);
-    if (v && !v.chat.helps && !document.querySelector("dialog[open]") && atHome()) { lsSet(key, "1"); cvOpen("", v); } })();
+    if (!(atHome() && page === "home" && document.querySelector("#home .hm-one"))) { cv.first = false; return; }  // next time Today is empty
+    if (v && !v.chat.helps && !document.querySelector("dialog[open]")) { lsSet(key, "1"); cvOpen("", v); } })();
 }
 /** On Today while a plan waits: what it is and how far, so that nobody loses it. */
 function cvWaitsHtml() {

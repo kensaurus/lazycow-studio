@@ -42,7 +42,8 @@ number compared is:
 - YouTube: engaged views when most readings have them, else views.
 - Other networks: views, else reach (impressions), else likes + comments + shares + saves.
 
-**Steering threshold.** Until **15 measured posts** exist, suggestions only explore and learned steering stays off.
+**Steering threshold.** Until **15 measured posts** exist on the network that steers, suggestions only explore and learned steering stays off.
+That network is YouTube, or the one with the most measured posts when YouTube has nothing to learn from (`summary().steer`).
 
 ## Common shapes
 
@@ -422,9 +423,11 @@ Since 24 Nov it is a setting, on by default: **Settings › AI › Runs by itsel
   setting decides.
 - `STUDIO_PERF_STEER=1` (or `0`) in `.env` wins over the setting while it is set.
 
-Below 15 measured posts nothing changes. Above it, `service.vary_look` first makes its usual random choice. Then on 70 %
-of reels it replaces the text layout and picture look with one Thompson draw from `learn.steer_draw`; the other 30 %
-explore: they take the look with the fewest measured posts. A look or layout is drawn only when it is at least 90 %
+Below 15 measured posts on the steering network nothing changes. Above it, `service.vary_look` first makes its usual
+random choice. Then on 70 % of reels it replaces the text layout or the picture look with one Thompson draw from
+`learn.steer_draw`; the other 30 % explore one thing (`learn.explore_turn`, settled before the clips and words are
+picked): a look, a headline pattern the word bank can fill, or a length (12-16, 16-22 or 22-35 s, at most 25), the one
+with the fewest measured posts. When the lines or clips do not allow it, the turn tries a look. A look or layout is drawn only when it is at least 90 %
 likely to beat the others (a paused look never); when none is, the reel keeps its random choice and says how many
 posts a side it would take to tell a 1.3× difference apart (`summary().noise.postsNeeded`). Firelight (`ember`) still stays for night and fire themes.
 Without the flag, the random draw is exactly what it was. Each reel keeps why in its project as

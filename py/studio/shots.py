@@ -16,6 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from studio import cvio
 from studio.config import DATA, clip_weights, ffmpeg_bin
 from studio.db import connect
 
@@ -119,7 +120,7 @@ def log_asset(asset: dict, embed: bool = False) -> int:
     if not source or not Path(source).exists():
         return 0
     yunet = _ensure_yunet()
-    face_det = cv2.FaceDetectorYN.create(str(yunet), "", (320, 320)) if yunet else None
+    face_det = cvio.face_detector(yunet, (320, 320)) if yunet else None
     written = 0
     with connect() as con:
         for start, end in _scenes(source):
@@ -135,7 +136,7 @@ def log_asset(asset: dict, embed: bool = False) -> int:
                     if not grabbed:
                         continue
                     paths.append(str(grabbed))
-                    image = cv2.imread(str(grabbed))
+                    image = cvio.imread(str(grabbed))
                     if image is None:
                         continue
                     score = _scores(image, prev, face_det)

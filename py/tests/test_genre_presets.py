@@ -47,9 +47,9 @@ def _words(p: dict) -> list[str]:
     return out + ([k["en"], k["ja"]] if k else [])
 
 
-def test_the_five_genres_are_there_and_each_sets_what_its_genre_needs():
+def test_the_six_genres_are_there_and_each_sets_what_its_genre_needs():
     ps = {p["id"]: p for p in genres.presets()}
-    assert set(ps) == {"myth", "before", "which", "sound", "take"}
+    assert set(ps) == {"myth", "before", "which", "sound", "take", "note"}
     assert genres.make_settings(ps["sound"])["music"] == "off", "just the sound: no music"
     assert genres.make_settings(ps["take"])["cut"] == "take", "one take: two held shots"
     assert genres.make_settings(ps["which"])["look"] == "split", "which one: two pictures side by side"
@@ -58,7 +58,8 @@ def test_the_five_genres_are_there_and_each_sets_what_its_genre_needs():
     assert genres.make_settings(ps["myth"])["kicker"] == {"en": "A common myth", "ja": "よくある誤解"}
     for p in ps.values():
         m = p.get("make") or {}
-        assert set(m) <= {"cut", "music", "look", "recipe", "kicker"}, p["id"]
+        assert set(m) <= {"cut", "music", "look", "recipe", "typeKit", "palette", "motion", "kicker", "words"}, p["id"]
+        assert set(genres.make_settings(p)) >= set(m) - {"cut"}, f"{p['id']}: every value it sets is a known one"
         assert m.get("cut", "short") in genres.CUTS and m.get("music") in (None, "off")
         assert m.get("look") in (None, *LOOKS) and m.get("recipe") in (None, *RECIPES), p["id"]
 
@@ -152,3 +153,42 @@ def test_make_reels_uses_the_genre_one_take_music_off_look_recipe_and_kicker(own
     assert seen["g-take-one"]["variant"] == "one-take" and one["slug"] == "g-take-one"
     s2 = service.handle({"cmd": "assemble", "theme": "g-sound", "slug": "g-sound-one"})
     assert s2["music"] == "off" and projects.load("g-sound-one")["music"] == "off"
+
+
+def test_the_owners_note_is_handwritten_slow_and_in_the_owners_voice(own, monkeypatch, tmp_path):
+    """BL-234, G10: whatever letters the reel drew, the note's are kept; an unknown value in the file is left out."""
+    import studio.projects as projects
+    from studio import service
+
+    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")
+    (tmp_path / "projects").mkdir()
+    genres.apply("note", "g-note")
+    want = {"typeKit": "journal", "palette": "paper", "motion": "type"}
+    assert genres.defaults("g-note") == {"preset": "note", "cut": "walk", "words": "theme", **want}
+    asked = []
+
+    def fake(theme, slug, **kw):
+        asked.append((kw["variant"], kw.get("words"), kw.get("text"), kw.get("recipe")))
+        return {"slug": slug, "seed": 7, "look": None, "music": {"id": "x"}, "shots": [{"src": "a.mp4", "sec": 7}], "made_by": "assembler",
+                "typeKit": "modern", "palette": "mono", "motion": "pop"}
+
+    monkeypatch.setattr(assemble, "assemble", fake)
+    made = service._autopilot(["g-note"], None, False, cut="short", vary=True)
+    got = projects.load(made[0]["slug"])
+    assert asked == [("site-walk", "theme", None, None)] and {k: got[k] for k in want} == want
+    assert genres.make_settings({"id": "x", "make": {"typeKit": "nope", "motion": "rise"}}) == {"preset": "x", "motion": "rise"}
+    words = [ln["en"] for ln in genres.preset("note")["theme"]["lines"]]
+    assert all(w.startswith("I ") for w in words), "first person"
+
+
+def test_the_owners_note_says_the_owners_own_lines(own, monkeypatch):
+    """A reel of it made on 1 Jan 2027 showed one line of the word bank instead of the three that were written."""
+    note, take = genres.apply("note", lang="ja")["key"], genres.apply("take", lang="ja")["key"]
+    assert genres.words_for(note) == "theme" and genres.words_for(take) == "fresh" and genres.words_for("no-such-theme") == "fresh"
+    from studio import service
+
+    asked = []
+    monkeypatch.setattr(assemble, "assemble", lambda *a, **k: asked.append(k) or (_ for _ in ()).throw(ValueError("far enough")))
+    with pytest.raises(ValueError, match="far enough"):
+        service.handle({"cmd": "assemble", "theme": note, "slug": "note-x"})
+    assert asked[0]["words"] == "theme"

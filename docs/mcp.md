@@ -214,7 +214,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 115 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 117 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -226,7 +226,7 @@ Tests (`npm test`):
 | `studio_guide` | Where something is and how it is done (`question`, in your own words), what to do next, what a page is for, and tips for better videos and more viewers, each network's advice with its own page | no |
 | `weekly_goals` | This week's three small goals, how many of the last 12 weeks had something done, and the next filming day; sets their size or the day | only the goals and the day |
 | `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
-| `reel_details` | One reel: shots, music, network files, review notes, render job | no |
+| `reel_details` | One reel: shots, music, network files and whether each fits its network, review notes, render job | no |
 | `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |
 | `swap_shot` | Put one of those clips in, and render again (`render: false` saves the plan only). Refused for an approved, booked or posted reel | yes, on this computer |
 | `set_words` | Write your own words over one shot, and render again; the title and the post that quote the old words follow, and the old line's English goes out of the post. Refused for an approved, booked or posted reel | yes, on this computer |
@@ -238,7 +238,7 @@ Tests (`npm test`):
 | `propose_setup` | Sends a setup plan, or adds to the one that waits. Nothing changes until the person presses ([one-prompt-setup.md](one-prompt-setup.md)) | only the waiting plan |
 | `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
 | `add_footage_folder` | Add a folder with your photos and videos; the studio reads it and keeps watching it. The files stay where they are | yes, on this computer |
-| `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `app`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
+| `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `app`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots), `note` (the owner's note: a few first-person words in handwriting). Its music, cut, look, recipe and letters are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
 | `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
 | `video_kinds` | The broad kinds of video this project makes (advert, product, review, event, behind, news, explainer, teaching, language, recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music, dj, relax, beforeafter), up to three; new reels take turns at them | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
@@ -247,7 +247,7 @@ Tests (`npm test`):
 | `reel_questions` | The questions reels can end on, which reel asks and which answers, and what is still owed; with `could`, the reels whose footage shows an answer | no |
 | `propose_question` | Suggest a question with a one-word answer; no reel uses it before a person approves it | yes, as a suggestion |
 | `question_in_reel` | A reel in Review ends on an approved question (`ask`), answers one (`answer`) or loses either (`off`), and is made again | yes, on this computer |
-| `remix_reel` | Re-render only a reel's sound | yes, on this computer |
+| `remix_reel` | Re-render only a reel's sound; `ambience` switches the quiet sound of the place under the cuts on or off | yes, on this computer |
 | `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
 | `recut_reels` | Make a better cut beside the live one (`slug`, `slugs` or `booked: true`) as a background job (`job_status` slug `versions`); nothing live changes | yes, on this computer |
 | `keep_live_version` | Throw away one candidate cut (`slug`, `n`) and keep the live one; its files are deleted | yes, on this computer |
@@ -259,6 +259,8 @@ Tests (`npm test`):
 | `connect_mushi` | Connect the apps to their Mushi projects, all at once and with no code to copy. `step`: `start` answers a page a person approves in Mushi, `check` lists each app with the project it seems to be, `connect` connects the pairs in `apps`, once the person agreed to them | yes (makes a key in Mushi for each app's videos) |
 | `send_video_to_mushi` | Send a finished app video (`name`, `preset`), or an explainer that shows the app (`explainer`), to the app's Mushi project, where the team can watch it. Connect the app first with `connect_mushi`, or on the App videos page. Mushi keeps one copy of a file, so sending it again is safe | yes (uploads the video to Mushi) |
 | `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
+| `book_photo_set` | Book a photo post a person **approved** as one post with every slide on the Facebook Page or Bluesky (`id`, `network`, `at`; without `at` the next free lunchtime), or take the booking back (`take_back`). Without `id`, the sets, which are approved and where each is booked or out. A slide with a face is left to a person | yes, **posts to the internet** at its time |
+| `export_photo_set` | Make a photo post's pictures in the size another site asks for (`size`: `xiaohongshu` 3:4, or `nap-camp` 3:2 without words), to download and post by hand. Posts nothing. |
 | `job_status` | Progress of a render, remix, upload or post | no |
 | `render_next` | Put a video that waits to be made at the front of the line, or back in its own place; the one being made is not stopped | yes, on this computer |
 | `cancel_job` | Stop a render or remix | yes, on this computer |
@@ -272,7 +274,7 @@ Tests (`npm test`):
 | `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
 | `list_plugins` | The plugins on this computer ([plugins.md](plugins.md)): which are on, which went off because a file changed, and what is wrong with one. Only a person can turn one on, on the studio's own page. Read-only | nothing |
 | `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, how long the sign-in still lasts (where the network says), whether a post will go out, and the latest failed post per network, each with its fix. Read-only | no |
-| `publish_reel` | Post an **approved** reel now, or schedule it | yes, **posts to the internet** |
+| `publish_reel` | Post an **approved** reel now, or schedule it (`three`: an Instagram Story with the cover before the reel and its last picture after it) | yes, **posts to the internet** |
 | `schedule_reel` | Schedule an **approved** reel on TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
 | `list_projects` / `switch_project` | See projects, open another one (the studio restarts on it). The id `sample` makes and opens the sample cafe, to try the studio without footage of your own. A switch is refused while a job runs, and always in a studio pinned with `STUDIO_PROJECT` | switch: yes |
 | `export_project` / `import_project` | Save a whole project as one file (plans, words, apps, videos; never footage, sign-ins or keys), and make a project from such a file. |
@@ -282,7 +284,7 @@ Tests (`npm test`):
 | `anywhere` | Whether the studio is open to your own phone and laptop, the address, the paired devices; with `connections`, which services use a post-quantum key exchange ([anywhere.md](anywhere.md)) | no |
 | `back_up` | The project's backups: the last one, where they are, whether that is another disk; `now: true` makes one, of another project too with `project` | yes with `now`, on this computer |
 | `read_log` | Finished jobs, AI spend, how reels were made, YouTube uploads (today's count against the 100-a-day upload allowance) | no |
-| `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources | no (reads the web, uses Firecrawl credits) |
+| `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources, and ideas from your own footage (`own: true`: only those, free) | no (reads the web, uses Firecrawl credits) |
 | `research_site_check` | The brand website's prices, altitude, inclusions and booking link against the approved copy's facts | no (reads the web) |
 | `research_page` | One page's summary, selling points, and what it says that the approved copy does not | no (reads the web) |
 | `research_events` | Upcoming events near the project's home place, with a post-by date | no (reads the web) |

@@ -145,7 +145,7 @@ RANCH = is_ranch(PROJECTS, ROOT, OVERLAY)
 PLAN = ROOT / "shared" / "reels.json" if RANCH else DATA / "reels.json"
 # The name the studio signs its own files with (calendar entries, synthesised effects): the ranch's own, else the app's.
 STUDIO_NAME: str = (RANCH and RANCH_BRAND.get("studioName")) or "Lazycow Studio"
-# The ranch's Drive folder for drafts and approved files (shared/ranch/brand.json driveFolder); None anywhere else.
+# The ranch's Drive folder for approved files (shared/ranch/brand.json driveFolder); None anywhere else.
 RANCH_DRIVE = SOURCE / RANCH_BRAND["driveFolder"] if RANCH and RANCH_BRAND.get("driveFolder") else None
 READY = Path(os.environ.get("STUDIO_READY") or str(RANCH_DRIVE / "ready" if RANCH_DRIVE else DATA / "ready"))
 

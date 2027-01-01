@@ -52,7 +52,7 @@ A question never changes a setting. Only a clear wish does ("Post on LinkedIn to
 | *Find my snow videos* | The page with the search box, and the word to put in it. |
 
 Questions and wishes can go into the same box: *"Post on LinkedIn too"* changes, *"How do I post on LinkedIn?"* explains. It works
-without Claude as well, for the fifty things people ask most. It never posts, deletes or signs in for you.
+without Claude as well, for the sixty or so things people ask most. It never posts, deletes or signs in for you.
 
 ## Who asks the questions
 

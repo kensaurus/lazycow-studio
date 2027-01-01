@@ -273,7 +273,7 @@ test("BL-146: Bluesky stays under More networks; the user guide says so, and tha
   const channels = JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8")).channels;
   assert.equal(channels.find((c) => c.id === "bluesky").tier, "more");
   const guide = readFileSync(new URL("../docs/handbook.md", import.meta.url), "utf8");
-  assert.match(guide, /no sign-in stands before the first reel: until you approve your first reel, What needs you and Posting hold back sign-in and connect reminders/);
+  assert.match(guide, /[Nn]o sign-in stands before the first reel: until you approve your first reel, What needs you and Posting hold back sign-in and connect reminders/);
   assert.match(guide, /Bluesky, which the studio posts to itself, is under \*\*More networks\*\*/);
 });
 

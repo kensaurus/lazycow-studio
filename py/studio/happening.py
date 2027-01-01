@@ -19,7 +19,7 @@ import re
 import time
 from pathlib import Path
 
-from studio.assemble import _src, can_use, capture_day, why_not
+from studio.assemble import _src, can_use, capture_day, why_not, words_on_sounds
 from studio.guard import assert_copy
 from studio.sphere import MIDDLE, PLANETS
 
@@ -270,7 +270,7 @@ def make(req: dict, rng_seed: int | None = None) -> dict:
     project = {"slug": slug, "title_ja": title["ja"].replace("\n", ""), "season": _season(chosen), "shots": [s for s, _ in chosen], "beats": beats,
                "bed": None, "tags": tags or _tags(), "yt_title": title["ja"].replace("\n", "") + (f"｜{beats[-1]['ja']}" if beats[-1]["ja"] else ""),
                "bpm": None, "made_by": "one thing that happened (vet in the editor)", "seed": seed, "variety": 0.0, "made_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
-               "theme": None, "recipe": None, "kicker": None, "loop": False, "happening": True, "words": {"fresh": True, "from": "maker"},
+               "theme": None, "recipe": None, "kicker": None, "loop": False, "happening": True, "pushes": "few", "ambience": True, "words": {"fresh": True, "from": "maker"},
                "posts": {**caption, "zh": ""}}
     # letters opens on black: here the first frame is the first picture of what happened.
     vary_look(project, "", rng, night=all(r.get("tod") == "night" for _, r in chosen), skip=("letters",))
@@ -291,11 +291,14 @@ def make(req: dict, rng_seed: int | None = None) -> dict:
     if sound == "ambient":
         project.update(music="off", sfx=False)
     elif any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in library()):
-        project["music"] = {"id": draw_track(project, sum(s["sec"] for s in project["shots"]))["id"], "start": None}
+        track = draw_track(project, sum(s["sec"] for s in project["shots"]))
+        project["music"] = {"id": track["id"], "start": None}
         if sound == "under":
             from studio.premise import UNDER_VOLUME
 
             project["music"]["volume"] = UNDER_VOLUME
+        else:
+            project["beats"] = words_on_sounds(project["beats"], project["shots"], track)
     project["sound"] = sound
     if wrong := check_reel(project):
         raise ValueError("; ".join(wrong))

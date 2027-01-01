@@ -8,7 +8,7 @@ OVERVIEW: Since 2025-03-31 an app cannot read a Google Photos library on its own
           and runs the library ingest and tagging on them.
 DEPENDENCIES: studio.youtube (OAuth helpers, OS key-store token storage), studio.config, studio.ingest,
               studio.library; Python stdlib only for HTTP.
-USAGE: python -m studio gphotos status | auth-url | exchange --code C --state S | session |
+USAGE: python -m studio gphotos status | auth-url [--port 4317] | exchange --code C --state S | session |
        poll --id ID | import --id ID     (server/review.mjs: /api/gphotos/*)
 TECHNICAL DETAILS: scope photospicker.mediaitems.readonly; POST /v1/sessions, GET
        /v1/sessions/{id} (mediaItemsSet, pollingConfig), GET /v1/mediaItems?sessionId=,
@@ -33,6 +33,7 @@ from pathlib import Path
 
 from studio.config import DATA
 from studio.youtube import SECRETS, _call, _email_from, _google_error, _json, _protect, _unprotect, _write_secret, client
+from studio.youtube import redirect_uri as youtube_redirect
 
 # openid + email: only to show and check which Google account was connected (the email in the id_token).
 SCOPE = "openid email https://www.googleapis.com/auth/photospicker.mediaitems.readonly"
@@ -41,7 +42,14 @@ SCOPE = "openid email https://www.googleapis.com/auth/photospicker.mediaitems.re
 def expected_account() -> str:
     """The Google account whose Photos the studio reads (STUDIO_GPHOTOS_ACCOUNT); empty = any."""
     return (os.environ.get("STUDIO_GPHOTOS_ACCOUNT") or "").strip().lower()
-REDIRECT = "http://127.0.0.1:4317/oauth/gphotos"
+
+
+
+def redirect_uri(port: int | str | None = None) -> str:
+    """Back to this studio, on the port it runs on (studio.youtube redirect_uri: a Desktop client takes any)."""
+    return youtube_redirect(port).replace("/oauth/youtube", "/oauth/gphotos")
+
+
 API = "https://photospicker.googleapis.com/v1"
 IMPORTS = DATA / "imports" / "google-photos"
 INDEX = DATA / "imports" / "google-photos-index.json"
@@ -151,7 +159,8 @@ def say_place(folder: str, answer: str) -> dict:
     return {"folder": folder, "answer": answer, "ask": places()}
 
 
-def auth_url() -> str:
+def auth_url(port: int | str | None = None) -> str:
+    redirect = redirect_uri(port)
     c = client()
     if not c:
         raise RuntimeError("no Google app yet: see README › Posting to YouTube, step 3")
@@ -161,9 +170,9 @@ def auth_url() -> str:
     SECRETS.mkdir(parents=True, exist_ok=True)
     # Every sign-in page opened in the last hour stays valid (a newer one must not void an older one the person is on).
     pend = [x for x in _pendings() if time.time() - x.get("at", 0) < 3600][-4:]
-    pend.append({"state": state, "verifier": verifier, "at": time.time()})
+    pend.append({"state": state, "verifier": verifier, "at": time.time(), "redirect": redirect})
     (SECRETS / "gphotos_pending.json").write_text(json.dumps(pend), encoding="utf-8")
-    q = {"client_id": c[0], "redirect_uri": REDIRECT, "response_type": "code", "scope": SCOPE, "access_type": "offline",
+    q = {"client_id": c[0], "redirect_uri": redirect, "response_type": "code", "scope": SCOPE, "access_type": "offline",
          "prompt": "select_account consent", "state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
     if expected_account():
         q["login_hint"] = expected_account()  # the chooser opens on the right account
@@ -192,7 +201,7 @@ def exchange(code: str, state: str) -> dict:
     else:
         pend_path.unlink(missing_ok=True)
     cid, sec = client() or ("", "")
-    form = urllib.parse.urlencode({"code": code, "client_id": cid, "client_secret": sec, "redirect_uri": REDIRECT,
+    form = urllib.parse.urlencode({"code": code, "client_id": cid, "client_secret": sec, "redirect_uri": pend.get("redirect") or redirect_uri(),
                                    "grant_type": "authorization_code", "code_verifier": pend["verifier"]}).encode()
     st, _, body = _call("POST", "https://oauth2.googleapis.com/token", data=form, headers={"content-type": "application/x-www-form-urlencoded"})
     if st != 200:

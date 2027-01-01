@@ -7,6 +7,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { assemblePage } from "../server/ui.mjs";
 import { fileURLToPath } from "node:url";
 import { serverSource } from "./fixtures/server-source.mjs";
@@ -264,4 +265,15 @@ test("the work lists name a round of new reels in words, never by its internal n
     const say = new Function("tr", "wsLabel", "reelName", "NET_NAME", `${fn(name)}\n}\nreturn ${name};`)((k) => k, String, String, {});
     assert.equal(say(name === "boardName" ? { slug: "make-my9tv8p1" } : "make-my9tv8p1"), "job.make");
   }
+});
+
+test("the Videos page does not count bookings before the list of posts is in", () => {
+  const src = readFileSync(new URL("../server/ui/js/69-wall.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const known = src.match(/^const WL_KNOWN = .*$/m)[0], stages = src.match(/^const WL_STAGES = .*$/m)[0];
+  const fn = src.slice(src.indexOf("function wlTabsHtml() {"), src.indexOf("\n}", src.indexOf("function wlTabsHtml() {")) + 2);
+  const draw = (loaded) => new Function("postsLoaded", `const WL = { found: [1, 2], pool: [1, 2] }, wlKeep = (r, k) => k !== "scheduled", homeFilter = "all", esc = String, tr = (k) => k;
+    ${stages}\n${known}\n${fn}\nreturn wlTabsHtml();`)(loaded);
+  const n = (html, k) => html.match(new RegExp(`data-wlstage="${k}">[^<]*<span class="n">([^<]*)<`))[1];
+  assert.deepEqual(["all", "review", "ready", "scheduled", "posted"].map((k) => n(draw(false), k)), ["2", "2", "…", "…", "…"]);
+  assert.deepEqual(["all", "ready", "scheduled"].map((k) => n(draw(true), k)), ["2", "2", "0"]);
 });

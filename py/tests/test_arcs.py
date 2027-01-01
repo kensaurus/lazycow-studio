@@ -234,3 +234,25 @@ def test_tracked_bar_starts_replace_the_loudest_of_four_and_snap_to_the_beats(mo
     assert sound.tracked_downbeats("x.mp3", beats) == [0.0, 2.0, 4.0, 6.5]
     monkeypatch.setattr(sound, "_beat_this", lambda: None)
     assert sound.tracked_downbeats("x.mp3", beats) is None
+
+
+def test_a_reel_that_tries_a_length_lands_in_it_and_a_headline_it_tries_reaches_the_words(own_themes, monkeypatch):
+    """BL-190: an explore turn's length shapes the cuts; its headline pattern is handed to the word draw."""
+    from studio import learn, wording
+
+    assemble = own_themes
+    assemble.save_theme("hills", {"hook": {"ja": "Above the hills.", "en": ""}, "lines": [{"ja": "Morning light.", "en": ""}],
+                                  "shots": ["hills from above", "clouds over a ridge", "a forest from the air", "a field at dawn",
+                                            "a valley from a drone", "the sky at sunset"], "style": "lower"})
+    rows = [_row(i) for i in range(12)]
+    monkeypatch.setattr(assemble, "items", lambda query, filters=None, limit=400: [r for r in rows if not (filters or {}).get("kind") or r["kind"] == filters["kind"]][:limit])
+    monkeypatch.setattr(assemble, "save", lambda p: None)
+    for seed, level in enumerate(learn.TRY_SECONDS):
+        p = assemble.assemble(assemble.THEMES["hills"], "hills-0101", seed=seed, words="theme", with_layers=False, mood="steady", arc="even",
+                              turn={"feature": "length", "level": level, "posts": 0})
+        assert learn.tried(p, {"feature": "length", "level": level, "posts": 0}), (level, sum(s["sec"] for s in p["shots"]))
+    asked = []
+    draw = wording.draw
+    monkeypatch.setattr(wording, "draw", lambda *a, **k: asked.append(k.get("pattern")) or draw(*a, **k))
+    assemble.assemble(assemble.THEMES["hills"], "hills-0101", seed=1, with_layers=False, turn={"feature": "hook", "level": "question", "posts": 0})
+    assert "question" in asked

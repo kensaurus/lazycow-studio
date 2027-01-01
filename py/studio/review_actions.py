@@ -11,6 +11,7 @@ NOTES: The source tree is not modified. Ready is a new folder under the SNS edit
 """
 from __future__ import annotations
 
+import os
 import shutil
 from datetime import date
 from pathlib import Path
@@ -117,6 +118,52 @@ def _copy_readable(src, dst):
         return dst
 
 
+def _same(a: Path, b: Path) -> bool:
+    """Is it the same video? One file under two names (a link) answers at once; otherwise every byte is compared."""
+    import filecmp
+
+    try:
+        return os.path.samefile(a, b) or (a.stat().st_size == b.stat().st_size and filecmp.cmp(a, b, shallow=False))
+    except OSError:
+        return False
+
+
+def _drop(old: Path) -> None:
+    try:
+        old.unlink(missing_ok=True)
+    except OSError as err:
+        print(f"NOTE {old.name}: the older video in {old.parent.name} could not be removed ({err.strerror or err})", flush=True)
+
+
+def _ready_copy(drafts: Path, folder: Path) -> None:
+    """A reel's files for a person to post by hand: each different video once, in the folder itself; one folder per network
+    with its cover, post text and credits; README.txt says which video each network gets. The drafts folder holds the video
+    once per network, which costs nothing where links work, but on Google Drive every copy is a whole one: 295 GB for 91 GB
+    of videos on 1 Jan 2027. Two different videos of one name (an old draft) stay in their network's folder."""
+    kept: list[tuple[Path, str]] = []  # (the draft, where it is in the ready folder)
+    which: dict[str, list[str]] = {}
+    for src in sorted(p for p in drafts.rglob("*") if p.is_file()):
+        rel = src.relative_to(drafts)
+        if src.name == "desktop.ini" or ".old-" in src.name:
+            continue
+        place = rel.as_posix()
+        if src.suffix.lower() == ".mp4":
+            seen = next((at for one, at in kept if _same(src, one)), None)
+            if not seen and src.name not in {at for _, at in kept}:
+                place = src.name
+            which.setdefault(rel.parts[0], []).append(seen or place)
+            if (seen or place) != rel.as_posix():  # approved earlier the same day: that video lay here, and would be the old one
+                _drop(folder / rel)
+            if seen:
+                continue
+            kept.append((src, place))
+        (folder / place).parent.mkdir(parents=True, exist_ok=True)
+        _copy_readable(src, folder / place)
+    if which:
+        (folder / "README.txt").write_text("Each video is here once. A network's folder has its cover and its words.\n動画はここに1本ずつ。カバーと文章は、各ネットワークのフォルダにあります。\n\n"
+                                           + "".join(f"{net}: {', '.join(files)}\n" for net, files in which.items()), encoding="utf-8")
+
+
 def approve(slug: str, copy: bool = True) -> Path:
     """Approve a draft and copy its files to the ready folder (returned). copy=False approves at once and leaves the copy
     to copy_ready: posting reads the reel's own files, never this folder, so nothing waits for Drive."""
@@ -212,8 +259,8 @@ def copy_ready(slug: str) -> Path:
 
         drafts = DRAFTS / slug[len("story-"):]
         if drafts.is_dir():
-            # One folder per network, ready to post: video(s), cover, post text, credits.
-            shutil.copytree(drafts, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("desktop.ini", "*.old-*"), copy_function=_copy_readable)
+            folder.mkdir(parents=True, exist_ok=True)
+            _ready_copy(drafts, folder)
             return folder
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(natural, folder / f"{slug}_9x16.mp4")

@@ -533,7 +533,8 @@ def shot_checks(reel: dict, rows: dict | None = None, rendered_faces: dict | Non
 TEXT_STYLES = ("column", "centre", "lower", "split")  # shared/story-layout.mjs STYLES
 
 
-def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = None, night: bool = False, learned: bool = False, skip: tuple = ()) -> dict:
+def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = None, night: bool = False, learned: bool = False, skip: tuple = (),
+              turn: dict | None = None) -> dict:
     """A different look for each new version of a theme: another text layout than the theme's own,
     a type pairing, colours, word motion and grade (studio.typekits),
     the effects (whooshes, riser, hit) on three times in four, and a picture look (shared/looks.json):
@@ -541,7 +542,9 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     (firelight, `ember`, only for night and fire themes).
     Clips and words already differ by seed.
     learned (opt-in): the layout and look are drawn from what has worked (studio.learn.steer_draw) once
-    enough posts are measured; until then, and on its explore turns, the random choice above stands."""
+    enough posts are measured; until then, and on its explore turns, the random choice above stands.
+    turn: what studio.learn explore_turn settled before the reel was made ({}: it follows what worked); left out, the
+    look's own draw decides. A headline or length it tried leaves the look as drawn."""
     from studio.staging import LOOKS
 
     layouts = [s for s in TEXT_STYLES if s != theme_style]
@@ -573,19 +576,20 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     if night:
         project["grade"] = "house"  # the house look keeps a night's dark; a tint would lift it
     if learned:
-        from studio.learn import steer_draw
+        from studio.learn import steer_draw, tried
 
         # Steered by YouTube's own numbers: the only network with enough views per post to learn from (29 Nov review:
         # the pooled model's effects came from one Facebook post).
-        d = steer_draw(theme_style, rng, night=night, looks=looks, network="youtube")
-        if d["mode"] in ("learned", "explore"):  # not this draw's choice any more: how it was chosen is in made.steer
+        d = tried(project, turn) or steer_draw(theme_style, rng, night=night, looks=looks, network="youtube",
+                                               explore=None if turn is None else bool(turn))
+        if d["mode"] == "learned" or "look" in d.get("picks", {}):  # not this draw's choice any more: how it was chosen is in made.steer
             project["odds"].pop("style" if d["mode"] == "learned" and d.get("changes") == "style" and d["style"] else "look", None)
         if d["mode"] == "learned":  # one change: the layout or the look (learn.steer_draw "changes"); the other stays as drawn
             if d.get("changes") == "style" and d["style"]:
                 project["style"] = d["style"]
             else:
                 project["look"] = d["look"]
-        elif d["mode"] == "explore":
+        elif d["mode"] == "explore" and "look" in d["picks"]:
             project["look"] = d["look"]
         steer = {k: d[k] for k in ("mode", "why", "whyJa", "picks") if k in d}
     else:
@@ -666,6 +670,18 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str | Non
         own_recipe = asked_recipe if asked_recipe in RECIPES else THEMES[key].get("recipe") if THEMES[key].get("recipe") in RECIPES else None
         kind_asked = {**{k: (kind or {}).get(k) or ("auto" if video_now else None) for k in ("format", "sound", "text")}, "cut": cut}  # a named cut stands, and the other parts are drawn to suit it
 
+        says = genres.words_for(key)
+        if says == "theme":  # somebody's own lines: every one of them is shown, and no format is drawn that has words of its own
+            kind_asked.update({k: plain if kind_asked[k] in (None, "auto") else kind_asked[k] for k, plain in (("format", "none"), ("text", "captions"))})
+
+        # Does this reel try something (studio.learn explore_turn)? Settled once, before its clips and words are picked.
+        turn = None
+        if vary and learned and not preset:
+            from studio.learn import TRY_SECONDS, explore_turn
+            from studio.wording import hook_patterns
+
+            turn = explore_turn(random.Random(), hook_patterns(key), TRY_SECONDS if cut in ("short", "auto") else (), network="youtube")
+
         def draw_kind() -> dict:
             return pm.draw(random.Random(), pm.recent(all_projects(), skip=slug), kind_asked, own_recipe, vk.lean(video_now))
 
@@ -674,7 +690,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str | Non
             return assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[p["cut"]],
                             recipe=recipe,  # a preset's recipe (or the drawn format) picks and times the reel too
                             strict_cap=by == "auto", mood=shape_now.get("mood"), arc=shape_now.get("arc"),
-                            treatments=shape_now.get("treatments", True) is not False,
+                            treatments=shape_now.get("treatments", True) is not False, turn=turn, words=says,
                             sound=p["sound"] if p["sound"] != "music" else None, text=p["text"] if p["text"] != "captions" else None)
 
         def build() -> dict:
@@ -728,7 +744,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str | Non
             project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut_now == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
             if vary:
                 night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
-                vary_look(project, THEMES[key].get("style", "column"), random.Random(project["seed"]), THEMES[key].get("look"), night, learned)
+                vary_look(project, THEMES[key].get("style", "column"), random.Random(project["seed"]), THEMES[key].get("look"), night, learned, turn=turn)
                 if cut_now != "short" or project.get("music") == "off":
                     project["sfx"] = False  # a long cut, a walk, one take, or a theme that plays its clips' own sound
             genres.apply_make(project, key)  # the genre's music off, look, recipe and kicker (after Vary: the genre is the point)
@@ -1154,7 +1170,7 @@ def handle(req: dict) -> object:
         from studio import genres
 
         variant = CUTS.get(genres.cut_for(req["theme"], "short"))
-        project = assemble(THEMES[req["theme"]], req["slug"], allow_faces=bool(req.get("faces")), since=req.get("since"), variant=variant)
+        project = assemble(THEMES[req["theme"]], req["slug"], allow_faces=bool(req.get("faces")), since=req.get("since"), variant=variant, words=genres.words_for(req["theme"]))
         if genres.apply_make(project, req["theme"]):  # a genre preset's theme: its music off, look, recipe, kicker (BL-195)
             from studio.projects import save
 
@@ -1194,6 +1210,15 @@ def handle(req: dict) -> object:
         from studio import storyboard
 
         return storyboard.handle(req)
+    if cmd == "place_sound":  # the quiet bed of the clips' own sound under a reel (studio.sound.ambience), on or off
+        from studio.projects import load, save
+
+        project = load(req["slug"])
+        if not project or project.get("kind") == "explainer" or len(project.get("shots") or []) < 2:
+            raise ValueError(f"{req['slug']}: only a reel cut from two clips or more can have the place's sound under it")
+        project["ambience"] = bool(req.get("on"))
+        save(project)
+        return {"slug": req["slug"], "ambience": project["ambience"]}
     if cmd == "project":
         from studio.reels import get_reel
 
@@ -1250,6 +1275,10 @@ def handle(req: dict) -> object:
         from studio.review_actions import reasons
 
         return reasons(int(req.get("days") or 30))
+    if cmd == "otio":  # the finished reel as a cut list for another editor (studio.otio)
+        from studio import otio
+
+        return otio.export(req["slug"])
     if cmd == "review":
         from studio.review_actions import list_drafts
 
@@ -1299,6 +1328,12 @@ def handle(req: dict) -> object:
                                       over_cap=int(req["overCap"]) if req.get("overCap") else None)
         if action == "stopped":
             return posting.stopped(int(req["id"]), str(req.get("from") or ""), str(req.get("how") or "removed by hand"))
+        if action == "calendar":  # every booking as one calendar file (server/calendar.mjs)
+            return {"ics": posting.calendar(str(req.get("name") or ""), ja=bool(req.get("ja")))}
+        if action == "fits":  # will it post? length, shape, words and hashtags beside what the network takes (studio.willpost)
+            from studio import willpost
+
+            return willpost.check(req["slug"], req["network"]) if req.get("network") else willpost.check_all(req["slug"])
         if action == "plan":
             return {"id": posting.plan(req["slug"], req["network"], req["at"])}
         if action == "handing":  # your Chrome is about to press Schedule (server/review.mjs startHelperSchedule)

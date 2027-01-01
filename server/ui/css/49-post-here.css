@@ -1,0 +1,15 @@
+/* Post it from this computer (js/79-post-here.js): the video beside four numbered steps; one column on a phone. */
+.phr { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; align-items: start; margin: 4px 0 14px; }
+.phr > video { width: 100%; aspect-ratio: 9 / 16; background: #000; object-fit: contain; }
+.phr > ol { list-style: none; counter-reset: phr; margin: 0; padding: 0; display: grid; gap: 12px; }
+.phr > ol > li { counter-increment: phr; position: relative; padding-left: 38px; display: grid; gap: 6px; justify-items: start; }
+.phr > ol > li::before { content: counter(phr); position: absolute; left: 0; top: -2px; width: 26px; height: 26px; display: grid; place-items: center; background: #111; color: #fff; font-weight: 700; }
+.phr > ol > li.done::before { content: "✓"; }
+:root[data-theme="dark"] .phr > ol > li::before { background: #fff; color: #111; }
+.phr p { margin: 0; } .phr-f { overflow-wrap: anywhere; }
+.phr-w { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; width: 100%; align-items: start; }
+.phr-w label { grid-column: 1 / -1; font-size: 13px; } .phr-w :is(input, textarea) { width: 100%; box-sizing: border-box; font: inherit; resize: vertical; }
+.fj-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, max-content)); gap: 8px; margin: 14px 0 10px; }
+@media (max-width: 640px) { .phr { grid-template-columns: minmax(0, 1fr); } .phr > video { width: 130px; } .fj-ways { grid-template-columns: minmax(0, 1fr); } }
+.phr-box > .tr-go { display: none; }  /* its own last step ends it, and the x closes it */
+.phr-box { max-height: calc(100dvh - 24px); overflow: auto !important; }

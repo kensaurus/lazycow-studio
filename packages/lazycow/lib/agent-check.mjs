@@ -36,7 +36,7 @@ export function tryMcp({ command, args, env = process.env, cwd, timeoutMs = 20_0
     };
     const timer = setTimeout(() => end("timeout"), timeoutMs);
     child.on("error", () => end("no_start"));
-    child.on("exit", () => end(out.started ? "ended" : "no_start"));
+    child.on("close", () => end(out.started ? "ended" : "no_start"));  // not "exit": that can come before its last line is read
     child.stdin.on("error", () => {});
     child.stderr.on("data", (c) => { note = (note + c).slice(-2000); });
     createInterface({ input: child.stdout }).on("line", (line) => {

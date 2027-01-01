@@ -318,12 +318,7 @@ function renderHome(force) {
   ftNote();  // a full-mode tool opened by its address in simple mode says so, with the switch
   WN.draw();  // "What needs you" under the header follows what the page knows now
   watchWires();  // any node-and-wire map on the page draws its wires once laid out
-  // A tab row wider than the screen: the open tab in view, and a fade on each side that has more.
-  document.querySelectorAll("#home .subtabs, #home .posttabs").forEach((row) => {
-    const on = row.querySelector(".on"); if (!on || row.scrollWidth <= row.clientWidth + 1) return;
-    const a = on.offsetLeft - row.offsetLeft, b = a + on.offsetWidth;
-    if (a < row.scrollLeft || b > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, b - row.clientWidth + 24);
-  });
+  tabsInView();
   navFades(); requestAnimationFrame(navFades);  // again once the new page is laid out
   keepQuickPlay();
   resumeVideos(watched);

@@ -20,7 +20,7 @@ test("a reel handed to a phone is served under its secret link only, with its wo
   const dir = mkdtempSync(join(tmpdir(), "pickup-"));
   const file = join(dir, "reel_tiktok.mp4");
   writeFileSync(file, Buffer.from("not really a video"));
-  const st = openPickup({ file, title: "夜は暗い", text: "星が見える。 #星空", network: "TikTok", host: "127.0.0.1" });
+  const st = await openPickup({ file, title: "夜は暗い", text: "星が見える。 #星空", network: "TikTok", host: "127.0.0.1" });
   try {
     assert.equal(st.open, true);
     assert.match(st.url, new RegExp(`^http://127\\.0\\.0\\.1:${PORT}/p/[A-Za-z0-9_-]{16}/$`));

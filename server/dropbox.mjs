@@ -46,28 +46,46 @@ export function safeName(name = "") {
 const slugWho = (who = "") => String(who).normalize("NFC").replace(/[\u0000-\u001f<>:"/\\|?*.\s]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "guest";
 const sameToken = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
 
-let server = null, state = null;
+let server = null, state = null, opening = /** @type {Promise<any> | null} */ (null);
+
+/** Listen for phones on `port`, or on 10, 20 or 30 above it when another program has it: a second studio on this computer
+    did, and the page showed a QR code that led nowhere (1 Jan 2027). Gives the port it got. @param {import("node:http").Server} s @param {number} port */
+export async function listenFree(s, port) {
+  for (const p of [port, port + 10, port + 20, port + 30]) {
+    const err = /** @type {any} */ (await new Promise((done) => {
+      const bad = (/** @type {Error} */ e) => { s.off("listening", good); done(e); }, good = () => { s.off("error", bad); done(null); };
+      s.once("error", bad).once("listening", good).listen(p, "0.0.0.0");
+    }));
+    if (!err) return p;
+    if (!["EADDRINUSE", "EACCES"].includes(err.code)) throw err;
+  }
+  throw Object.assign(new Error(`Another program uses the way in for phones (ports ${port} to ${port + 30}). Close it, or set another port in the settings file.`), { status: 409 });
+}
 
 export function dropState() {
   if (!state) return { open: false };
-  const { token, until, received, bytes, folders, lastAt, host } = state;
-  return { open: true, until: new Date(until).toISOString(), url: host ? `http://${host}:${DROP_PORT}/d/${token}` : null, host, port: DROP_PORT, received, bytes, folders: [...folders], lastAt };
+  const { token, until, received, bytes, folders, lastAt, host, port } = state;
+  return { open: true, until: new Date(until).toISOString(), url: host ? `http://${host}:${port}/d/${token}` : null, host, port, received, bytes, folders: [...folders], lastAt };
 }
 
-/** Open the drop box for `hours` (1-12). inbox: the folder files go to. onFiles(): called once uploads go quiet. */
-export function openDrop({ hours = 3, inbox, onFiles, place = "" }) {
+/** Open the drop box for `hours` (1-12). inbox: the folder files go to. onFiles(): called once uploads go quiet.
+    Answers when phones can really reach it. */
+export async function openDrop({ hours = 3, inbox, onFiles, place = "" }) {
   const h = Math.max(1, Math.min(12, Math.round(Number(hours) || 3)));
   const host = lanAddress();
   if (!host) throw Object.assign(new Error("This computer is not on a local network (Wi-Fi or cable), so phones cannot reach it."), { status: 409 });
   mkdirSync(inbox, { recursive: true });
+  if (opening) { await opening; return dropState(); }  // pressed twice: the second press gets the same box
   if (state) { state.until = Date.now() + h * 3600e3; clearTimeout(state.timer); state.timer = setTimeout(closeDrop, h * 3600e3); return dropState(); }
-  state = { token: randomBytes(9).toString("base64url"), until: Date.now() + h * 3600e3, received: 0, bytes: 0, folders: new Set(), lastAt: null, host, inbox, onFiles, quiet: null,
+  const s = createServer((req, res) => handle(req, res).catch(() => { if (!res.headersSent) send(res, 500, "error"); }));
+  s.requestTimeout = 0;  // a big video over Wi-Fi takes a while; the socket's own timeout below still applies
+  opening = listenFree(s, DROP_PORT).finally(() => { opening = null; });
+  const port = await opening;
+  s.on("error", () => closeDrop());
+  server = s;
+  state = { port, token: randomBytes(9).toString("base64url"), until: Date.now() + h * 3600e3, received: 0, bytes: 0, folders: new Set(), lastAt: null, host, inbox, onFiles, quiet: null,
     page: dropPage(place) };
   state.timer = setTimeout(closeDrop, h * 3600e3);
-  server = createServer((req, res) => handle(req, res).catch(() => { if (!res.headersSent) send(res, 500, "error"); }));
-  server.requestTimeout = 0;  // a big video over Wi-Fi takes a while; the socket's own timeout below still applies
-  server.on("error", () => closeDrop());
-  server.listen(DROP_PORT, "0.0.0.0");
   return dropState();
 }
 export function closeDrop() {

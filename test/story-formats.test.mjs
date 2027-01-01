@@ -35,7 +35,7 @@ test("every Story format has its look in Post.tsx, with its fonts, and a sticker
 test("POST /api/stills/make takes a known format only, and the file route serves the sticker guides", () => {
   assert.match(server, /const STORY_FORMATS = \(\(\) => \{ try \{ return JSON\.parse\(readFileSync\(join\(ROOT, "shared", "story-formats\.json"\), "utf8"\)\)\.formats\.map\(\(f\) => f\.id\);/);
   assert.match(server, /if \(!STORY_FORMATS\.includes\(b\.format\)\) return send\(res, 400, \{ error: `format: one of \$\{STORY_FORMATS\.join\(", "\)\}` \}\);\s*args\.push\("--format", b\.format\);/);
-  assert.match(server, /\/\^\(\(slide-\\d\{2\}\|guide-\\d\{2\}\|strip\|story\)\\\.jpg\|story\\\.mp4\)\$\/\.test\(f\)/);
+  assert.match(server, /\/\^\(\(slide-\\d\{2\}\|guide-\\d\{2\}\|xiaohongshu-\\d\{2\}\|nap-camp-\\d\{2\}\|strip\|story\)\\\.jpg\|story\\\.mp4\|\(xiaohongshu\|nap-camp\)\\\.zip\)\$\/\.test\(f\)/);
 });
 
 test("Photo posts: a Format select makes Stories in that format, and a format set shows its Story, frames and sticker note", async () => {

@@ -30,6 +30,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from studio import cvio
 from studio.aesthetic import score as aesthetic_score
 from studio.config import DATA, RANCH, SOURCE, clip_weights, ffmpeg_bin
 from studio.formats import seek_input
@@ -390,7 +391,7 @@ def _faces(img: np.ndarray) -> int:
     if not model.exists():
         return 0
     if not hasattr(_LOCAL, "face"):
-        _LOCAL.face = cv2.FaceDetectorYN.create(str(model), "", (320, 320), 0.75)
+        _LOCAL.face = cvio.face_detector(model, (320, 320), 0.75)
     _LOCAL.face.setInputSize((img.shape[1], img.shape[0]))
     _, found = _LOCAL.face.detect(img)
     return 0 if found is None else len(found)
@@ -406,10 +407,10 @@ def _analyse(row: dict) -> dict | None:
         return {"asset_id": row["id"], "error": str(exc)[:200]}
     if not frames:
         return {"asset_id": row["id"], "error": "no frame"}
-    imgs = [cv2.imread(str(f)) for f in frames]
+    imgs = [cvio.imread(str(f)) for f in frames]
     imgs = [i for i in imgs if i is not None]
     if not imgs:
-        return {"asset_id": row["id"], "error": "unreadable frame"}
+        return {"asset_id": row["id"], "error": "unreadable picture"}
     gray = [cv2.cvtColor(i, cv2.COLOR_BGR2GRAY) for i in imgs]
     h, w = imgs[0].shape[:2]
     return {
@@ -509,6 +510,8 @@ def _tries(tags: str | None) -> int:
         said = json.loads(tags or "{}")
     except ValueError:
         return LOOKS
+    if isinstance(said, dict) and said.get("error") == "unreadable frame":
+        return 0  # before 0.71.0: the folder's name could not be read, not the clip (studio.cvio). Looked at afresh.
     return int(said.get("tries") or 1) if isinstance(said, dict) and "error" in said else LOOKS
 
 

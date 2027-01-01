@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from studio import cvio
 from studio.config import DATA, ffmpeg_bin
 
 CACHE = DATA / "quality.json"
@@ -114,8 +115,6 @@ def audio_of(path: str | Path, start: float = 0.0, sec: float | None = None, rat
 
 def measure(item: dict) -> dict:
     """Peak sharpness (pictures from the library's keyframes), and for a clip its shake and wind. Cached."""
-    import cv2
-
     cache = load()
     k = _key(item["path"])
     if k in cache:
@@ -126,7 +125,7 @@ def measure(item: dict) -> dict:
             thumbs = json.loads(thumbs)
         except ValueError:
             thumbs = [thumbs]
-    out: dict = {"peak": peak_sharp([cv2.imread(str(t)) for t in thumbs if t and Path(t).exists()])}
+    out: dict = {"peak": peak_sharp([cvio.imread(str(t)) for t in thumbs if t and Path(t).exists()])}
     if item.get("kind") == "video":
         dur = float(item.get("duration") or 0)
         mid = max(0.0, dur / 2 - 1.5)

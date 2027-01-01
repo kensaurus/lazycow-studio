@@ -459,6 +459,32 @@ def _beats(theme: dict, chosen: list[dict], walk: bool = False) -> list[dict]:
     return beats
 
 
+ONSET_REACH = 0.2  # s (six frames): a line moves this far at most to come in on a sound
+
+
+def words_on_sounds(beats: list[dict], shots: list[dict], track: dict) -> list[dict]:
+    """Each line that comes in on a cut comes in on the sound nearest to it instead, when the track has one within
+    ONSET_REACH (BL-073: text that lands on a sound, not on a grid). Never before its cut (it belongs to that shot), and
+    never so late that it is too short to read. The headline stays whole on the first frame and the end card on its
+    shot. track: the music the reel plays (studio.sound.draw_track)."""
+    from studio.plancheck import needs, settings
+    from studio.sound import lead_in, track_onsets
+
+    cuts = [sum(s["sec"] for s in shots[:k]) for k in range(len(shots))]
+    lead = lead_in(track)  # the mix starts the track where its sound starts
+    onsets = [o - lead for o in track_onsets(track["file"])]
+    cfg, out = settings(), []
+    for b in beats:
+        cut = next((c for c in cuts if c > 0 and abs(b["startSec"] - 0.1 - c) < 0.02), None) if b["kind"] == "line" else None
+        if cut is not None:
+            near = [o for o in onsets if cut <= o and abs(o - b["startSec"]) <= ONSET_REACH
+                    and (o <= b["startSec"] or b["endSec"] - o >= max(needs(b, cfg), 1.1))]
+            if near:
+                b = {**b, "startSec": round(min(near, key=lambda o: abs(o - b["startSec"])), 2), "cutSec": round(cut, 2)}  # the cut's own sound stays on the cut (studio.sound.sfx_plan)
+        out.append(b)
+    return out
+
+
 VARIETY = 0.03  # how far below the best score a clip may be and still be drawn; 0 = always the best
 PHOTO_SHARE = 0.3  # photos in a reel at most (reels.check_reel refuses more: video is the main track)
 DRAW_K = 8       # candidates per slot the draw chooses from (4 before 29 Nov)
@@ -873,7 +899,8 @@ def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[
 def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | None = None, rhythm: list[float] | None = None,
              seed: int | None = None, variety: float = VARIETY, variant: str | None = None, words: str = "fresh",
              with_layers: bool = True, recipe: str | None = None, strict_cap: bool = False, mood: str | None = None,
-             arc: str | None = None, treatments: bool = True, sound: str | None = None, text: str | None = None) -> dict:
+             arc: str | None = None, treatments: bool = True, sound: str | None = None, text: str | None = None,
+             turn: dict | None = None) -> dict:
     """Pick one asset per slot and save a project. Returns the project.
     The seed makes a version reproducible; "New version" draws a new one. Every slot's search line,
     candidates and scores are kept in project["trace"] for the Log page.
@@ -885,7 +912,9 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     keeps every shot plain (no reverse, slow, fast or punch-in).
     sound / text (7 Dec 2026, studio.premise): "ambient" plays the clips' own sound with no track, "under" keeps the track
     far under it; text "single" or "topline" holds the headline over the whole reel with no lines (the end card stays),
-    "stack" keeps each line on screen as the next arrives (src/Story.tsx)."""
+    "stack" keeps each line on screen as the next arrives (src/Story.tsx).
+    turn (1 Jan 2027, studio.learn explore_turn): a headline pattern or, for a short reel, a length this reel tries, where
+    the approved lines and the clips allow it."""
     seed = int(time.time() * 1000) % 2_147_483_647 if seed is None else seed
     rng = random.Random(seed)
     key = next((k for k, v in THEMES.items() if v is theme), None)
@@ -913,8 +942,13 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         from studio.learn import pick_level
 
         srng = random.Random(seed ^ 0x5EED)
-        learned = {} if (mood and arc) else {k: pick_level(k, v, srng) for k, v in (("mood", tuple(arcs.MOODS)), ("arc", arcs.ARCS))}
+        learned = {} if (mood and arc) else {k: pick_level(k, v, srng, network="youtube") for k, v in (("mood", tuple(arcs.MOODS)), ("arc", arcs.ARCS))}
         shape = arcs.draw(srng, novelty.ledger(skip=slug), learned, mood, arc)
+    trying = {(turn or {}).get("feature"): (turn or {}).get("level")}
+    if shape and trying.get("length"):
+        from studio.learn import TRY_SECONDS
+
+        shape = {**shape, "total": TRY_SECONDS[trying["length"]]}
     same_day = report or bool(theme.get("sameDay"))
     short = REPORT_RHYTHM if report else RHYTHM
     # 7 Dec 2026: how many shots follows the mood (studio.arcs.shot_plan): 87 of 135 reels since 29 Nov had exactly
@@ -925,7 +959,7 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         from studio.arcs import shot_plan, targets
 
         slot_plan = shot_plan(len(theme["slots"]), shape["mood"], random.Random(seed ^ 0xC0DE))
-        rhythm = [max(1.0, round(t * 2) / 2) for t in targets(len(slot_plan), shape["mood"], shape["arc"])]
+        rhythm = [max(1.0, round(t * 2) / 2) for t in targets(len(slot_plan), shape["mood"], shape["arc"], shape.get("total"))]
     rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else short)[: len(theme["slots"])]
     emb_rows = _emb_rows()
     with batch():  # picking writes nothing: one build of the catalog rows for the reel's nine searches or so
@@ -977,9 +1011,11 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     if shape and bpm is None:  # no beat to follow (no track, or one without a pulse): the arc's lengths on the 0.5 s grid
         from studio.arcs import targets
 
-        for c, t in zip(chosen, targets(len(chosen), shape["mood"], shape["arc"])):
+        for c, t in zip(chosen, targets(len(chosen), shape["mood"], shape["arc"], shape.get("total"))):
             c["sec"] = round(max(1.0, min(t, _room(c))) * 2) / 2
     _reach_min_length(chosen, long_cut, variant)
+    if shape and shape.get("total"):
+        _into_length(chosen, trying["length"])
     shots = []
     for c in chosen:
         shot = {"src": _src(c["cand"]["path"]), "sec": c["sec"], "role": f"auto: {c['slot']} (match {c['cand'].get('match')})"}
@@ -1023,7 +1059,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
 
         facts = [{"season": c["cand"].get("season"), "tod": c["cand"].get("tod"), "tags": set(c["cand"].get("top") or []),
                   "built": built(emb_rows.get(c["cand"]["id"]))} for c in chosen]
-        drawn = draw_words(key, cue_slots, rng, n_lines=len(theme["beats"]) - 1, under=beat_shots(when, [{"sec": c["sec"]} for c in chosen], facts))
+        drawn = draw_words(key, cue_slots, rng, n_lines=len(theme["beats"]) - 1, under=beat_shots(when, [{"sec": c["sec"]} for c in chosen], facts),
+                           pattern=trying.get("hook"))
         theme = {**theme, "beats": [("hook", *drawn["hook"])] + [("line", ja, en) for ja, en in drawn["lines"]]}
     if drawn:
         # The timing the lines were checked against. A place no approved line suits is left empty (studio.wording.draw
@@ -1034,6 +1071,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         beats = drop_left_out(when, drawn.get("at") or list(range(len(drawn["lines"]))), drawn["lines"])
     else:
         beats = _beats({**theme, "cues": []} if even else theme, chosen, walk)
+    if music_pick and sound != "under":  # far under the clips' own sound, nobody hears the note a line would land on
+        beats = words_on_sounds(beats, shots, music_pick)
     if stage["recipe"] == "countdown":
         beats = number_lines(beats)
     if text in ("single", "topline"):
@@ -1052,6 +1091,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         "yt_title": theme["yt_title"],
         "style": theme.get("style", "column"),
         "bpm": bpm,
+        "pushes": "few",  # BL-073: a push-in on one still picture in three, not on every shot (reels.few_pushes)
+        "ambience": True,  # BL-010: one quiet bed of the clips' own sound under the cuts (studio.sound.ambience)
         "made_by": "assembler (vet in the editor)",
         "seed": seed,
         "variety": variety,
@@ -1156,6 +1197,24 @@ def _reach_min_length(chosen: list[dict], long_cut: bool = False, variant: str |
         min(grow, key=lambda c: c["sec"])["sec"] += 0.5
 
 
+def _into_length(chosen: list[dict], bucket: str) -> None:
+    """A beat that lands a little outside the length this reel tries (learn.TRY_SECONDS): take half seconds off the longest
+    shots, or give them to the shortest, until it is inside. Left as it is when the clips cannot."""
+    from studio.learn import TRY_SECONDS, length_bucket
+    from studio.reels import LENGTH_RULE
+
+    aim = TRY_SECONDS[bucket]
+    for _ in range(40):
+        total = sum(c["sec"] for c in chosen)
+        if length_bucket(total) == bucket and total <= LENGTH_RULE[None][1]:
+            return
+        step = 0.5 if total < aim else -0.5
+        fit = [c for c in chosen if 1.0 <= c["sec"] + step and (step < 0 or c["sec"] + step <= _room(c))]
+        if not fit:
+            return
+        (min if step > 0 else max)(fit, key=lambda c: c["sec"])["sec"] += step
+
+
 def _room(c: dict) -> float:
     """The longest a picked clip can play: 2 s for a photo, else what the clip holds (0.6 s spare), at most 4 s."""
     return 2.0 if c["cand"]["kind"] == "photo" else min(4.0, max(1.0, (c["cand"]["duration"] or 4) - 0.6))
@@ -1166,25 +1225,29 @@ def _on_the_beat(theme: dict, chosen: list[dict], rng: random.Random | None = No
     """Move the shot lengths onto the reel's music (`music`, else the theme's). Keeps the 0.5 s grid. None when the
     track has no beat. shape (studio.arcs.draw): the cuts aim for the mood and arc's lengths, shorter where the track
     is loud, the held shots ending on a bar's first beat."""
-    from studio.sound import choose_music, fit_cuts, track_beats, track_energy
+    from studio.sound import choose_music, fit_cuts, lead_in, track_beats, track_energy
 
     key = next((name for name, item in THEMES.items() if item is theme), "view")
     music = music or choose_music({"slug": key, "music": "auto"}, 12)
     if not music:
         return None
+    heard = track_beats(music["file"])
+    lead = lead_in(music) if heard else 0.0  # the mix starts the track where its sound starts: the reel's second 0
+    beats = [round(b - lead, 3) for b in heard if b >= lead]
     if shape:
         from studio.arcs import targets
 
         feel = track_energy(music["file"])
-        lengths = fit_cuts(track_beats(music["file"]), len(chosen), rng=rng, targets=targets(len(chosen), shape["mood"], shape["arc"]),
-                           energy=feel.get("energy"), downbeats=feel.get("downbeats"))
+        loud = [e for b, e in zip(heard, feel.get("energy") or []) if b >= lead]
+        lengths = fit_cuts(beats, len(chosen), rng=rng, targets=targets(len(chosen), shape["mood"], shape["arc"], shape.get("total")),
+                           energy=loud or None, downbeats=[round(b - lead, 3) for b in feel.get("downbeats") or [] if b >= lead] or None)
     else:
-        lengths = fit_cuts(track_beats(music["file"]), len(chosen), rng=rng)
+        lengths = fit_cuts(beats, len(chosen), rng=rng)
     if not lengths:
         return None
     for cand, length in zip(chosen, lengths):
         cand["sec"] = round(max(1.0, min(length, _room(cand))) * 2) / 2
-    gaps = [b2 - b1 for b1, b2 in zip(track_beats(music["file"]), track_beats(music["file"])[1:]) if 0.3 < b2 - b1 < 1.5]
+    gaps = [b2 - b1 for b1, b2 in zip(beats, beats[1:]) if 0.3 < b2 - b1 < 1.5]
     return round(60 / sorted(gaps)[len(gaps) // 2]) if gaps else None
 
 

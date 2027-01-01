@@ -96,7 +96,7 @@ function wlSay(r, s = reelState(r)) {
   const j = r.job, day = s === "scheduled" ? stateLine(r, s) : "";
   if (s === "making") return j?.status === "queued" ? `${tr("rr.turn", { n: j.position || "…" })}${psClockAt(j) ? ` · ${psClockAt(j)}` : ""}` : psClockAt(j) ? tr("rr.readyat", { t: psClockAt(j) }) : stateLine(r, s);
   if (wlWaits(r)) return day ? tr("rr.yesfor", { d: day }) : stateLine(r, "topost");
-  return s === "topost" && r.status === "approved" ? tr("rr.notbooked") : stateLine(r, s);
+  return s === "topost" && r.status === "approved" ? tr(postsLoaded ? "rr.notbooked" : "cx.ready") : stateLine(r, s);
 }
 function wlTile(r, i, flag) {
   const s = reelState(r), st = wlWaits(r) ? "review" : stageOf(r), say = wlSay(r, s), on = r.slug === WL.sel, vid = busyJob(r) ? "" : reelVid(r), title = vxTitle(r), views = wlViews(r), kind = vxType(r), failed = r.job?.status === "error";
@@ -115,10 +115,12 @@ function wlTiles(from = 0) {
   const at = new Map(WL.pool.map((r) => [r.slug, r]));
   return list.slice(from).map((slug, k) => { const i = from + k, d = WL.days[i]; return wlTile(at.get(slug), i - from, dated && (i === 0 || WL.days[i - 1] !== d) ? (d === "mnow" ? tr("q.running") : `${d === "mnext" ? tr("rr.next") : weekLabel(d)} ${c.get(d)}`) : ""); }).join("");
 }
+/* The stages that need no list of posts. The others wait for it: "Approved 383, Scheduled 0" stood here for a second. */
+const WL_KNOWN = new Set(["all", "draft", "making", "review", "house"]);
 function wlTabsHtml() {
   const c = Object.fromEntries(WL_STAGES.map(([k]) => [k, WL.found.filter((r) => wlKeep(r, k)).length])), any = (k) => WL.pool.some((r) => wlKeep(r, k));
   const tabs = WL_STAGES.filter(([k]) => k === homeFilter || !["skip", "house"].includes(k) || any(k));
-  return `${tabs.map(([k, l]) => `<button type="button" role="tab" id="wlt-${k}" aria-controls="wlWall" aria-selected="${homeFilter === k}" tabindex="${homeFilter === k ? 0 : -1}" class="${homeFilter === k ? "on" : ""}${c[k] ? "" : " zero"} s-${k}" data-wlstage="${k}">${esc(tr(l))}<span class="n">${c[k]}</span></button>`).join("")}<i class="wl-ink" aria-hidden="true"></i>`;
+  return `${tabs.map(([k, l]) => `<button type="button" role="tab" id="wlt-${k}" aria-controls="wlWall" aria-selected="${homeFilter === k}" tabindex="${homeFilter === k ? 0 : -1}" class="${homeFilter === k ? "on" : ""}${c[k] ? "" : " zero"} s-${k}" data-wlstage="${k}">${esc(tr(l))}<span class="n">${postsLoaded || WL_KNOWN.has(k) ? c[k] : "…"}</span></button>`).join("")}<i class="wl-ink" aria-hidden="true"></i>`;
 }
 function wlNextHtml() {
   const n = WL.list.length, link = (href, icon, key, v) => `<a class="btn primary" href="${href}" data-kind="open">${ico(icon, "sm")}${esc(tr(key, v))}</a>`;

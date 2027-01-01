@@ -1,6 +1,6 @@
 /* ---------- basics ---------- */
 const $ = (s) => document.querySelector(s);
-const file = (p) => "/file?p=" + encodeURIComponent(p);
+const file = (p) => "/file?p=" + encodeURIComponent(p).replace(/'/g, "%27");  // it stands in url('…') too, where the ' of "Mom's cafe" ended the address: no picture (1 Jan 2027)
 const thumb = (p, w) => file(p) + "&w=" + w;  // a small copy of a picture, for cards and rows
 /* An e-mail address shortened on screen ("ke…@gmail.com"), the whole one on hover: screenshots and screen shares
    should not carry it. */
@@ -40,7 +40,7 @@ let revOnly = null;  // a phone opened one reel: Review shows just that one
 const PHOTO_SET_RX = /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/;
 function reelName(slug) {
   const r = (typeof overview !== "undefined" && overview?.reels || []).find((x) => x.slug === slug);
-  if (!r && PHOTO_SET_RX.test(slug || "")) {  // a photo post's Story (network photo-story)
+  if (!r && PHOTO_SET_RX.test(slug || "")) {  // a photo post (networks photo-story, photo-facebook, photo-bluesky)
     const s = (globalThis.PH_SETS || []).find((x) => x.id === slug);
     if (!globalThis.PH_SETS && !reelName.askedSets) {  // names live with the sets: read them once, then draw again
       reelName.askedSets = true;
@@ -73,7 +73,7 @@ const HELPER_NETS = NETS.filter((n) => n.helper).map((n) => n.id);  // the brows
 const NET_NAME = Object.defineProperties({}, Object.fromEntries(NETS.map((n) => [n.id, { enumerable: true, get: () => (lang === "ja" && n.ja) || n.name }])));
 /* NETS end */
 /* Each network: its brand mark (#n-… in the sprite; a letter where there is none) and brand colour. */
-const CH_STYLE = { instagram: ["@instagram", "#c13584"], "instagram-story": ["@instagram", "#e1306c"], "photo-story": ["@instagram", "#e1306c"], threads: ["@threads", "#101010"], facebook: ["@facebook", "#1877f2"], "youtube-shorts": ["@youtube", "#e62117"], tiktok: ["@tiktok", "#101010"], x: ["@x", "#000"],
+const CH_STYLE = { instagram: ["@instagram", "#c13584"], "instagram-story": ["@instagram", "#e1306c"], "photo-story": ["@instagram", "#e1306c"], "photo-facebook": ["@facebook", "#1877f2"], "photo-bluesky": ["@bluesky", "#0085ff"], threads: ["@threads", "#101010"], facebook: ["@facebook", "#1877f2"], "youtube-shorts": ["@youtube", "#e62117"], tiktok: ["@tiktok", "#101010"], x: ["@x", "#000"],
   linkedin: ["@linkedin", "#0a66c2"], line: ["@line", "#06c755"], "line-voom": ["@line", "#06c755"], "line-oa": ["@line", "#06c755"], gbp: ["@gbp", "#4285f4"], pinterest: ["@pinterest", "#e60023"], bluesky: ["@bluesky", "#0085ff"], note: ["@note", "#41c9b4"],
   kensaurus: ["k", "#4d6b52"], zenn: ["Z", "#3ea8ff"], mastodon: ["M", "#563acc"], xiaohongshu: ["@xiaohongshu", "#ff2442"] };
 for (const n of NETS) if (n.mark) CH_STYLE[n.ch] ??= [n.mark, n.color || "#555"];  // a network without a picture here brings its own letter
@@ -125,6 +125,16 @@ function navFades() {
   document.querySelectorAll(FADE_ROWS).forEach((nav) => {
     nav.classList.toggle("more-l", nav.scrollLeft > 2);
     nav.classList.toggle("more-r", nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2);
+  });
+}
+/* A tab row wider than the screen: the open tab in view and clear of the 36 px fades. Called again when the counts
+   arrive (57-places.js ctPaint): they make every tab wider, and the open one slid out under the edge (1 Jan 2027). */
+const FADE_PX = 40;
+function tabsInView() {
+  document.querySelectorAll("#home .subtabs, #home .posttabs").forEach((row) => {
+    const on = row.querySelector(".on"); if (!on || row.scrollWidth <= row.clientWidth + 1) return;
+    const a = on.offsetLeft - row.offsetLeft, b = a + on.offsetWidth;
+    if (a < row.scrollLeft + FADE_PX || b > row.scrollLeft + row.clientWidth - FADE_PX) row.scrollLeft = Math.max(0, b - row.clientWidth + FADE_PX);
   });
 }
 addEventListener("resize", () => navFades(), { passive: true });
@@ -988,6 +998,7 @@ function live() {
     if (j.kind === "build" && !isActive(j)) sbForget(j.slug);  // 36-storyboard.js
     if (j.kind === "product") pvJob(j);  // Product videos (22-product.js): its progress panel
     if (j.slug === "stills-story") phStoryJob(j);
+    if (j.slug === "stills-post") phPostJob(j);
     if (j.slug === "voice-install") pfVoiceJob(j);  // 38-app-film.js
     if (["done", "error", "cancelled"].includes(j.status)) { const w = jobWaiters.get(j.slug); if (w) { jobWaiters.delete(j.slug); w(j); } }
     if (j.slug === "places") {  // place names for the map (a person pressed Get place names)
@@ -1148,6 +1159,7 @@ function renderAudioTab() {
       <button class="toggle ${edit.music === "auto" ? "on" : ""}" data-music-mode="auto" title="${esc(tr("et.auto.d"))}">${ico("volume", "sm")}${tr("et.auto")}</button>
       <button class="toggle ${edit.music === "off" ? "on" : ""}" data-music-mode="off">${ico("x", "sm")}${tr("et.nomusic")}</button>
       <button class="toggle ${edit.sfx ? "on" : ""}" data-sfx-toggle="1" title="${esc(tr("et.fx.d"))}">${ico("volume", "sm")}${tr(edit.sfx ? "et.fxon" : "et.fxoff")}</button>
+      <button class="toggle ${edit.keep?.ambience ? "on" : ""}" id="placeSound" title="${esc(tr("et.amb.d"))}">${ico("wave", "sm")}${tr(edit.keep?.ambience ? "et.ambon" : "et.amboff")}</button>
     </div>
     ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">${tr("et.volume")}</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
       <div class="row"><span class="meta" style="width:70px">${tr("et.startat")}</span><input type="number" id="musStart" min="0" step="0.5" value="${esc(edit.music.start ?? "")}" placeholder="${esc(tr("et.auto"))}" style="width:90px"><span class="meta">${tr("et.sinto")}</span></div>` : ""}
@@ -1158,7 +1170,7 @@ function renderAudioTab() {
     <div class="row"><button id="findMusic" data-kind="bring">${ico("download", "sm")}${tr("et.findm")}</button><button id="findSfx" data-kind="bring">${ico("download", "sm")}${tr("et.findfx")}</button><span class="meta" id="findState"></span></div>
     <h3>${ico("volume")}${tr("et.sfx")} (${fx.length})</h3>${fx.map(row).join("")}`;
 }
-const soundKey = (e) => JSON.stringify([e.music, e.sfx]);
+const soundKey = (e) => JSON.stringify([e.music, e.sfx, !!e.keep?.ambience]);
 function soundDirty() { try { return soundKey(edit) !== soundKey(JSON.parse(saved)); } catch { return false; } }
 document.addEventListener("click", async (e) => {
   const listen = e.target.closest("[data-listen]"), use = e.target.closest("[data-use-music]"), mode_ = e.target.closest("[data-music-mode]"), sfxT = e.target.closest("[data-sfx-toggle]");
@@ -1169,6 +1181,7 @@ document.addEventListener("click", async (e) => {
   if (mode_) return commit(() => { edit.music = mode_.dataset.musicMode; }, tr(mode_.dataset.musicMode === "off" ? "et.nomusic" : "et.automusic"));
   if (sfxT) return commit(() => { edit.sfx = !edit.sfx; }, tr(edit.sfx ? "et.fxoff" : "et.fxon"));
   if (lane && !atHome()) { ltab = "audio"; sel = { type: "music" }; renderLeft(); renderTimeline(); return; }
+  if (e.target.closest("#placeSound")) return commit(() => { edit.keep = { ...(edit.keep || {}), ambience: !edit.keep?.ambience }; }, tr(edit.keep?.ambience ? "et.amboff" : "et.ambon"));
   if (e.target.closest("#applySound")) return applySound();
   if (e.target.closest("#findMusic") || e.target.closest("#findSfx")) {
     const kind = e.target.closest("#findMusic") ? "music" : "sfx";
@@ -1187,7 +1200,8 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "musStart" && edit.music && typeof edit.music === "object") commit(() => { const v = e.target.value; if (v === "") delete edit.music.start; else edit.music.start = +v; });
 });
 async function applySound() {
-  if (isDirty() && JSON.stringify({ ...edit, music: 0, sfx: 0 }) !== JSON.stringify({ ...JSON.parse(saved), music: 0, sfx: 0 })) {
+  const rest = (e) => JSON.stringify({ ...e, music: 0, sfx: 0, keep: { ...e.keep, ambience: 0 } });
+  if (isDirty() && rest(edit) !== rest(JSON.parse(saved))) {
     return toast(`${ico("alert", "sm")} ${tr("et.alsochanged")}`, 4500);
   }
   try {

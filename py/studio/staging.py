@@ -27,6 +27,12 @@ SPEC = json.loads((ROOT / "shared" / "looks.json").read_text(encoding="utf-8"))
 LOOKS = tuple(SPEC["looks"])
 RECIPES = tuple(SPEC["recipes"])
 
+
+def overlap_sec(look: str | None) -> float:
+    """Seconds the next clip (picture and sound) starts before each cut in this look; src/Story.tsx reads the same table."""
+    return float(SPEC["overlap"].get(look or "", SPEC["overlap"]["other"])) / 30
+
+
 DAY = {"朝": "morning", "昼": "midday", "夕": "dusk", "夜": "night"}
 DAY_ORDER = {k: i for i, k in enumerate(DAY)}
 SEASON = {"spring": ("春", "spring"), "summer": ("夏", "summer"), "autumn": ("秋", "autumn"), "winter": ("冬", "winter")}

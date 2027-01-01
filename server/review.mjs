@@ -103,6 +103,7 @@ import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore,
 import { newestLesson } from "./lessons.mjs";
 import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, QUEUE_DAYS, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
 import { assemblePage, linkedPage, packed, pageFile, pageFiles, withNets, withReportButton } from "./ui.mjs";
+import { CALENDAR_RX, createCalendar } from "./calendar.mjs";
 import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns, spareCount } from "./py.mjs";
 import { firstStartRead, musicLater, waitsForMusic } from "./first-start.mjs";
@@ -126,7 +127,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "own.mjs", "bring-home.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "own.mjs", "bring-home.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "calendar.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "routes/tricks.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 /* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
@@ -824,6 +825,7 @@ function researchInput(action, b) {
       out.topic = b.topic.replace(/[\u0000-\u001f]/g, " ").trim();
     }
     if (b.days !== undefined && b.days !== null) out.days = b.days;
+    if (b.own === true) out.own = true;
   } else if (action === "events") {
     if (b.days !== undefined && b.days !== null) out.days = b.days;
   } else if (action === "page" || action === "site-check") {
@@ -2906,6 +2908,10 @@ const HEALTH_PRIVATE = MODE.remote || Boolean(API_TOKEN);
    Off until a person turns it on in Settings, Anywhere. Only a paired device, or the API token, gets past it. */
 const UPLOAD_MS = 6 * 3600e3;  // a long video over mobile data: Node cuts any request off after five minutes by itself
 const DOOR = createDoor({ file: doorFile(HOME_DIR) });
+/* The bookings in a calendar app: an address that is its own key (server/calendar.mjs). It ends with the device it was made on. */
+const calendarIcs = async (/** @type {boolean} */ ja) => (await ask({ cmd: "posts", action: "calendar", ja, name: workspacesView().list.find((x) => x.id === (ACTIVE_WS?.id || "main"))?.name || "" })).ics;
+const CALENDAR = createCalendar({ file: join(DATA, "calendar.json"), paired: (id) => DOOR.list().some((d) => d.id === id), ics: calendarIcs });
+const openedAt = (/** @type {any} */ req) => (req.door ? `https://${req.door.host}` : `${overHttps(req, trustsProxy(req)) ? "https" : "http"}://${req.headers.host}`);  // the address the studio was opened at
 let doorServer = null, doorError = "", doorOpening = null;
 const doorOpen = new Map();  // answers still being sent (the live events, a video) and the device they go to
 function doorSwitch(on) {
@@ -2939,6 +2945,7 @@ async function atTheDoor(req, res) {
     return sendText(res, 200, signInPage(nonce), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   }
   if (path === "/api/health") return send(res, 200, { ok: true });
+  if (CALENDAR_RX.test(path)) { req.door = { host, device: null }; return answer(req, res); }  // a calendar app has no cookie: its address is the key
   if ((req.method === "POST" && path === "/api/anywhere/enter") || (req.method === "GET" && /^\/(favicon\.svg|favicon\.ico|brand\/[a-z0-9-]+\.png|manifest\.webmanifest)$/.test(path))) { req.door = { host, device: null }; return answer(req, res); }
   return send(res, 401, { error: "This device is not paired with the studio. On the studio's own computer: Settings, Anywhere, Add a device.", code: "not_paired" });
 }
@@ -3088,7 +3095,7 @@ const ROUTES = [
   youtubeRoutes({ PORT, AUDIENCE_TZ, pyResult, ask, startUpload, jobView, reviewRows, send, body }),
   connectionsRoutes({ PORT, HOME_DIR, pyRun, ask, send, body, SIGNIN_NETS }),
   pluginsRoutes({ ask, send, body, channelsView }),
-  postsRoutes({ QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs, startTask, AUTO_DRAFTS_ENV, draftsPerDay,
+  postsRoutes({ QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, calendar: CALENDAR, calendarIcs, openedAt, ask, jobs, startTask, AUTO_DRAFTS_ENV, draftsPerDay,
     draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, unusedView, unapprovedView, swapping, tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send,
     body, questionGone, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
@@ -3099,7 +3106,7 @@ const ROUTES = [
   pullsRoutes({ ask, send, body }),
   tricksRoutes({ ask, askWorker, send, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
-  footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
+  footageRoutes({ PORT, jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
     manifestOf, reviewRows, send, allowed, body }),
   wordsRoutes({ ROOT, words, replayPy, ask, askWorker, send, body, brandNameFree }),
   asksRoutes({ ask, startRender, startTask, jobs, jobView, diskGuard, tickProblems, send, sendFile, body }),
@@ -3174,7 +3181,7 @@ async function answer(req, res) {
       res.setHeader("retry-after", String(wait));
       return send(res, 429, { error: `too many wrong tokens from this address: try again in ${Math.ceil(wait / 60)} min` });
     }
-    if (known && tried.state === "wrong" && authFails.fail(ip, tried.key)) console.error(authFailLine(from, req.method, url.pathname));
+    if (known && tried.state === "wrong" && authFails.fail(ip, tried.key)) console.error(authFailLine(from, req.method, CALENDAR_RX.test(url.pathname) ? "/calendar/" : url.pathname));
   }
   // With an API token: opening /?token=<token> once (the address printed at start) keeps it in this browser as a cookie.
   if (API_TOKEN && !req.door && url.pathname === "/" && url.searchParams.has("token") && LOCAL_HOST.test(req.headers.host || "")
@@ -3187,6 +3194,10 @@ async function answer(req, res) {
   if (!API_TOKEN && !req.door && passedOn(req.headers)) return send(res, 403, { error: "This came through a proxy or a tunnel, and this studio has no lock on this port. Use Settings, Anywhere, or set STUDIO_API_TOKEN (docs/self-host.md).", code: "no_lock" });
   // A channel's sign-in comes back to this computer's own address, so it cannot end on a phone.
   if (req.door && (["/api/youtube/connect", "/api/gphotos/connect"].includes(url.pathname) || /^\/(oauth|api\/connect)\//.test(url.pathname) || (url.pathname === "/api/connections" && req.method !== "GET"))) return send(res, 409, { error: "Connect this on the studio's own computer: the sign-in comes back to that computer.", code: "at_the_computer" });
+  if (CALENDAR_RX.test(url.pathname)) {  // its key stands in the address, in the token's place; the other rules hold
+    if (!req.door && refusal(req, { ...TRUST, token: "" })) return send(res, 403, { error: "the studio only answers its own page on this machine" });
+    return CALENDAR.serve(req, res, url);
+  }
   const why = req.door ? null : refusal(req, TRUST);
   if (why === "token") return send(res, 401, { error: wrongToken ? "that is not this studio's API token: copy STUDIO_API_TOKEN again from the .env in the studio's folder"
     : "this studio asks for its API token: open the address it printed when it started (…/?token=…), or send Authorization: Bearer <STUDIO_API_TOKEN>" });
@@ -3311,7 +3322,7 @@ async function answer(req, res) {
     /* The HTTP API's own description (OpenAPI 3.1), for tools and people who call the studio from a script. */
     if (req.method === "GET" && url.pathname.replace(/\/$/, "") === "/api") {  // the front door for a programmer
       const index = apiIndex(readFileSync(join(ROOT, "docs", "openapi.yaml"), "utf8"), readFileSync(join(ROOT, "docs", "api.md"), "utf8"),
-        req.door ? `https://${req.door.host}` : `${overHttps(req, trustsProxy(req)) ? "https" : "http"}://${req.headers.host}`);  // the address it was opened at
+        openedAt(req));
       res.setHeader("vary", "accept, accept-language");
       if (!wantsHtml(req.headers.accept)) return send(res, 200, index);
       const nonce = randomBytes(18).toString("base64"), lang = url.searchParams.get("lang") || (/^\s*ja\b/.test(req.headers["accept-language"] || "") ? "ja" : "en");

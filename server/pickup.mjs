@@ -12,11 +12,12 @@ import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
 import { basename } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { isPrivate, lanAddress } from "./dropbox.mjs";
+import { isPrivate, lanAddress, listenFree } from "./dropbox.mjs";
 
 export const PICKUP_PORT = Number(process.env.STUDIO_PICKUP_PORT || 4320);
 export const PICKUP_MINUTES = 30;
 let state = null, server = null;
+let port = PICKUP_PORT, opening = /** @type {Promise<any> | null} */ (null);
 
 const HEAD = { "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; form-action 'none'; frame-ancestors 'none'" };
@@ -41,23 +42,23 @@ a{background:#2f7d4f;color:#fff}button{background:#e8e1cc;color:#222}.m{color:#6
 /** What is being handed over now: {open, url, until} (the url only while open). */
 export function pickupState() {
   if (!state) return { open: false };
-  return { open: true, url: `http://${state.host}:${PICKUP_PORT}/p/${state.token}/`, until: new Date(state.until).toISOString(), name: state.name };
+  return { open: true, url: `http://${state.host}:${port}/p/${state.token}/`, until: new Date(state.until).toISOString(), name: state.name };
 }
 
 /** Hand one file to a phone: {file, title, text, network}. A new one replaces the last (a new link). */
-export function openPickup({ file, title = "", text = "", network = "", minutes = PICKUP_MINUTES, host = lanAddress() }) {
+export async function openPickup({ file, title = "", text = "", network = "", minutes = PICKUP_MINUTES, host = lanAddress() }) {
   if (!host) throw Object.assign(new Error("This computer is not on a local network (Wi-Fi or cable), so a phone cannot reach it."), { status: 409 });
   const size = statSync(file).size;  // throws when the file is gone
+  if (!server && !opening) {
+    const s = createServer((req, res) => handle(req, res).catch(() => { if (!res.headersSent) send(res, 500, "error"); }));
+    opening = listenFree(s, PICKUP_PORT).then((p) => { port = p; server = s; s.on("error", () => closePickup()); }).finally(() => { opening = null; });
+  }
+  await opening;
   const until = Date.now() + Math.max(1, Math.min(120, minutes)) * 60e3;
   if (state) clearTimeout(state.timer);
   state = { token: randomBytes(12).toString("base64url"), until, host, file, size, name: basename(file),
     page: pickupPage({ title, text, network, file: basename(file) }) };
   state.timer = setTimeout(closePickup, until - Date.now());
-  if (!server) {
-    server = createServer((req, res) => handle(req, res).catch(() => { if (!res.headersSent) send(res, 500, "error"); }));
-    server.on("error", () => closePickup());
-    server.listen(PICKUP_PORT, "0.0.0.0");
-  }
   return pickupState();
 }
 

@@ -8,7 +8,8 @@ OVERVIEW: make() draws sets: for each, a look and a subject (theme), photos foun
           every set in one Remotion bundle (src/Post.tsx); each still is cut into exact 1080x1350 slides, and a 9:16
           Story that shares the first slide is laid out here. Every word on a slide and in a caption passes the brand's
           copy rules, or the set is not kept. Sets live in <data>/stills/<id>/ (meta.json, slide-01.jpg..., story.jpg).
-          Nothing here posts: a set is something to review and post (by hand today, see docs/BACKLOG.md BL-048..BL-052).
+          A set goes out only when a person presses or books it: as an Instagram Story (post_story, schedule_story), or as
+          one post with all its slides on the Facebook Page or Bluesky (post_photos, schedule_post). Never to the Instagram feed.
 DEPENDENCIES: studio.library (items), studio.brand, Pillow (+ pillow-heif for HEIC), node + @remotion/bundler/renderer
 USAGE: python -m studio stills make [--n 10] [--style pano] [--theme autumn] [--seed 7] [--format poll] | list | delete <id>
        --format: a 9:16 Story format of shared/story-formats.json (BL-185) instead of a carousel
@@ -25,6 +26,7 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from studio import cvio
 from studio.config import DATA, ROOT
 from studio.staging import _local
 
@@ -197,7 +199,8 @@ def graphemes(text: str) -> int:
 
 
 SAVE_LINES = ["📌 保存して、次の週末の候補に。", "📌 一緒に行きたい人に送ってください。", "📌 あとで見返せるように保存を。"]
-BOOK_LINES = ["空き状況・ご予約はプロフィールのリンクから。", "ご予約・お問い合わせはプロフィールのリンクから。", "到着は木〜月。火・水はLINEでご相談ください。"]
+BOOK_LINES = ["空き状況・ご予約はプロフィールのリンクから。", "ご予約・お問い合わせはプロフィールのリンクから。"]
+RANCH_BOOK, RANCH_TAG = "到着は木〜月。火・水はLINEでご相談ください。", "#キャンプ"  # true of the ranch only
 QUESTIONS = ["{n}枚のうち、どれが好きですか？番号で教えてください。", "いちばん行ってみたいのは何枚目？", "この景色、誰と見たいですか？"]
 
 
@@ -213,6 +216,7 @@ def captions(theme: dict, style: dict, slides: int, rng: random.Random | None = 
     """The words that go with the post on each network. Japanese first (the audience), one English line. The body, the
     call to action and the question are picked per set (seeded), so a feed of photo posts does not repeat itself."""
     from studio.brand import brand
+    from studio.config import RANCH
 
     rng = rng or random.Random(0)
     b = brand()
@@ -223,7 +227,7 @@ def captions(theme: dict, style: dict, slides: int, rng: random.Random | None = 
     rng.shuffle(notes)
     body = "\n".join(f"・{it['head']}" for it in theme["items"][: min(4, slides)]) if listy else "\n".join(notes[:3])
     link = b.get("link") or ""
-    save, book = rng.choice(SAVE_LINES), rng.choice(BOOK_LINES)
+    save, book = rng.choice(SAVE_LINES), rng.choice([*BOOK_LINES, RANCH_BOOK] if RANCH else BOOK_LINES)
     question = rng.choice(QUESTIONS).format(n=slides)
     ig = (f"{theme['hookJa']}\n{theme['hookEn']}\n\n{body}\n\n{question}\n\n"
           f"{save}\n{book}\n\n{' '.join(tags)}")
@@ -232,7 +236,7 @@ def captions(theme: dict, style: dict, slides: int, rng: random.Random | None = 
     x = f"{theme['hookJa']}\n{link} {' '.join(tags[:2])}".strip()
     while x_length(x) > 280 and " " in x:
         x = x.rsplit(" ", 1)[0]
-    bsky = f"{theme['hookJa']}\n{theme['hookEn']}\n{link}\n#キャンプ {tags[0] if tags else ''}".strip()
+    bsky = f"{theme['hookJa']}\n{theme['hookEn']}\n{link}\n{' '.join([RANCH_TAG, *tags[:1]] if RANCH else tags[:2])}".strip()
     return {"instagram": ig, "facebook": fb, "threads": threads, "x": x, "bluesky": bsky,
             "_lengths": {"x": x_length(x), "bluesky": graphemes(bsky), "instagram": len(ig)}}
 
@@ -329,8 +333,8 @@ def pick_photos(theme: dict, n: int, rng: random.Random, avoid: set[str] | None 
     return chosen
 
 
-def prepare(src: Path, dest: Path) -> tuple[int, int]:
-    """The photo upright, sRGB JPEG, long edge PHOTO_EDGE, with no metadata at all (no GPS leaves the computer)."""
+def prepare(src: Path, dest: Path, edge: int = PHOTO_EDGE) -> tuple[int, int]:
+    """The photo upright, sRGB JPEG, long edge at most `edge`, with no metadata at all (no GPS leaves the computer)."""
     from PIL import Image, ImageOps
 
     try:
@@ -341,7 +345,7 @@ def prepare(src: Path, dest: Path) -> tuple[int, int]:
         pass
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
-        im.thumbnail((PHOTO_EDGE, PHOTO_EDGE), Image.LANCZOS)
+        im.thumbnail((edge, edge), Image.LANCZOS)
         dest.parent.mkdir(parents=True, exist_ok=True)
         im.save(dest, "JPEG", quality=88, optimize=True)
         return im.size
@@ -436,7 +440,7 @@ def focal_point(path: Path) -> tuple[float, float]:
     import cv2
     import numpy as np
 
-    img = cv2.imread(str(path))
+    img = cvio.imread(str(path))
     if img is None:
         return 0.5, 0.5
     h0, w0 = img.shape[:2]
@@ -463,7 +467,7 @@ def focal_point(path: Path) -> tuple[float, float]:
     face_model = DATA / "bin" / "face_detection_yunet_2023mar.onnx"
     if face_model.exists():  # a face is the subject: it outweighs everything else in the frame
         try:
-            det = cv2.FaceDetectorYN.create(str(face_model), "", (small.shape[1], small.shape[0]), 0.7)
+            det = cvio.face_detector(face_model, (small.shape[1], small.shape[0]), 0.7)
             _, faces = det.detect(small)
             for row in faces if faces is not None else []:
                 fx, fy, fw, fh = (int(v) for v in row[:4])
@@ -716,11 +720,28 @@ def faces_in(set_id: str) -> list[int]:
     for k, name in enumerate(meta["slides"], 1):
         with Image.open(OUT / set_id / name) as im:
             arr = cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2BGR)
-        det = cv2.FaceDetectorYN.create(str(model), "", (arr.shape[1], arr.shape[0]), 0.75)
+        det = cvio.face_detector(model, (arr.shape[1], arr.shape[0]), 0.75)
         _, faces = det.detect(arr)
         if faces is not None and any(f[2] >= 14 and f[3] >= 14 for f in faces):
             found.append(k)
     return found
+
+
+def _own_words(meta: dict) -> dict:
+    """Sets drawn before 0.71.0 carry two things that are true of the ranch only: its camping tag on Bluesky, its arrival days on
+    Instagram. In any other project they go when the set is read, so nobody sees, copies or sends them. A set whose own tags
+    (all of them are on Instagram) name camping keeps the tag."""
+    from studio.config import RANCH
+
+    caps = meta.get("captions")
+    if RANCH or not isinstance(caps, dict):
+        return meta
+    ig, bsky = str(caps.get("instagram") or ""), str(caps.get("bluesky") or "")
+    if RANCH_BOOK in ig:
+        caps["instagram"] = ig.replace(RANCH_BOOK + "\n", "").replace(RANCH_BOOK, "")
+    if RANCH_TAG not in ig.split():
+        caps["bluesky"] = "\n".join(" ".join(w for w in line.split(" ") if w != RANCH_TAG) if RANCH_TAG in line else line for line in bsky.split("\n")).strip()
+    return meta
 
 
 def _meta(set_id: str) -> dict:
@@ -729,7 +750,7 @@ def _meta(set_id: str) -> dict:
     f = OUT / set_id / "meta.json"
     if not f.exists():
         raise FileNotFoundError(f"no photo post {set_id}")
-    return json.loads(f.read_text(encoding="utf-8"))
+    return _own_words(json.loads(f.read_text(encoding="utf-8")))
 
 
 def _save_meta(meta: dict) -> None:
@@ -852,16 +873,207 @@ def post_story(set_id: str, post_id: int | None = None) -> dict:
     return {"posted": True, **meta["storyPosted"]}
 
 
-def send_due(row: dict) -> dict:
-    """publish.run_due's hand-off for a booked photo Story whose time has come."""
+# ---------------------------------------------------------------- one post with every slide: the Facebook Page, Bluesky (BL-052)
+
+PHOTO_NETS = {"facebook": "photo-facebook", "bluesky": "photo-bluesky"}  # where it goes -> its rows in the posting log: slug = the set's id
+REEL_GAP = timedelta(minutes=45)                                         # a photo post is not booked this close to a reel's on the same account
+
+
+def _photo_net(to: str) -> str:
+    if to not in PHOTO_NETS:
+        raise ValueError(f"network: one of {', '.join(PHOTO_NETS)}")
+    return PHOTO_NETS[to]
+
+
+def _sender(to: str):
+    from studio.connectors import bluesky, facebook
+
+    return {"facebook": facebook, "bluesky": bluesky}[to]
+
+
+def post_rows(to: str) -> list[dict]:
+    """The sets in the posting log as posts on this network that still count: not taken back."""
+    from studio import posting
+
+    return [r for r in posting.posts() if r["network"] == _photo_net(to) and r["status"] not in ("replaced", "dropped")]
+
+
+def alt_texts(meta: dict) -> list[str]:
+    """What each slide says to somebody who cannot see it: the subject and its place in the row, and on the first one what
+    the photos show (the library's own tags: which photo lies on which slide differs by look)."""
+    n, name = len(meta["slides"]), meta.get("themeJa") or meta.get("themeEn") or meta.get("styleJa") or "photo"
+    tags = list(dict.fromkeys(t for p in meta.get("photos") or [] for t in p.get("tagsJa") or []))[:6]
+    kept = [str(a or "").strip() for a in meta.get("alt") or []]
+    out = [(kept[i] if i < len(kept) else "") or f"{name} {i + 1}/{n}" for i in range(n)]
+    if tags:
+        out[0] += f"。写真に写るもの：{'、'.join(tags)}"
+    return out
+
+
+def next_post_slot(to: str, now: datetime | None = None) -> datetime:
+    """The first free lunchtime: one photo post a day on a network, and none beside a reel on the same account."""
+    from studio import posting
+
+    tz = _tz()
+    now = (now or datetime.now(timezone.utc)).astimezone(tz)
+    taken = {posting.day_of(r["at"]) for r in post_rows(to) if r["at"]}
+    reels = [t for r in posting.posts() if r["network"] == to and r["status"] in posting.HELD and (t := posting.aware(r["at"]))]
+    for d in range(STORY_DAYS):
+        day = (now + timedelta(days=d)).date()
+        at = datetime(day.year, day.month, day.day, *STORY_SLOT, tzinfo=tz)
+        if at - now > timedelta(minutes=10) and day not in taken and not any(abs(at - t) < REEL_GAP for t in reels):
+            return at
+    raise RuntimeError(f"every day of the next {STORY_DAYS} already has a photo post")
+
+
+def may_post(set_id: str, to: str, force: bool = False) -> dict:
+    """The set's meta, when it can go out there now: a carousel, connected, not there already, and no face without a yes."""
+    from studio import posting
+
+    meta, name = _meta(set_id), _sender(to).NAME if to in PHOTO_NETS else _photo_net(to)
+    if meta.get("format"):
+        raise ValueError("this set is a Story: it goes to Instagram Stories, not into a feed")
+    for r in post_rows(to):
+        if r["slug"] != set_id:
+            continue
+        if r["status"] == "posted":
+            raise ValueError(f"this set went to {name} at {r['at']}")
+        if posting.in_doubt(r):
+            raise ValueError(f"this set may be on {name} already: look there first, then say whether it is there")
+        if r["status"] == "queued":
+            raise ValueError(f"this set is already booked on {name}")
+    if not str((meta.get("captions") or {}).get(to) or "").strip():
+        raise ValueError(f"this set has no words for {name}")
+    if not _sender(to).status().get("connected"):
+        raise ValueError(f"{name} is not connected: Accounts › {name} › Connect")
+    faces = [] if force else faces_in(set_id)
+    if faces:
+        raise FacesFound(f"slide {', '.join(map(str, faces))} shows someone's face; the post goes out to everyone. Send it anyway only if they agreed.")
+    return meta
+
+
+def schedule_post(set_id: str, to: str, at: str | None = None, force: bool = False) -> dict:
+    """Book the set as one post on the Facebook Page or Bluesky: the studio sends it at its time (publish.run_due). The next
+    free lunchtime unless `at` is given."""
+    from studio import posting
+
+    net = _photo_net(to)
+    may_post(set_id, to, force)
+    when = datetime.fromisoformat(at) if at else next_post_slot(to)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=_tz())
+    if when - datetime.now(timezone.utc) < timedelta(minutes=10):
+        raise ValueError("pick a time at least 10 minutes from now, or post it now")
+    stamp = when.isoformat(timespec="minutes")
+    row = posting.record_once(set_id, net, "queued", stamp)
+    if row is None:  # booked or sent by another press while the faces were looked for
+        raise ValueError(f"this set is already booked on {_sender(to).NAME}, or went there")
+    return {"queued": True, "id": row, "at": stamp, "set": set_id, "network": to}
+
+
+def unschedule_post(set_id: str, to: str) -> dict:
+    """Take the booking back before it goes (the row is removed: it never went out)."""
+    from studio import posting
+
+    if not ID_RX.match(set_id or ""):
+        raise ValueError("id: a photo post's id")
+    rows = [r for r in post_rows(to) if r["slug"] == set_id and r["status"] == "queued"]
+    for r in rows:
+        posting.drop(int(r["id"]))
+    return {"unbooked": len(rows), "set": set_id, "network": to}
+
+
+def _light_enough(path: Path, most: int, tmp: Path) -> Path:
+    """The slide itself, or a copy saved a little smaller when the network takes fewer bytes."""
+    from PIL import Image
+
+    if path.stat().st_size <= most:
+        return path
+    tmp.mkdir(exist_ok=True)
+    out = tmp / path.name
+    with Image.open(path) as im:
+        im = im.convert("RGB")
+        for quality in (88, 80, 70, 60):
+            im.save(out, "JPEG", quality=quality, optimize=True)
+            if out.stat().st_size <= most:
+                break
+    return out
+
+
+def post_photos(set_id: str, to: str, post_id: int | None = None, force: bool = False) -> dict:
+    """Send the set as one post with every slide, each with its alt text, and log it. Once per set and network. post_id: the
+    booking whose time has come (a person said yes to it when it was booked)."""
+    from studio import live, posting, publish
+
+    net = _photo_net(to)
+    meta = _meta(set_id) if post_id else may_post(set_id, to, force)
+    if post_id:
+        others = [r for r in post_rows(to) if r["slug"] == set_id and r["id"] != int(post_id)]
+        if out := next((r for r in others if r["status"] == "posted"), None):
+            posting.drop(int(post_id))
+            raise RuntimeError(f"this set went out there at {out['at']}")
+        if any(posting.in_doubt(r) for r in others):  # sent once, and the answer was lost: a second try could be a second post
+            why = f"this set may be on {_sender(to).NAME} already: look there first, then say whether it is there"
+            posting.settle(int(post_id), "failed", note=why)
+            raise RuntimeError(why)
+    else:
+        post_id = posting.record_once(set_id, net, "queued", datetime.now(_tz()).isoformat(timespec="minutes"))
+        if post_id is None:
+            raise ValueError(f"this set is already booked on {_sender(to).NAME}, or went there")
+    mod, tmp = _sender(to), OUT / set_id / "_send"
     try:
-        out = post_story(row["slug"], int(row["id"]))
+        with publish.sending(post_id, mod.NAME):
+            alts = alt_texts(meta)
+            files = [{"path": _light_enough(OUT / set_id / s, mod.MAX_PHOTO, tmp) if (OUT / set_id / s).is_file() else OUT / set_id / s, "alt": alts[i]}
+                     for i, s in enumerate(meta["slides"])]
+            sent = mod.post_photos(files, meta["captions"][to])
+    except publish.AlreadySending:
+        raise
+    except Exception as err:
+        publish.keep_failed(post_id, err)
+        raise
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    url, rid = sent.get("url") or "", str(sent.get("remote_id") or "")
+    posting.settle(post_id, "posted", url, rid)
+    posting.done(post_id, url)  # the time it actually went out
+    live.photo_post_seen({"id": post_id, "network": net, "remote_id": rid})  # asked at once; again later when nobody could tell
+    row = next(r for r in posting.posts() if r["id"] == post_id)
+    return {"posted": True, "at": row["at"], "url": row["url"] or url, "id": rid, "post": int(post_id), "network": to, "set": set_id}
+
+
+def _posts_of(set_id: str, rows: list[dict]) -> dict[str, dict]:
+    """{"facebook": {state: booked | out | failed, id, at, url, seen | why, maybe}} from the posting log, which is the record."""
+    from studio import posting
+
+    out = {}
+    for to, net in PHOTO_NETS.items():
+        mine = [r for r in rows if r["network"] == net and r["slug"] == set_id]
+        r = next((r for s in (("posted",), ("queued",), ("failed", "missing")) for r in sorted(mine, key=lambda r: -r["id"]) if r["status"] in s), None)
+        if not r:
+            continue
+        one = {"id": int(r["id"]), "at": r["at"]}
+        if r["status"] == "posted":
+            out[to] = {"state": "out", **one, "url": r["url"] or "", "seen": bool(r["seen_at"])}
+        elif r["status"] == "queued":
+            out[to] = {"state": "booked", **one}
+        else:
+            maybe = posting.maybe_out(r)
+            out[to] = {"state": "failed", **one, "maybe": maybe, "why": (r["note"] or "")[len(posting.MAYBE) if maybe else 0:]}
+    return out
+
+
+def send_due(row: dict) -> dict:
+    """publish.run_due's hand-off for a booked photo post whose time has come: a Story, or a post on Facebook or Bluesky."""
+    to = next((t for t, n in PHOTO_NETS.items() if n == row["network"]), None)
+    try:
+        out = post_photos(row["slug"], to, int(row["id"])) if to else post_story(row["slug"], int(row["id"]))
     except FileNotFoundError as err:  # the set was deleted after it was booked: nothing to send
         from studio import posting
 
         posting.settle(int(row["id"]), "failed", note=str(err))
         raise
-    return {"id": row["id"], "status": "posted", "url": out.get("url", ""), "network": STORY_NET, "slug": row["slug"]}
+    return {"id": row["id"], "status": "posted", "url": out.get("url", ""), "network": row["network"], "slug": row["slug"]}
 
 
 def story_results(rows: list[dict] | None = None) -> dict[str, dict]:
@@ -886,8 +1098,8 @@ def story_results(rows: list[dict] | None = None) -> dict[str, dict]:
 
 
 def look_results(sets: list[dict]) -> list[dict]:
-    """Which looks and subjects people watched: the Stories' final readings averaged by look, best first. What the
-    next batches lean on as results come in (shown on the page; too few to steer the picks yet)."""
+    """Which looks people watched: the Stories' final readings averaged by look, best first. Shown on the page; a look
+    with LOOK_MIN_STORIES of them or more is drawn more or less often for it (look_leans)."""
     by: dict[str, list[dict]] = {}
     for s in sets:
         res = s.get("storyResult")
@@ -898,6 +1110,56 @@ def look_results(sets: list[dict]) -> list[dict]:
         avg = lambda k: round(sum(r.get(k) or 0 for r in rs) / len(rs), 1)  # noqa: E731
         out.append({"style": style, "stories": len(rs), "reach": avg("reach"), "views": avg("views"), "profile_visits": avg("profile_visits")})
     return sorted(out, key=lambda x: -(x["reach"] or x["views"]))
+
+
+# 1 Jan 2027 (BL-096): the next carousels lean towards the looks whose Stories reached more people. Three Stories say
+# little, so a look's average is pulled towards the usual one (LOOK_PULL Stories' worth of it) and its chance to be drawn
+# moves between half and double, no further. A look not used for two rounds of them all is drawn whatever its numbers.
+LOOK_MIN_STORIES = 3
+LOOK_PULL = 3
+LOOK_LEAN = (0.5, 2.0)
+
+
+def look_leans(results: list[dict]) -> dict[str, dict]:
+    """{look: {weight, mean, usual, people}} for each look with LOOK_MIN_STORIES Stories or more, from look_results().
+    usual: the average over every measured Story, of any look."""
+    people = any(r["reach"] for r in results)
+    results = [r for r in results if r["reach"]] if people else results  # people reached and views are never compared
+    num = lambda r: r["reach"] if people else r["views"]  # noqa: E731
+    total = sum(r["stories"] for r in results)
+    usual = sum(num(r) * r["stories"] for r in results) / total if total else 0
+    if not usual:
+        return {}
+    out = {}
+    for r in results:
+        if r["stories"] >= LOOK_MIN_STORIES:
+            pulled = (num(r) * r["stories"] + usual * LOOK_PULL) / (r["stories"] + LOOK_PULL)
+            out[r["style"]] = {"weight": round(min(LOOK_LEAN[1], max(LOOK_LEAN[0], pulled / usual)), 2), "mean": round(num(r)), "usual": round(usual), "people": people}
+    return out
+
+
+def looks_due(ids: list[str], before: list[str]) -> set[str]:
+    """The looks none of the last two rounds of sets used. before: the looks of the sets made so far, newest first."""
+    window = [x for x in before if x in ids][: 2 * len(ids)]
+    return set(ids) - set(window) if len(window) == 2 * len(ids) else set()
+
+
+def look_why(look: str, results: list[dict], due: set[str]) -> dict:
+    """Why this look was drawn, in a few words: {en, ja}. Counts and averages only: a few Stories prove nothing."""
+    lean = look_leans(results).get(look)
+    if look in due:
+        return {"en": "Its turn: not used for a while.", "ja": "しばらく使っていなかったので、今回の番です。"}
+    if not lean:
+        k = next((r["stories"] for r in results if r["style"] == look), 0)
+        return {"en": f"Trying it out: {k} of {LOOK_MIN_STORIES} Stories measured.", "ja": f"お試し中：計測できたストーリーズは{LOOK_MIN_STORIES}本中{k}本です。"}
+    what, mean, usual = ("people reached", f"{lean['mean']}人", f"{lean['usual']}人") if lean["people"] else ("views", f"{lean['mean']}回", f"{lean['usual']}回")
+    mid = f"{lean['mean']} {what} on average, {lean['usual']} is usual."
+    ja = f"{'平均リーチ' if lean['people'] else '平均表示'}{mean}（全体の平均は{usual}）"
+    if lean["weight"] > 1.05:
+        return {"en": f"Picked more often: {mid}", "ja": f"多めに選んでいます：{ja}。"}
+    if lean["weight"] < 0.95:
+        return {"en": f"Picked less often, still in the mix: {mid}", "ja": f"控えめにしつつ続けています：{ja}。"}
+    return {"en": f"In its turn: {mid}", "ja": f"順番どおりです：{ja}。"}
 
 
 # ---------------------------------------------------------------- make, list, delete
@@ -924,8 +1186,11 @@ def fitting_themes() -> list[dict]:
     return (good or [scored[0][1]]) if scored else []
 
 
-def _plan(n: int, style: str | None, theme: str | None, rng: random.Random, ths: list[dict] | None = None) -> list[tuple[dict, dict]]:
-    """Which look with which subject: every look once before any repeats, subjects rotated so neighbours differ."""
+def _plan(n: int, style: str | None, theme: str | None, rng: random.Random, ths: list[dict] | None = None,
+          results: list[dict] = (), before: list[str] = ()) -> list[tuple[dict, dict]]:
+    """Which look with which subject: every look once before any repeats, subjects rotated so neighbours differ.
+    results (look_results) and before (the looks of earlier sets, newest first): the looks that are due come first, then
+    the rest in an order that favours those with better Stories; never the look of the set made just before."""
     sts, ths = styles(), (ths if ths is not None else themes())
     if not facts():  # "In numbers" prints true facts; a brand with none does not get made-up ones
         sts = [s for s in sts if s["id"] != "numbers"]
@@ -937,6 +1202,12 @@ def _plan(n: int, style: str | None, theme: str | None, rng: random.Random, ths:
     rng.shuffle(order)
     subj = ths[:]
     rng.shuffle(subj)
+    leans, due = look_leans(results), looks_due([s["id"] for s in sts], before)
+    if leans or due:  # a weighted order (Efraimidis and Spirakis 2006): each look once, a better one likely earlier
+        keys = {s["id"]: rng.random() ** (1 / leans.get(s["id"], {"weight": 1})["weight"]) for s in order}
+        order.sort(key=lambda s: (s["id"] not in due, -keys[s["id"]]))
+    if before and len(order) > 1 and order[0]["id"] == before[0]:
+        order[0], order[1] = order[1], order[0]
     return [(order[k % len(order)], subj[k % len(subj)]) for k in range(n)]
 
 
@@ -963,12 +1234,17 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
     fmt = story_format(format_id) if format_id else None
     if format_id and not fmt:
         raise ValueError(f"format: one of {', '.join(f['id'] for f in story_formats())}")
-    seed = seed if seed is not None else random.randrange(1, 10**6)
+    asked_seed = seed is not None
+    seed = seed if asked_seed else random.randrange(1, 10**6)
     rng = random.Random(seed)
     b = brand()
     now = datetime.now(JST)
     run = f"{now:%m%d-%H%M%S}"
-    plan = _plan(max(1, min(int(n), 20)), style, theme, rng, None if theme else fitting_themes())
+    # A seed somebody asked for draws the same sets again, so only an open draw leans on the Stories' numbers.
+    earlier = [] if asked_seed or style or fmt else list_sets()
+    results, before = look_results(earlier), [s["style"] for s in earlier if not s.get("format")]
+    plan = _plan(max(1, min(int(n), 20)), style, theme, rng, None if theme else fitting_themes(), results, before)
+    due = looks_due([s["id"] for s in styles() if s["id"] != "numbers" or facts()], before)
     if fmt:  # the subjects rotate as for carousels; every set is the format
         plan = [(format_style(fmt), th) for _, th in plan]
     width, height = (STORY_W, STORY_H) if fmt else (SLIDE_W, SLIDE_H)
@@ -1035,6 +1311,7 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
         sets.append({"id": sid, "style": st["id"], "styleEn": st["en"], "styleJa": st["ja"], "theme": th["id"], "themeEn": th["title"], "themeJa": th["titleJa"],
                      "panels": st["panels"], "seed": seed + k, "created": now.isoformat(timespec="seconds"), "photos": prepared,
                      "captions": caps, "_theme": th, "_folder": folder,
+                     **({} if asked_seed or style or fmt else {"lookWhy": look_why(st["id"], results, due)}),
                      **({"format": fmt["id"], "sticker": sticker_note(fmt), "holds": fmt["holds"]} if fmt else {})})
     if not jobs:
         print("RESULT " + json.dumps({"made": [], "skipped": skipped, "seed": seed}, ensure_ascii=False), flush=True)
@@ -1100,7 +1377,7 @@ def list_sets() -> list[dict]:
     out = []
     for f in OUT.glob("*/meta.json"):
         try:
-            out.append(json.loads(f.read_text(encoding="utf-8")))
+            out.append(_own_words(json.loads(f.read_text(encoding="utf-8"))))
         except (OSError, ValueError):
             continue
     out.sort(key=lambda m: (m.get("created") or "", m.get("id") or ""), reverse=True)
@@ -1108,10 +1385,11 @@ def list_sets() -> list[dict]:
     from studio import posting
 
     try:
-        rows, results = story_rows(), story_results()
+        rows, results, every = story_rows(), story_results(), [r for to in PHOTO_NETS for r in post_rows(to)]
     except Exception:  # noqa: BLE001 - the sets still list without the catalog
-        rows, results = [], {}
+        rows, results, every = [], {}, []
     for m in out:
+        m["posts"] = _posts_of(m.get("id"), every)
         q = next((r for r in rows if r["slug"] == m.get("id") and r["status"] == "queued"), None)
         m.pop("storyQueued", None)
         if q:
@@ -1139,7 +1417,7 @@ def approve(set_id: str) -> dict:
     meta_file = folder / "meta.json"
     if not meta_file.exists():
         raise FileNotFoundError(f"no photo post {set_id}")
-    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    meta = _own_words(json.loads(meta_file.read_text(encoding="utf-8")))
     dest = READY / f"{datetime.now(JST):%Y%m%d}_photo-{set_id}"
     dest.mkdir(parents=True, exist_ok=True)
     guides = [g for g in meta.get("guides") or [] if (folder / g).is_file()]
@@ -1164,11 +1442,110 @@ def approve(set_id: str) -> dict:
     return {"approved": True, "folder": str(dest), "files": len(meta["slides"]) + 1 + len(guides) + len(names) + 1}
 
 
+# ---------------------------------------------------------------- the same set in another size, to download (BL-079): nothing is posted
+#
+# xiaohongshu: 3:4, the cover size shared/channels.json has for it (no official page with a size for photo posts was found). The whole slide stays: nothing a look
+#   prints near an edge may be cut, so the 45 px above and below are the slide's own edge, mirrored.
+# nap-camp: 3:2, at least 1200 x 800 and at most 5 MB, as docs/research/2026-11-08-networks-variants.md has it from the listing's
+#   upload page (なっぷ has no public page that says so). A listing wants plain photos, so these are the set's photos, no words.
+EXPORTS = {"xiaohongshu": {"size": (1080, 1440), "of": "slides"}, "nap-camp": {"size": (1920, 1280), "of": "photos", "least": (1200, 800), "bytes": 5_000_000}}
+
+
+def taller(im, size: tuple[int, int]):
+    """The whole picture on a taller page: what is missing above and below is a narrow strip of its own edge, mirrored and
+    drawn out (a strip as tall as the gap would repeat small print that sits near the edge)."""
+    from PIL import Image, ImageFilter, ImageOps
+
+    w, h = size
+    im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS) if im.width != w else im
+    top = (h - im.height) // 2
+    page = Image.new("RGB", size)
+    for rows, y, tall in (((0, 0, w, 24), 0, top), ((0, im.height - 24, w, im.height), top + im.height, h - top - im.height)):
+        page.paste(ImageOps.flip(im.crop(rows)).resize((w, tall), Image.BICUBIC).filter(ImageFilter.GaussianBlur(2)), (0, y))
+    page.paste(im, (0, top))
+    return page
+
+
+def _crop_around(im, size: tuple[int, int], fx: float, fy: float):
+    """The largest part of the picture in the page's shape, with the subject (0 to 1 across and down) as near its middle as it goes."""
+    from PIL import Image
+
+    w, h = size
+    k = min(im.width / w, im.height / h)
+    cw, ch = w * k, h * k
+    x, y = min(max(fx * im.width - cw / 2, 0), im.width - cw), min(max(fy * im.height - ch / 2, 0), im.height - ch)
+    return im.resize(size, Image.LANCZOS, box=(x, y, x + cw, y + ch))
+
+
+def _photo_path(asset: int) -> Path | None:
+    from studio.db import connect
+
+    with connect() as con:
+        row = con.execute("SELECT path FROM assets WHERE id = ?", (asset,)).fetchone()
+    return Path(row["path"]) if row and Path(row["path"]).is_file() else None
+
+
+def export(set_id: str, size: str) -> dict:
+    """Make the set's pictures in another size, beside its slides: <size>-01.jpg … and <size>.zip with all of them."""
+    import zipfile
+
+    from PIL import Image
+
+    if size not in EXPORTS:
+        raise ValueError(f"size: one of {', '.join(EXPORTS)}")
+    meta, spec, folder = _meta(set_id), EXPORTS[size], OUT / set_id
+    if meta.get("format") and spec["of"] == "slides":
+        raise ValueError("this set is a 9:16 Story: only a carousel has this size")
+    for old in [*folder.glob(f"{size}-*.jpg"), folder / f"{size}.zip"]:
+        old.unlink(missing_ok=True)
+    made, small, gone = [], 0, 0
+    sources = meta["slides"] if spec["of"] == "slides" else list({p.get("asset"): p for p in meta.get("photos") or []}.values())
+    for s in sources:
+        if spec["of"] == "slides":
+            with Image.open(folder / s) as im:
+                out = taller(im.convert("RGB"), spec["size"])
+        else:
+            src = _photo_path(s.get("asset"))
+            if not src:
+                gone += 1
+                continue
+            whole = folder / "_whole.jpg"
+            try:
+                w, h = prepare(src, whole, 6000)  # upright, and with no place or camera written in it
+                k = min(1.0, w / spec["size"][0], h / spec["size"][1])  # never larger than the photo is
+                page = (round(spec["size"][0] * k), round(spec["size"][1] * k))
+                if page[0] < spec["least"][0] or page[1] < spec["least"][1]:
+                    small += 1
+                    continue
+                with Image.open(whole) as im:
+                    out = _crop_around(im, page, float(s.get("fx", 0.5)), float(s.get("fy", 0.5)))
+            finally:
+                whole.unlink(missing_ok=True)
+        name = f"{size}-{len(made) + 1:02d}.jpg"
+        for quality in (92, 86, 78, 68):
+            out.save(folder / name, "JPEG", quality=quality, optimize=True)
+            if (folder / name).stat().st_size <= spec.get("bytes", 10_000_000):
+                break
+        made.append(name)
+    if not made:
+        raise ValueError("the photos of this set are not on this computer now: connect the drive they are on, then try again" if gone and not small
+                         else f"this set has no photo of {spec['least'][0]} x {spec['least'][1]} or more" if spec.get("least") else "this set has no slides")
+    with zipfile.ZipFile(folder / f"{size}.zip", "w", zipfile.ZIP_STORED) as z:
+        for name in made:
+            z.write(folder / name, name)
+    return {"set": set_id, "size": size, "files": made, "zip": f"{size}.zip", "folder": str(folder), "missing": gone, "small": small}
+
+
 def delete(set_id: str) -> bool:
     if not ID_RX.match(set_id or ""):
         raise ValueError("id: a photo post's id")
     folder = OUT / set_id
     if not (folder / "meta.json").exists():
         return False
+    from studio import posting
+
+    for row in posting.posts():  # nothing is left to send at its time; what went out stays in the log
+        if row["slug"] == set_id and row["status"] == "queued" and (row["network"] == STORY_NET or row["network"] in PHOTO_NETS.values()) and not posting.sending_of(row["note"]):
+            posting.drop(int(row["id"]))
     shutil.rmtree(folder)
     return True

@@ -93,7 +93,7 @@ export function wordsRoutes(use) {
       return r.refused ? send(res, 400, { ...r.refused, error: r.refused.says }) : send(res, 200, r);
     }
     /* Genre presets any project can use (BL-195, shared/genre-presets.json): a common myth, before you come, which one?,
-       just the sound (no music), one take. apply saves one as the project's own theme with what the genre sets on each
+       just the sound (no music), one take, the owner's note. apply saves one as the project's own theme with what the genre sets on each
        reel (py/studio/genres.py); GET /api/themes then names its genre. */
     if (req.method === "GET" && url.pathname === "/api/themes/presets") {
       try { return send(res, 200, { presets: JSON.parse(readFileSync(join(ROOT, "shared", "genre-presets.json"), "utf8")).presets || [] }); }

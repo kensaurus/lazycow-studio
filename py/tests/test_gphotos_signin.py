@@ -79,3 +79,16 @@ def test_only_the_owners_account_is_kept_when_one_is_set(home, monkeypatch):
     assert not saved  # the wrong account's key is not stored
     assert gphotos.exchange("c", _state(gphotos.auth_url())) == {"connected": True, "account": "owner@example.com"}
     assert saved["account"] == "owner@example.com"
+
+
+def test_a_studio_on_another_port_gets_its_sign_in_back(home):
+    """Both asks name the port the studio runs on: Google refuses a code whose second address differs from the first."""
+    _, _, calls = home
+    for port, want in (("4318", 4318), (None, 4317)):
+        url = gphotos.auth_url(port)
+        there = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))["redirect_uri"]
+        assert there == f"http://127.0.0.1:{want}/oauth/gphotos"
+        gphotos.exchange("code", _state(url))
+        assert calls[-1]["redirect_uri"] == [there]
+    with pytest.raises(ValueError):
+        gphotos.auth_url("4318/evil")

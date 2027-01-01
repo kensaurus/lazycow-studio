@@ -151,3 +151,49 @@ def test_a_shot_only_gets_a_moment_as_long_as_it():
     assert assemble._moment_for(cand, None, need=1.5) == [4.0, 6.0]
     assert assemble._moment_for(cand, None, need=2.5) == [10.0, 16.0]
     assert assemble._moment_for(cand, None, need=7.0) is None
+
+
+def _action_scores(motion, gap=0.25, need=1.0, role=None, loop_to=None, on=True):
+    import numpy as np
+    from studio import pick
+
+    n = len(motion)
+    frames, t, parts = np.zeros((n, 90, 160), np.uint8), np.arange(n) * gap, {}
+    pick._cut_terms(frames, t, need, (0.0, t[-1]), np.array(motion, np.float32), role, None, loop_to, parts, action=on)
+    return {i: round(p["action"], 3) for i, p in parts.items() if "action" in p}
+
+
+def test_a_cut_on_a_peak_of_movement_or_as_it_settles_is_preferred():
+    """BL-011. 6 s at 4 frames a second, almost still, with one gesture that peaks at frame 12 and has settled by 15."""
+    motion = [1.0] * 24
+    motion[11:15] = [5.0, 20.0, 12.0, 6.0]
+    got = _action_scores(motion)
+    assert max(got.values()) == got[12], "in on the peak"
+    assert got[8] == got[12], "or out on it: the 1 s window that ends at frame 12"
+    assert got[11] > 0 and 11 + 4 == 15, "or out as it settles"
+    assert not {0, 2, 4, 18} & set(got), "a cut where nothing happens gains nothing"
+
+
+def test_the_action_term_stays_out_of_the_way():
+    from studio import pick
+
+    motion = [1.0] * 24
+    motion[11:15] = [5.0, 20.0, 12.0, 6.0]
+    assert _action_scores(motion, on=False) == {}, "off unless asked for: older reels are picked as before"
+    assert 12 in _action_scores(motion, need=2.5) and 12 not in _action_scores(motion, need=2.5, role="hook"), "the opening's start has its own rule"
+    assert set(_action_scores(motion, loop_to=[0.0] * 144)) == {12}, "a looping shot's end has its own rule"
+    assert _action_scores([1.0, 1.4] * 12) == {}, "noise is not a gesture"
+    assert _action_scores(motion, gap=1.0) == {}, "a long file's keyframes are too far apart to place a peak"
+    assert pick.ACTION_W < pick.LOOP_W, "a nudge among good windows, never a reason to take a bad one"
+
+
+def test_best_window_cuts_on_the_movement_when_asked(tmp_path):
+    """A box that stands, jumps across in the middle of the clip, and stands again."""
+    clip = tmp_path / "j.mp4"
+    subprocess.run(
+        [str(ffmpeg_bin()), "-y", "-f", "lavfi", "-i", "color=c=gray:size=320x240:rate=20:duration=8", "-f", "lavfi", "-i", "testsrc2=size=120x120:rate=20:duration=8",
+         "-filter_complex", "[1:v]select='eq(n,0)',loop=-1:1,trim=duration=8,setpts=N/20/TB[b];[0:v][b]overlay=x='if(lt(t,4),10,if(lt(t,5),10+180*(t-4),190))':y=60:shortest=1[v]",
+         "-map", "[v]", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+    got = best_window(clip, 1.5, action=True)
+    assert got["cut"]["action"] > 0, got
+    assert "action" not in best_window(clip, 1.5).get("cut", {})

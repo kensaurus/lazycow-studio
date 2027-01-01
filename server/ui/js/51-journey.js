@@ -74,10 +74,10 @@ function lpaStripHtml() {
 }
 /** What the studio does by itself, for the "?" beside the path. */
 function jnRuns() {
-  const dr = LPA.loop.drafts || {}, ln = LPA.loop.learn || {}, plan = autoView?.settings?.plan, m = lpaMeasured(), need = lpaNeed(), x = lpaExplore();
+  const dr = LPA.loop.drafts || {}, ln = LPA.loop.learn || {}, plan = autoView?.settings?.plan, m = lpaSteered(), need = lpaNeed(), x = lpaExplore();
   const make = dr.perDayNow > 0 ? tr("lpa_a.make.on", { n: dr.perDayNow, last: dr.last ? tr("t43_last", { n: dr.lastN || 0, d: postDayLabel(dayOf(dr.last)) }) : tr("t43_lastnone") }) : tr("lpa_a.make.off");
   const book = plan && !plan.on ? tr("lpa_a.book.off") : tr("lpa_a.book.on", { h: `${String(plan?.hour ?? 9).padStart(2, "0")}:00` });
-  const learn = ln.steer === false ? tr("lpa_a.learn.off") : m != null && m < need ? tr("lpa_a.learn.wait", { need, m }) : tr(learnProven() ? "lpa_a.learn.on" : "t43_learn.none", { m: m ?? "…", x, n: learnProven() });
+  const learn = ln.steer === false ? tr("lpa_a.learn.off") : m != null && m < need ? tr("lpa_a.learn.wait", { need, m, on: lpaOn() }) : tr(learnProven() ? "lpa_a.learn.on" : "t43_learn.none", { m: m ?? "…", x, n: learnProven() });
   return `${tr("lpa_a.say", { make, book, learn })} ${tr("jn_p.back")}`;
 }
 document.addEventListener("click", (e) => {

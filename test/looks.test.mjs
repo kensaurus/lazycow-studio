@@ -164,3 +164,15 @@ test("the route line climbs through the part of the frame the lines leave free, 
     }
   }
 });
+
+test("a video left without a push still gets its look's speed ramp, and a print of it lies still (BL-073)", () => {
+  const looks = readFileSync(new URL("../src/looks.tsx", import.meta.url), "utf8");
+  const src = /const ramps = \(shot: Shot, frames: number\) => (.*);/.exec(looks)?.[1];
+  assert.ok(src, "ramps in src/looks.tsx");
+  const ramps = new Function("shot", "frames", `return ${src};`);
+  assert.equal(ramps({ push: 0, plain: "video" }, 60), true);
+  assert.equal(ramps({ push: 0.04 }, 60), true, "a reel made before, unchanged");
+  for (const shot of [{ push: 0 }, { push: 0.09 }, { push: 0, plain: "photo" }]) assert.equal(ramps(shot, 60), false);
+  assert.equal(ramps({ push: 0, plain: "video" }, 30), false, "too short to ramp");
+  assert.match(looks, /\[1, shot\.plain \? 1 : 1\.06\]/, "Print");
+});

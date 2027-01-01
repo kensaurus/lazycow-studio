@@ -832,7 +832,7 @@ function toEdit(spec, m) {
     /* Picture look settings travel as-is, and only when the reel has them: a missing key means "use the theme's look". */
     fx: Object.fromEntries(["look", "recipe", "kicker", "loop"].filter((k) => k in spec).map((k) => [k, spec[k]])),
     /* Kept as they came, so a save does not lose them: when it was made (words avoid what was used lately), how, and its layers. */
-    keep: Object.fromEntries(["made_at", "seed", "variety", "trace", "words", "spokenWords", "colorMatch", "stabilize"].filter((k) => k in spec).map((k) => [k, spec[k]])),
+    keep: Object.fromEntries(["made_at", "seed", "variety", "trace", "words", "spokenWords", "colorMatch", "stabilize", "ambience"].filter((k) => k in spec).map((k) => [k, spec[k]])),
     layers: JSON.parse(JSON.stringify(spec.layers || [])) };
 }
 const total = () => edit.shots.reduce((a, s) => a + s.sec, 0);
@@ -841,7 +841,7 @@ const isDirty = () => JSON.stringify(edit) !== saved;
 /* A sound-only change keeps the rendered player (the edit preview has no sound); clips or words switch to the preview. */
 const pictureDirty = () => {
   try {
-    const drop = (o) => { const c = { ...o }; delete c.music; delete c.sfx; delete c.blurFaces; delete c.bpm; delete c.coverAt; return JSON.stringify(c); };
+    const drop = (o) => { const c = { ...o, keep: { ...o.keep, ambience: 0 } }; delete c.music; delete c.sfx; delete c.blurFaces; delete c.bpm; delete c.coverAt; return JSON.stringify(c); };
     return drop(edit) !== drop(JSON.parse(saved));
   } catch { return isDirty(); }
 };

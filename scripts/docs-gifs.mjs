@@ -82,8 +82,8 @@ const SCENES = {
 };
 /* The still pictures of the docs, 1280x800 without the window frame: --stills, with --only <name> for one. The file is under docs/img. */
 const STILLS = {
-  "still-reels": { still: "reels.webp", steps: [{ go: "#/reels", ready: ".wl-t" }] },
-  "still-make": { still: "make-reels.webp", steps: [{ go: "#/reels", ready: ".wl-t" }, { js: "openMaker()" }, { wait: 2500 }] },
+  "still-reels": { still: "reels.webp", steps: [{ go: "#/reels", ready: ".wl-t", settle: 6000 }] },
+  "still-make": { still: "make-reels.webp", steps: [{ go: "#/reels", ready: ".wl-t", settle: 6000 }, { js: "openMaker()" }, { wait: 2500 }] },
   "still-week": { still: "posting-calendar.webp", steps: [{ go: "#/posting" }] },
   "still-editor": { still: "review.webp", steps: [{ go: "#/reel/carstay-1108", ready: "#play", settle: 4000 }] },
   "still-limits": { still: "keys-ai.webp", steps: [{ go: "#/keys/caps" }] },
