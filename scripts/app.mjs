@@ -1,21 +1,21 @@
 /**
  * FILE: scripts/app.mjs
  * PURPOSE: Open Lazycow Studio as its own window, like a desktop program: no address bar, no tabs.
- * OVERVIEW: Starts the studio server if it is not answering yet, waits for it, then opens Chrome or Edge in app mode
- *           (--app=http://127.0.0.1:4317) with its own window size. Uses your normal browser profile, so your
- *           sign-ins (and the Chrome link) are the same as in your browser.
+ * OVERVIEW: Starts the studio server if it is not answering yet, waits for it, then shows it (browser.mjs): Chrome or Edge in app
+ *           mode with its own window size, else a tab in the computer's own browser. Uses your normal browser profile, so your
+ *           sign-ins (and the Chrome link) are the same as in your browser. Another program on the studio's port: the next free
+ *           one is taken and kept in .env. A studio that does not start gets a page that says what to do.
  * USAGE: npm run app   (or make a desktop shortcut to it: see README › "Open it as an app")
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setupIsOld } from "./bootstrap/installed.mjs";
-import { startStudio } from "./launch.mjs";
+import { show, writeProblem } from "./browser.mjs";
+import { HOME, PORT, holder, movePort, startStudio } from "./launch.mjs";
 
-const PORT = Number(process.env.STUDIO_PORT || 4317);
-const URL_ = `http://127.0.0.1:${PORT}/`;
-const up = async () => { try { return (await fetch(URL_ + "api/health", { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; } };
+let port = PORT;
+const up = async () => (await holder(port)) === "studio";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 if (!(await up())) {
@@ -29,16 +29,19 @@ if (!(await up())) {
     }
     process.exit(spawnSync("bash", [join(boot, process.platform === "darwin" ? "mac.sh" : "linux.sh")], { stdio: "inherit" }).status ?? 1);  // it opens the studio at its end
   }
+  // 4317 is also the usual port of some developers' tools. Only a plain answer from a program that is not the studio moves it: a
+  // studio that is busy, or still closing, keeps its port (two of them must never work on the same files).
+  if (!process.env.STUDIO_PORT && (await holder(port)) === "other") { port = await movePort(port); console.log(`Another program uses the studio's port. Using ${port} from now on.`); }
   console.log("Starting the studio…");
-  startStudio();  // scripts/launch.mjs: in the background, its output kept in server.log
-  for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 1000));
+  const log = startStudio();  // scripts/launch.mjs: in the background, its output kept in server.log
+  let on = false;
+  for (let i = 0; i < 90 && !(on = await up()); i++) await new Promise((r) => setTimeout(r, 1000));
+  if (!on) {
+    console.log(`The studio did not start. What it said: ${log}`);
+    await show(writeProblem(HOME, log));
+    process.exit(1);
+  }
 }
-const pf = process.env.PROGRAMFILES || "C:/Program Files", pf86 = process.env["PROGRAMFILES(X86)"] || "C:/Program Files (x86)", local = process.env.LOCALAPPDATA || "";
-const browsers = process.platform === "win32"
-  ? [join(pf, "Google/Chrome/Application/chrome.exe"), join(pf86, "Google/Chrome/Application/chrome.exe"), join(local, "Google/Chrome/Application/chrome.exe"), join(pf86, "Microsoft/Edge/Application/msedge.exe"), join(pf, "Microsoft/Edge/Application/msedge.exe")]
-  : process.platform === "darwin" ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]
-  : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/microsoft-edge"];
-const exe = browsers.find((b) => existsSync(b));
-if (!exe) { console.log(`Open ${URL_} in your browser (Chrome or Edge not found).`); process.exit(0); }
-spawn(exe, [`--app=${URL_}`, "--window-size=1440,900"], { detached: true, stdio: "ignore" }).unref();
-console.log(`Lazycow Studio opened as an app window (${exe.split(/[\/]/).pop()}).`);
+const url = `http://127.0.0.1:${port}/`, by = await show(url);
+console.log(by ? `Lazycow Studio is open (${by.split(/[\\/]/).pop()}). If you see no window: ${url}` : `Open ${url} in your browser.`);
+process.exit(0);
