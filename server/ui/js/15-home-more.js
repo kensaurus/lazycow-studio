@@ -136,7 +136,7 @@ function uiSwitchHtml() {
 function renderMore() {
   const ids = Object.keys(FEATURES).filter((id) => FEATURES[id].level === "full");
   const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}" title="${esc(`${tr(FEATURES[id].help)} (${uiUsedLine(id)})`)}">${kTile({ icon: ftIcon(id), hue: { today: 198, footage: 175, make: 28, review: 45, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
-    <span class="mt-txt"><b>${esc(ftName(id))}</b></span></a></li>`;
+    <span class="mt-txt"><b>${esc(ftName(id))}</b></span>${hxTool(id)}</a></li>`;
   // BL-139: one short group per section (its name said once, not on every card), so the page fits two phone screens.
   const SECS = ["settings", "today", ...STEPS];
   const groups = SECS.map((s) => [s, ids.filter((id) => FEATURES[id].sec === s)]).concat([["", ids.filter((id) => !SECS.includes(FEATURES[id].sec))]]).filter(([, l]) => l.length);

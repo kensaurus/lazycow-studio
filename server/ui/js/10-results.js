@@ -627,8 +627,8 @@ function renderComments() {
     return `<li class="${st?.ok === false || st?.need ? "off" : ""}" title="${esc(`${name}: ${say}`)}">${netLogo(n, "sm")}${act}<span class="sr">${esc(`${name}: ${say}`)}</span></li>`;
   };
   const states = ["open", "answered", "skipped", "quiet"];
-  const items = (V.items || []).filter((x) => x.state === cmFilter);
-  const lately = (V.items || []).filter((x) => x.state === "answered").slice(0, 4);  // an empty inbox shows the last answers; all of them are behind "Answered"
+  const items = (V.items || []).filter((x) => x.state === cmFilter && (cmFilter === "open" || wvKeep(x)));
+  const lately = (V.items || []).filter((x) => x.state === "answered" && wvKeep(x)).slice(0, wvTopic ? 12 : 4);  // an empty inbox shows the last answers; all of them are behind "Answered"
   const topicName = (t) => (CM_TOPIC[t] ? tr(CM_TOPIC[t]) : t);
   const card = (x) => {
     const on = x.video?.title || x.video?.slug ? `<span class="meta">${tr("cm.on")} ${x.video.slug ? `<a href="#/reel/${esc(x.video.slug)}">${esc(x.video.title || x.video.slug)}</a>` : esc(x.video.title)}</span>` : "";
@@ -658,7 +658,7 @@ function renderComments() {
   const savedN = (V.topics || []).filter((t) => A.topics?.[t]?.saved).length;
   const ansForm = `<section class="sheet cmanswers" id="cmAnswers"><h2>${tr("cm.answers")}${why("cm.answers.hint")}</h2>
     ${A.link ? "" : `<p class="warnline">${ico("info", "sm")} ${tr("cm.answers.nolink")}</p>`}
-    <form data-cmanswers="1">${(V.topics || []).map((t) => { const a = A.topics?.[t] || {}; return `<fieldset class="cmans"><legend>${esc(topicName(t))} <span class="meta">${a.saved ? `${ico("check", "sm")} ${tr("cm.saved")}` : tr("cm.unsavedtag")}</span></legend>
+    <form data-cmanswers="1">${wvAnsTabs(V.topics || [], A.topics || {}, topicName)}${(V.topics || []).map((t) => { const a = A.topics?.[t] || {}; return `<fieldset class="cmans" data-wvans="${esc(t)}" ${t === wvAnsOn(V.topics) ? "" : "hidden"}><legend>${esc(topicName(t))} <span class="meta">${a.saved ? `${ico("check", "sm")} ${tr("cm.saved")}` : tr("cm.unsavedtag")}</span></legend>
       <label><span class="meta">日本語</span><textarea name="${t}.ja" rows="2">${esc(a.ja || "")}</textarea></label><label><span class="meta">English</span><textarea name="${t}.en" rows="2">${esc(a.en || "")}</textarea></label></fieldset>`; }).join("")}
       <label class="cmlink"><span class="meta">${tr("cm.link")}</span><input name="link" type="url" value="${esc(A.link || "")}" placeholder="https://"></label>
       <button class="primary" type="submit" data-kind="do">${ico("save", "sm")}${tr("cm.saveanswers")}</button></form></section>`;
@@ -675,7 +675,7 @@ function renderComments() {
       <label class="switch cmswitch"><input type="checkbox" data-cmauto="1" ${S.auto ? "checked" : ""}> <span>${tr(S.auto ? "uix.on" : "uix.off")}</span></label>
       <label class="meta">${tr("cm.cap")} <input type="number" min="1" max="30" value="${S.cap || 6}" data-cmcap="1" style="width:5em"></label>
       ${meterHtml(S.sentToday || 0, S.cap || 6, tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 }))}</section>${ansForm}</div>` : ""}
-    ${early ? stageHtml({ say: tr("cm.early"), sub: tr("cm.early.hint"), act: ctNextKey(), cls: "cm-quiet" }) : quiet ? `${stageHtml({ say: tr("cm.none.open"), sub: tr("cm.none.hint"), act: check, cls: lately.length ? "half cm-quiet" : "cm-quiet" })}${lately.length ? `<h2 class="cmlately">${tr("cm.lately")}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}`
+    ${early ? stageHtml({ say: tr("cm.early"), sub: tr("cm.early.hint"), act: ctNextKey(), cls: "cm-quiet" }) : quiet ? `<div class="wv-people">${stageHtml({ say: tr("cm.none.open"), sub: tr("cm.none.hint"), act: check, cls: lately.length ? "half cm-quiet" : "cm-quiet" })}${wvTalk(V, topicName)}</div>${lately.length ? `<h2 class="cmlately">${tr("cm.lately")}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}`
       : `<div class="cmlist">${items.length ? items.map(card).join("") : `<div class="empty">${ico("chat")}<b>${tr("cm.none")}</b></div>`}</div>`}`;
 }
 async function cmPost(path, body, okMsg) {

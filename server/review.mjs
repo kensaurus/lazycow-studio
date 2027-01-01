@@ -441,7 +441,7 @@ async function summaryView() {
     if (reels) reels.review = toReview.filter((r) => !off.has(r.slug)).length;
     const ahead = list.filter((x) => stillToGo(x)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const week = Date.now() - 7 * 864e5;
-    posts = { booked: ahead.length, next: ahead[0] ? { slug: ahead[0].slug, network: ahead[0].network, at: ahead[0].at } : null,
+    posts = { booked: ahead.length, next: ahead[0] ? { slug: ahead[0].slug, title: reelTitle(ahead[0].slug), network: ahead[0].network, at: ahead[0].at } : null,
       postedWeek: list.filter((x) => x.status === "posted" && Date.parse(x.at) > week).length };
   } catch { /* no posts yet */ }
   const open = PROBLEMS.open();

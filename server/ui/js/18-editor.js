@@ -422,23 +422,12 @@ function renderLeft() {
     const f = libFilters;
     el.innerHTML = `
       <div class="search">${ico("search")}<input id="q" placeholder="${esc(tr("et.search"))}" value="${esc(libQuery)}"></div>
-      <div class="row">
-        ${["", "video", "photo"].map((k) => `<button class="toggle ${f.kind === k || (!f.kind && !k) ? "on" : ""}" data-f="kind" data-v="${k}">${k ? ico(k === "video" ? "film" : "image", "sm") : ico("layers", "sm")}${tr(k ? (k === "video" ? "f.video" : "f.photo") : "f.all")}</button>`).join("")}
-        ${RANCH_WS ? `<button class="toggle ${f.ranch ? "on" : ""}" data-f="ranch" title="${esc(tr("ins.atplacetip"))}">${ico("pin", "sm")}${tr("ins.atplace")}</button>` : ""}
-        <button class="toggle ${f.noFaces ? "on" : ""}" data-f="noFaces" title="${esc(tr("ins.nofacestip"))}">${ico("user", "sm")}${tr("ins.nofaces")}</button>
-        <button class="toggle ${f.unused ? "on" : ""}" data-f="unused" title="${esc(tr("ins.unusedtip"))}">${tr("ux2.pr.i.unused")}</button>
-      </div>
-      <div class="row">
-        <select id="fSeason" title="${esc(tr("f.g.season"))}">${["", "spring", "summer", "autumn", "winter"].map((s) => `<option value="${s}" ${f.season === s ? "selected" : ""}>${s ? tr("f.s." + s) : tr("et.anyseason")}</option>`).join("")}</select>
-        ${libEvents().length ? `<select id="fEvent" title="${esc(tr("et.event"))}" style="flex:1;min-width:0"><option value="">${tr("et.anyevent")}</option>${libEvents().map((e) => `<option ${f.event === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>` : ""}
-      </div>
-      <div class="row">${libTags().map(([tg, ja]) => `<button class="toggle ${f.tag === tg ? "on" : ""}" data-tag="${esc(tg)}">${ico(TAG_ICON[tg] || "tag", "sm")}${esc(lang === "ja" ? ja : tg)}</button>`).join("")}</div>
-      <div class="stats">
-        <div class="stat" data-quick="all"><b>${items.length}</b><span>${tr("et.shown")}</span></div>
-        <div class="stat" data-quick="unused"><b style="color:var(--accent)">${unused}</b><span>${tr("ux2.pr.i.unused")}</span></div>
-        <div class="stat"><b>${once}</b><span>${tr("et.once")}</span></div>
-        <div class="stat"><b style="color:var(--warn)">${more}</b><span>${tr("et.more")}</span></div>
-      </div>
+      <div class="mw-filt"><div class="mw-join">${["", "video", "photo"].map((k) => `<button class="toggle ${f.kind === k || (!f.kind && !k) ? "on" : ""}" data-f="kind" data-v="${k}">${k ? ico(k === "video" ? "film" : "image", "sm") : ico("layers", "sm")}${tr(k ? (k === "video" ? "f.video" : "f.photo") : "f.all")}</button>`).join("")}</div>
+        <div class="mw-join">${RANCH_WS ? `<button class="toggle ${f.ranch ? "on" : ""}" data-f="ranch" title="${esc(tr("ins.atplacetip"))}">${ico("pin", "sm")}${tr("ins.atplace")}</button>` : ""}<button class="toggle ${f.noFaces ? "on" : ""}" data-f="noFaces" title="${esc(tr("ins.nofacestip"))}">${ico("user", "sm")}${tr("ins.nofaces")}</button><button class="toggle ${f.unused ? "on" : ""}" data-f="unused" title="${esc(tr("ins.unusedtip"))}">${ico("check", "sm")}${tr("ux2.pr.i.unused")}</button></div>
+        <div class="row"><select id="fSeason" title="${esc(tr("f.g.season"))}">${["", "spring", "summer", "autumn", "winter"].map((s) => `<option value="${s}" ${f.season === s ? "selected" : ""}>${s ? tr("f.s." + s) : tr("et.anyseason")}</option>`).join("")}</select>
+          ${libEvents().length ? `<select id="fEvent" title="${esc(tr("et.event"))}" style="flex:1;min-width:0"><option value="">${tr("et.anyevent")}</option>${libEvents().map((e) => `<option ${f.event === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>` : ""}</div>
+        <div class="mw-ltags">${libTags().map(([tg, ja]) => `<button class="toggle ${f.tag === tg ? "on" : ""}" data-tag="${esc(tg)}">${ico(TAG_ICON[tg] || "tag", "sm")}${esc(lang === "ja" ? ja : tg)}</button>`).join("")}</div></div>
+      ${mwStock(items.length, unused, once, more)}
       <div class="grid">${items.map(libTile).join("") || `<p class='note'>${tr("et.nomatch")}</p>`}</div>`;
     const q = $("#q");
     q.onkeydown = (e) => { if (e.key === "Enter") { libQuery = q.value; searchLibrary(); } };
@@ -454,17 +443,7 @@ function renderLeft() {
   }
   if (ltab === "audio") { el.innerHTML = renderAudioTab(); return; }
   if (ltab === "ai") { el.innerHTML = renderAiTab(); return; }
-  el.innerHTML = `<p class="note">${tr("et.clips", { n: edit.shots.length })}</p>` +
-    edit.shots.map((s, i) => {
-      const m = reel.shots.find((x) => x.file === s.file);
-      return `<div class="card ${sel?.type === "shot" && sel.i === i ? "sel" : ""}" data-shot="${i}">
-        <img src="${s.thumb ? file(s.thumb) : ""}" alt="">
-        <div><div class="name">${i + 1}. ${esc(s.file)}</div>
-          <div class="meta">${ico(s.kind === "video" ? "film" : "image", "sm")} ${esc(s.src.split("/").slice(0, -1).join(" / "))}</div>
-          ${m ? `<div class="meta">${ico(DEVICE_ICON[m.device] || "camera", "sm")} ${esc(m.source.width)}×${esc(m.source.height)} · ${esc(m.source.fps ?? "?")} fps${m.source.hdr ? " · HDR" : ""} · ${esc((m.captured || "").slice(0, 10))}</div>` : ""}
-          <div class="meta">${ico("clock", "sm")} ${tr("et.onscreen", { s: esc(s.sec) })} · ${s.start != null ? tr("et.from", { s: esc(s.start) }) : s.picked != null ? tr("et.fromauto", { s: esc(s.picked) }) : tr("et.best")}</div>
-        </div></div>`;
-    }).join("");
+  el.innerHTML = mwInReel();
 }
 /* AI touches for the open reel: tick what to add, the studio prices it (fal.ai / OpenRouter, POST /api/ai/estimate)
    against the per-reel, daily and total limits, then runs it and renders the reel again (POST /api/ai/run). An approved
@@ -481,14 +460,13 @@ function renderAiTab() {
   const what = Object.fromEntries((aiView.tools || []).map((t) => [t.tool, t.what]));
   aipTabHealth();
   const e = aiTab.est, room = aiView.room || {};
-  return `<div class="aitab">
-    <p class="meta">${tr("ait.room", { t: usd(room.today ?? 0), a: usd(room.total ?? 0), r: usd(aiView.caps?.reel ?? 0) })}</p>
+  return `<div class="aitab mw-ai">
+    ${mwRoom2(room, aiView.caps)}
     ${aiTab.into ? `<p class="note">${tr("ait.copy", { s: esc(aiTab.into) })}</p>` : ""}
-    <ul class="aitools">${AI_ORDER.map((t) => {
-      const row = e?.tools?.find((x) => x.tool === t);
-      return `<li><label><input type="checkbox" data-aitool="${t}" ${aiTab.tools.has(t) ? "checked" : ""} ${aiTab.busy ? "disabled" : ""}>
-        <b>${tr(AI_LABEL[t])}</b>${row ? `<span class="aiusd">${row.usd ? usd(row.usd) : row.note ? "–" : usd(0)}</span>` : ""}</label>
-        <span class="meta">${t === "review" && (row?.basis === "frames" || (!row && aiView.reviewBasis === "frames")) ? esc(tr("ai.frames", { n: row?.quantity || "12–16" })) : esc(row?.note || (lang === "ja" ? tr("d_wf.w." + AIP_TOOL_CAP[t]) : what[t]) || "")}</span>${aipSvc(t)}</li>`;
+    <ul class="mw-aitools">${AI_ORDER.map((t) => {
+      const row = e?.tools?.find((x) => x.tool === t), on = aiTab.tools.has(t);
+      const says = t === "review" && (row?.basis === "frames" || (!row && aiView.reviewBasis === "frames")) ? tr("ai.frames", { n: row?.quantity || "12–16" }) : row?.note || (lang === "ja" ? tr("d_wf.w." + AIP_TOOL_CAP[t]) : what[t]) || "";
+      return `<li class="${on ? "on" : ""}"><label><input type="checkbox" data-aitool="${t}" ${on ? "checked" : ""} ${aiTab.busy ? "disabled" : ""}>${mwAiPic(t)}<b>${tr(AI_LABEL[t])}</b>${row ? `<span class="aiusd">${row.usd ? usd(row.usd) : row.note ? "–" : usd(0)}</span>` : ""}</label><span class="mw-aiq">${whyText(says)}</span>${aipSvc(t)}</li>`;
     }).join("")}</ul>
     ${e ? `<p class="aisum ${e.fits ? "" : "bad"}"><b>${usd(e.total)}</b> ${esc(e.fits ? tr("ait.fits") : e.refusal || "")}${e.labelRequired ? ` · ${tr("ait.label")}` : ""}</p>` : ""}
     ${aiTab.err ? `<p class="bad">${esc(aiTab.err)}</p>` : ""}
@@ -550,21 +528,9 @@ Object.assign(I18N.en, { "otio.get": "For another editor (.otio)", "otio.tip": "
 Object.assign(I18N.ja, { "otio.get": "ほかの編集ソフト用（.otio）", "otio.tip": "DaVinci ResolveやPremiereなどで開けるカット表です。元のクリップ、使った範囲、言葉の位置（マーカー）が入ります。色、文字の見た目、音は入りません。" });
 function renderExports() {
   const files = Object.fromEntries((reel.channels || []).map((c) => [c.name, c]));
-  const cut = reel.shots?.[0]?.timelineStart == null ? "" : `<p class="row"><a class="btn" href="/api/reel/otio?slug=${encodeURIComponent(reel.slug)}" download="${esc(reel.slug)}.otio" data-kind="send">${ico("download", "sm")}${tr("otio.get")}</a>${why("otio.tip")}</p>`;
-  return cut + `<p class="note">${ico("info", "sm")} ${tr("ux2.exp.note")} ${(reel.channels || [])[0]?.dir ? `${tr("ux2.exp.files")} <span class="meta" title="${esc(reel.channels[0].dir)}">${esc(String(reel.channels[0].dir).split(/[\\/]/).filter(Boolean).slice(-2).join(" › "))}</span>` : ""}</p>` +
-    channelsSpec.channels.map((c) => {
-      const got = files[c.id];
-      const over = reel.durationSec > c.maxSec;
-      return `<div class="chan" data-channel="${c.id}">
-        <div class="head">${netLogo(c.id)}<div style="flex:1"><b>${esc(c.name)}</b><div class="meta">${esc((lang === "ja" && c.whoJa) || c.who)}</div></div>
-          ${got ? `<span class="chip ok">${ico("check", "sm")}${tr("ux2.exp.ready")}</span>` : `<span class="chip">${ico("clock", "sm")}${tr("ux2.exp.renderfirst")}</span>`}</div>
-        <div class="row" style="margin-top:6px">${c.files.map((f) => `<span class="chip blue">${ico("film", "sm")}${f.aspect.replace("x", ":")} · ${f.w}×${f.h}</span>`).join("")}<span class="chip">30 fps</span>
-          <span class="chip ${over ? "bad" : ""}">${ico("clock", "sm")}≤ ${c.maxSec >= 60 ? tr("ux2.exp.min", { n: Math.round(c.maxSec / 60) }) : tr("ux2.exp.sec", { n: c.maxSec })}</span></div>
-        <div class="meta">${esc((lang === "ja" && c.noteJa) || c.note)}</div>
-        ${got ? `<div class="meta">${got.videos.map((v) => `${esc(v.file)} · ${v.w}×${v.h} · ${v.fps} fps · ${v.sec}s · ${v.mb} MB`).join("<br>")}</div>` : ""}
-        ${got ? exportActions(c.id, got) : ""}
-      </div>`;
-    }).join("");
+  const cut = reel.shots?.[0]?.timelineStart == null ? "" : `<a class="btn" href="/api/reel/otio?slug=${encodeURIComponent(reel.slug)}" download="${esc(reel.slug)}.otio" data-kind="send">${ico("download", "sm")}${tr("otio.get")}</a>${why("otio.tip")}`;
+  const dir = (reel.channels || [])[0]?.dir;
+  return `<div class="mw-exhead"><b>${(reel.channels || []).length} / ${channelsSpec.channels.length} ${esc(tr("ux2.exp.ready"))}</b>${whyText(`${tr("ux2.exp.note")}${dir ? ` ${tr("ux2.exp.files")} ${String(dir).split(/[\\/]/).filter(Boolean).slice(-2).join(" › ")}` : ""}`)}<span class="grow"></span>${cut}</div>` + channelsSpec.channels.map((c) => mwExport(c, files[c.id])).join("");
 }
 
 /* ---------- posting: download, copy, plan and remind, YouTube, what went out ---------- */
@@ -783,12 +749,7 @@ function roleText(role) {
   return `${tr("clip.pickedfor")} “${esc(m[1])}” · <span class="${k === "weak" ? "warnline" : k === "strong" ? "okline" : ""}" title="CLIP ${v.toFixed(3)}">${tr(MATCH_KEY[k])}</span>`;
 }
 /* Loudness in words (the number stays on hover): -14 LUFS is what the networks play at. */
-function loudWord(lufs) {
-  const n = Number(lufs);
-  const w = !Number.isFinite(n) ? "" : tr(n < -16 ? "ux2.pr.quiet" : n > -12 ? "ux2.pr.loud" : "ux2.pr.loudok");
-  return w ? `<span title="${esc(`${lufs} ${tr("et.lufs")}`)}">${w}</span>` : "";
-}
-function kv(rows) { return `<table class="kv">${rows.filter(Boolean).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>`; }
+const kv = (rows) => `<dl class="mw-kv">${rows.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 async function renderInspector() {
   const el = $("#inspector");
   const ptb = document.querySelector(".right .ptabs button"); if (ptb) ptb.innerHTML = `${ico("info")}${esc(tr("ux2.pr.tab"))}`;  // BL-067
@@ -865,41 +826,23 @@ async function renderInspector() {
     return;
   }
   const st = reel.stats, v = reel.verify;
-  el.innerHTML = `<h3>${ico("film")}${esc(edit.title_ja)}</h3>
-    <p class="note">${esc(edit.slug)} · ${isDirty() ? `<b style='color:var(--warn)'>${tr("ux2.pr.unsaved")}</b>` : tr("ux2.pr.asrendered")}${lang === "ja" ? "。" : ". "}${tr("ux2.pr.click")}</p>
+  el.innerHTML = `<div class="mw-ptitle" title="${esc(edit.slug)}"><b>${esc(edit.title_ja)}</b>${isDirty() ? `<span class="dirty">${ico("edit", "sm")}${tr("ux2.pr.unsaved")}</span>` : ""}${whyText(`${edit.slug}. ${isDirty() ? "" : tr("ux2.pr.asrendered") + (lang === "ja" ? "。" : ". ")}${tr("ux2.pr.click")}`)}</div>
     ${tdWhyChip(edit.slug)}${tdAutoTag(overview?.reels?.find((r) => r.slug === edit.slug))}
     ${reelJourney(edit.slug)}
     ${reelHowHtml(edit.slug)}
-    ${kv([
-      [`${ico("clock", "sm")} ${tr("ux2.pr.length")}`, tr("ux2.pr.lengthv", { s: total().toFixed(1), n: edit.shots.length })],
-      [`${ico("scissors", "sm")} ${tr("ux2.pr.pace")}`, (() => { const lo = Math.min(...edit.shots.map((s) => s.sec)), hi = Math.max(...edit.shots.map((s) => s.sec)); return lo === hi ? tr("ux2.pr.pace1", { a: lo }) : tr("ux2.pr.pace2", { a: lo, b: hi }); })()],
-      [`${ico("image", "sm")} ${tr("ux2.pr.photos")}`, edit.happening ? `${edit.shots.filter((s) => s.kind === "photo").length} / ${edit.shots.length}` : tr("ux2.pr.photosv", { p: edit.shots.filter((s) => s.kind === "photo").length, n: edit.shots.length })],
-      [`${ico("user", "sm")} ${tr("ux2.pr.faces")}`, edit.blurFaces ? tr("ux2.pr.blurred") : st.faces > 0 ? (reel.review?.consent || consentAll() ? tr("ux2.pr.agreed") : `<span style="color:var(--warn)">${tr("ux2.pr.tick")}</span>`) : tr("ux2.pr.none")],
-      [`${ico("music", "sm")} ${tr("ux2.pr.sound")}`, reel.audio.music
-        ? `${esc(reel.audio.music.title)} <span class="meta">(${esc(reel.audio.music.creator)}, ${esc(reel.audio.music.license)})</span> ${tr("ux2.pr.clipsnd")}${reel.audio.sfx?.length ? ` ${tr("ux2.pr.fx", { n: reel.audio.sfx.length })}` : ""} · ${loudWord(st.lufs)}`
-        : `${tr("ux2.pr.cliponly")}${reel.audio.sfx?.length ? ` ${tr("ux2.pr.fx", { n: reel.audio.sfx.length })}` : ""} · ${loudWord(st.lufs)} <a href="#" data-goto-audio="1">${tr("ux2.pr.addmusic")}</a>`],
-      [`${ico("film", "sm")} ${tr("ux2.pr.video")}`, `<span title="${esc(`${v.codec} · ${v.audio} ${v.rate} Hz`)}">${tr("ux2.pr.videov", { w: esc(v.width), h: esc(v.height), f: esc(v.fps) })}</span>`],
-      [`${ico("image", "sm")} ${tr("ux2.pr.cover")}`, tr("ux2.pr.coverv", { s: coverSec(edit).toFixed(2) })],
-      [`${ico("check", "sm")} ${tr("ux2.pr.quality")}`, qaLine(reel.qa)],
-      [`${ico("check", "sm")} ${tr("ux2.pr.rules")}`, cIssuesRow()],  // batch C: one list with the rules chip and the Issues lane
-    ])}
-    <div class="row"><button class="toggle ${edit.keep?.colorMatch !== false ? "on" : ""}" id="colorMatch" title="${esc(tr("ux2.pr.colortip"))}">${ico("image", "sm")}${tr("ux2.pr.color")}</button>
-      <span class="meta">${tr("ux2.pr.steady")}</span>${["auto", "on", "off"].map((m) => `<button class="toggle ${(edit.keep?.stabilize || "auto") === m ? "on" : ""}" data-stab="${m}" title="${esc(tr("ux2.pr.st." + m + "tip"))}">${tr("ux2.pr.st." + m)}</button>`).join("")}</div>
-    ${reel.audio?.voice ? `<div class="row"><button class="toggle ${edit.keep?.spokenWords !== false ? "on" : ""}" id="spokenWords" title="${esc(tr("ux2.pr.voicetip"))}">${ico("type", "sm")}${tr("ux2.pr.voice")}</button></div>` : ""}
-    <div class="row"><button class="toggle ${edit.blurFaces ? "on" : ""}" id="blurFaces" title="${esc(tr("ux2.pr.blurtip"))}">${ico("user", "sm")}${tr("ux2.pr.blur")}</button>${edit.bpm ? `<span class="chip">${ico("music", "sm")} ${tr("ux2.pr.bpm", { n: esc(edit.bpm) })}</span>` : ""}</div>
+    ${mwPropsHtml(st, v)}
     ${wordsBlock()}
-    <h3>${ico("type")}${tr("ux2.pr.layout")}</h3>
-    <div class="row">${Object.entries(STYLE_LABEL).map(([k, [icon, label, tip]]) => `<button class="toggle ${edit.style === k ? "on" : ""}" data-style="${k}" title="${esc(tr(tip))}">${ico(icon, "sm")}${esc(tr(label))}</button>`).join("")}</div>
-    ${why("ux2.pr.layoutnote")}
+    <h3>${tr("ux2.pr.layout")} ${why("ux2.pr.layoutnote")}</h3>
+    ${mwLayouts()}
     ${dressBlock()}
-    <h3>${ico("info")}${tr("ux2.pr.icons")}</h3>
+    <details class="mw-legend"><summary>${tr("ux2.pr.icons")}</summary>
     <div class="legend">
       <span>${ico("film", "sm")} ${tr("ux2.pr.i.video")}</span><span>${ico("image", "sm")} ${tr("ux2.pr.i.photo")}</span>
       <span>${ico("drone", "sm")} ${tr("ux2.pr.i.drone")}</span><span>${ico("phone", "sm")} ${tr("ux2.pr.i.phone")}</span>
       <span>${ico("pin", "sm")} ${tr("ux2.pr.i.place")}</span><span>${ico("user", "sm")} ${tr("ux2.pr.i.faces")}</span>
       <span><b style="color:var(--accent)">${tr("ux2.pr.i.unused")}</b> ${tr("ux2.pr.i.unusedv")}</span><span><b style="color:var(--warn)">×2</b> ${tr("ux2.pr.i.twice")}</span>
       <span>${ico("snap", "sm")} ${tr("ux2.pr.i.snap")}</span><span>${ico("magnet", "sm")} ${tr("ux2.pr.i.gaps")}</span>
-    </div>`;
+    </div></details>`;
 }
 
 /* Properties › where this reel is: made → approved → booked → live, each step with its date, the step it waits on
@@ -1140,7 +1083,7 @@ function dressBlock() {
   if (!typeKits || !edit) return "";
   const name = (x) => esc(lang === "ja" ? x.ja : x.en);
   return `<h3>${ico("type")}${tr("ins.dress")}</h3>
-    <div class="row wrap">${DRESS.map(([field, list]) => `<label class="meta">${tr(`ins.d.${field}`)} <select data-dress="${field}">${typeKits[list].map((x, i) => `<option value="${esc(x.id)}" ${(edit[field] || typeKits[list][0].id) === x.id ? "selected" : ""}>${name(x)}${i === 0 ? ` (${tr("ins.house")})` : ""}</option>`).join("")}</select></label>`).join("")}
+    <div class="mw-dress">${DRESS.map(([field, list]) => `<label><span>${tr(`ins.d.${field}`)}</span><select data-dress="${field}">${typeKits[list].map((x, i) => `<option value="${esc(x.id)}" ${(edit[field] || typeKits[list][0].id) === x.id ? "selected" : ""}>${name(x)}${i === 0 ? ` (${tr("ins.house")})` : ""}</option>`).join("")}</select></label>`).join("")}
       <button data-dressroll="1" title="${esc(tr("ins.surprisetip"))}">${ico("refresh", "sm")}${tr("ins.surprise")}</button></div>
     ${tdDressNote()}`;
 }
@@ -1211,10 +1154,10 @@ function wordsBlock() {
   const r = overview.reels.find((x) => x.slug === edit.slug) || {};
   const hook = edit.beats.find((b) => b.kind === "hook");
   const lines = edit.beats.filter((b) => b.kind === "line");
-  const same = r.sameWords > 0 ? `<span style="color:var(--warn)">${tr("w.same", { n: r.sameWords })}</span>` : r.sameHook > 0 ? tr("w.samehook", { n: r.sameHook }) : tr("w.unique");
+  const same = r.sameWords > 0 ? tr("w.same", { n: r.sameWords }) : r.sameHook > 0 ? tr("w.samehook", { n: r.sameHook }) : tr("w.unique");
   return `<h3>${ico("type")}${tr("w.words")}</h3>
     <div class="wprev"><b>${esc((hook?.ja || "").replace(/\n/g, " "))}</b>${lines.map((b) => `<span>${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>
-    <p class="note">${same}. ${tr("w.edhint")}</p>
+    <p class="mw-same ${r.sameWords > 0 ? "warn" : "ok"}">${ico(r.sameWords > 0 ? "alert" : "check", "sm")}<b>${same}</b>${why("w.edhint")}</p>
     <div class="row"><button id="drawWords" ${edit.theme ? "" : "disabled"}>${ico("refresh", "sm")}${tr("w.draw")}</button><a class="btn" href="#/words" data-kind="open">${ico("type", "sm")}${tr("w.bank")}</a></div>`;
 }
 function toProject() {
@@ -1248,7 +1191,7 @@ $("#render").onclick = async () => {
 $("#newReel").onclick = async () => {
   let themes;
   try { themes = await api("/api/themes"); } catch (err) { return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
-  $("#themeList").innerHTML = Object.entries(themes).map(([k, v]) => `<button data-theme="${esc(k)}">${ico(THEME_ICON[k] || "film")}<b>${esc(k)}</b><span class="meta">${esc(v.title)}</span></button>`).join("");
+  $("#themeList").innerHTML = Object.entries(themes).map(([k, v]) => `<button type="button" data-theme="${esc(k)}" data-kind="quiet" title="${esc(v.title)}">${mwThemeCover(k) ? vzImg(mwThemeCover(k)) : mkPaper(thName(v) || k)}<b>${esc(String(thName(v) || v.title || k).split("\n")[0])}</b></button>`).join("");
   $("#newModal").classList.add("on");
 };
 $("#newCancel").onclick = () => $("#newModal").classList.remove("on");

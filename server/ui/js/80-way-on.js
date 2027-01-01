@@ -82,7 +82,7 @@ function woHandHtml() {
 function woCanHtml(h) {
   if (!h?.all) return "";
   const n = autoFaces ? h.withPeople?.usable ?? h.usable : h.usable;
-  return n >= h.all && !autoFaces ? "" : `<div class="wo-can"><p><b>${esc(tr("wo.can", { n: Number(n).toLocaleString(), all: h.all.toLocaleString() }))}</b>${autoFaces ? ` <span class="meta">${esc(tr("wo.peopleon"))}</span>` : ""}</p>${woOutHtml()}${h.out?.people * 4 >= h.all ? woAgreeBtn("") : ""}</div>`;
+  return n >= h.all && !autoFaces ? "" : mwUsable(h, n);
 }
 document.addEventListener("click", async (e) => {
   if (e.target.closest?.("[data-fjmore]")) { fjMore = true; fjFew = null; if (page === "home") renderHome(true); else location.hash = "#/home"; window.scrollTo(0, 0); return; }
@@ -124,5 +124,5 @@ document.addEventListener("click", (e) => {
 });
 /* ---------- Accounts: what nobody has to do, and Facebook's steps one by one (Meta's own pages, read 1 Jan 2027). ---------- */
 const woEasyHtml = () => `<section class="wo-easy"><div><h2>${esc(tr("wo.easy"))}</h2><p>${esc(tr("wo.easysub"))}</p></div><a class="btn primary" href="#/posting" data-wobyhand="1" data-kind="open">${ico("phone", "sm")}${esc(tr("wo.easygo"))}</a></section>`;
-const woFbSteps = () => `<ol class="idealist wo-fb"><li>${esc(tr("wo.fb.s1"))} <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noopener">${esc(tr("ytg.open"))} ↗</a></li>${[2, 3, 4, 5].map((n) => `<li>${esc(tr(`wo.fb.s${n}`))}</li>`).join("")}</ol>`;
+const woFbSteps = () => hxFacebookWay();
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-wobyhand]")) lsSet("studio.byhand", "1"); });

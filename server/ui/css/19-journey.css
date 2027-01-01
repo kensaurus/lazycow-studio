@@ -77,23 +77,18 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 .jn-filter > .pfilters { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; gap: 10px; min-width: min(420px, 88vw); max-width: 88vw; margin: 0; padding: 12px; background: var(--panel); border: 1px solid var(--edge); box-shadow: 0 10px 26px rgb(0 0 0 / .16); }
 .rv-kinds { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 10px; } .rv-kinds button { min-height: 30px; padding: 0 10px; font-size: 13px; } #home .pagehead .rv-kinds button:not(.on) { color: var(--on); border-color: color-mix(in srgb, var(--on) 40%, transparent); } #home .rv-kinds button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 
-
 /* What to film. */
 .jf-top { display: flex; align-items: center; gap: 14px 28px; flex-wrap: wrap; padding: 4px 0 12px; }
 .jf-days { display: flex; align-items: center; gap: 12px; } .jf-days b { font: 700 46px/1 var(--ui, system-ui); font-variant-numeric: tabular-nums; } .jf-days.low b { color: var(--bad); } .jf-days span { max-width: 220px; font-size: 14px; line-height: 1.35; }
 .jf-gauge { position: relative; flex: 1 1 280px; max-width: 640px; display: grid; grid-template-columns: repeat(60, 1fr); gap: 2px; padding-bottom: 19px; } .jf-gauge i { height: 20px; background: var(--soft); } .jf-gauge i.on { background: var(--moss); } .jf-days.low + .jf-gauge i.on { background: var(--bad); } .jf-gauge i.m { box-shadow: 2px 0 0 -0.5px var(--ink); }
 .jf-gauge em { position: absolute; bottom: 0; font: 500 12px/1.2 var(--ui, system-ui); color: var(--mute); } .jf-gauge em:nth-of-type(1) { right: 50%; } .jf-gauge em:nth-of-type(2) { right: 0; }
 #home #fhShoot { display: flex; align-items: center; gap: 6px; font: var(--h); margin: 8px 0 10px; }
-.jf-cards { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
-.jf-card { display: grid; grid-template-columns: 74px minmax(0, 1fr); border: 1px solid var(--hair); background: var(--panel); min-height: 112px; }
-.jf-pic { display: grid; place-items: center; overflow: hidden; background: var(--soft); color: var(--mute); } .jf-pic img { width: 100%; height: 100%; object-fit: cover; } .jf-pic.drawn { place-items: start stretch; align-content: start; } .jf-pic.drawn .bx-pic { outline: 2px dashed #111; outline-offset: -5px; } .jf-pic.drawn em { padding: 2px 4px 3px; background: #111; color: #fff; font: 600 12px/1.4 var(--ui, system-ui); text-align: center; }
-.jf-txt { display: grid; align-content: center; gap: 5px; padding: 9px 12px; min-width: 0; } .jf-txt b { font-size: 14px; line-height: 1.4; } .jf-txt > span { font-size: 13px; line-height: 1.4; color: var(--mute); }
+
 .jf-all summary { display: list-item !important; width: fit-content; padding: 3px 0; font-size: 13px; font-weight: 700; cursor: pointer; } .jf-all ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.6; } @media (pointer: coarse) { .jf-all summary { padding: 12px 0; } }
-.jf-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; } .jf-meta em, .jf-meta i { font-style: normal; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; } .jf-meta em.bad { color: var(--bad); font-weight: 600; }
 
 /* Make: a story's small tags stand inside its box, not on its border. */
 #home .tpill { flex-wrap: wrap; row-gap: 4px; align-content: center; } #home .tpill .tname { flex: 1 1 calc(100% - 40px); }
-#home .tpill :is(.tbadge, .lpa-res) { position: static; border-radius: 0; font: 500 12px/1.4 var(--ui, system-ui); } #home .tpill > .lpa-res { margin-left: 28px; } #home .tpill > .lpa-res:not(.good, .low, .worn) { border: 0; padding: 0; background: none; color: var(--mute); }
+#home .tpill :is(.lpa-res) { position: static; border-radius: 0; font: 500 12px/1.4 var(--ui, system-ui); } #home .tpill > .lpa-res { margin-left: 28px; } #home .tpill > .lpa-res:not(.good, .low, .worn) { border: 0; padding: 0; background: none; color: var(--mute); }
 /* The list of what needs you: headings in the page's own letters. */
 .probstrip.wn .tc-ib-h, .probstrip.wn .wn-lab, .probstrip.wn .tc-ib-chip b, .probstrip.wn .wn-lab b { font-family: var(--ui, system-ui); letter-spacing: 0; text-transform: none; } .probstrip.wn .tc-ib-h { font-size: 13px; line-height: 1.4; } .probstrip.wn .wn-old .wn-it { font-weight: 400; }
 #home .rv-md .rvfocus .rvacts > [data-revok]:not(.primary) { min-height: 44px; flex: 1 1 140px; justify-content: center; }
@@ -114,11 +109,11 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 .jl-card h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; font: var(--h); } .jl-card h2 a { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
 .jl-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--mute); } .jl-card > button { justify-self: start; } .jl-card input { width: 100%; box-sizing: border-box; min-height: 36px; }
 /* Learn, Words: four numbers on one line; the worn topics as bars. */
-#home .wtiles.ly-tiles { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0 0 12px; } #home .ly-tiles .wtile { flex-direction: row; align-items: baseline; gap: 7px; border: 0; padding: 0; background: none; } #home .ly-tiles .wtile b { font: 700 18px/1.3 var(--ui, system-ui); }
+
 /* Post, Where each video is: the key to the squares stands above them. */
 .jp-legend { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13.5px; } .jp-legend li { display: flex; align-items: center; gap: 7px; }
 .jp-legend .cell { display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; color: var(--cell); } .jp-legend .cell.planned { color: var(--warn); } .jp-legend .cell svg { width: 13px; height: 13px; }
-#home .cell:is(.posted, .scheduled) { color: var(--cell); } .mx-l { display: none; }
+#home .cell:is(.posted, .scheduled) { color: var(--cell); }
 #home :is(.panel, .rtool) > .row:first-child > h3 { font: var(--h); letter-spacing: 0; text-transform: none; } #home .rtool .ws-seg { margin-top: 14px; }
 /* All tools: a column for each step. */
 .jm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; align-items: start; } #home .jm-cols .mt-sec { margin: 0; } #home .jm-cols .mt-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -127,7 +122,7 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 #home .acctop { align-items: start; }
 /* Reviews that were answered show their beginning. */
 .cm-long > summary { list-style: none; cursor: pointer; } .cm-long > summary::-webkit-details-marker { display: none; } .cm-long[open] > summary { display: none; }
-.matrix .cell[data-ch="instagram-story"]:disabled { opacity: 1; cursor: default; }
+
 /* A sign beside its words, never alone above them; small headings in the page's own letters. */
 #home .empty:not(.mascot):has(> svg:first-child) { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; } #home .empty:not(.mascot) > svg:first-child { grid-row: 1; margin-top: 3px; } #home .empty:not(.mascot):has(> svg:first-child) > :not(svg:first-child) { grid-column: 2; }
 #home :is(.fm, .sn, .wf-cost, .wf-col) :is(h3, h4) { font-family: var(--ui, system-ui); letter-spacing: 0; text-transform: none; }
@@ -138,15 +133,15 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
   .jn-3 { grid-template-columns: 1fr; gap: 10px; } .jn-3 li { grid-template-columns: 38px minmax(0, 1fr); align-items: center; align-content: center; padding: 0; } .jn-3 li + li::before { display: none; }
   #home .empty.mascot:has(> .jn-3) { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; } #home .empty.mascot:has(> .jn-3) > img.kenji { width: 84px; }
   .jl-card { padding: 12px 14px; }
-  #home .wtiles.ly-tiles { gap: 2px 18px; font-size: 13px; } #home .ly-tiles .wtile b { font-size: 16px; }
+
   /* a table of ten networks does not fit a phone: every video is a small card, each square beside its network */
-  #home .matrix, #home .matrix tbody { display: block; } #home .matrix thead { display: none; } #home .matrix tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
-  #home .matrix td { display: block; border: 0; padding: 0; position: static; background: none; } #home .matrix td:is(:nth-child(1), :nth-child(2)) { flex: 1 0 100%; } #home .matrix td.mx-n { display: flex; align-items: center; gap: 5px; }
-  #home .matrix .mx-l { display: inline-flex; } #home .matrix .mrow { display: grid; grid-template-columns: 36px minmax(0, 1fr); min-width: 0; align-items: start; } #home .matrix .mthumb { display: block; flex: none; width: 36px; height: 60px; } #home .matrix td:nth-child(2) { padding-left: 46px; } #home .matrix td:nth-child(2) .spill { padding-left: 0; }
+
+
+
   header .topnav button:has(#homeCount:not([hidden])) > .jn { translate: -8px 0; } header .topnav #homeCount { left: calc(50% + 3px); right: auto; }
   /* Footage: all six views stand in the open, two rows of three (they ran off the edge with no sign of it) */
   #home .footstrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } #home .footstrip .fs-tab { padding: 9px 8px; min-width: 0; } #home .footstrip .fs-tab b { font-size: 12.5px; white-space: nowrap; } #home .footstrip > #srcWatch { grid-column: 1 / -1; margin: 2px; }
-  .wt td:nth-child(6) { white-space: normal; font-size: 12px; } .wt td:nth-child(6) * { white-space: normal; }
+
   #home .helpnote > div { flex: 1 1 200px; } .fm-eyes { display: block; } .fm-eyes svg { vertical-align: -2px; }
   .jm-cols { grid-template-columns: 1fr; gap: 14px; } .c-sw-body { grid-template-columns: 124px minmax(0, 1fr); }
 }

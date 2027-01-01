@@ -3,7 +3,7 @@
   .wn-fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; flex: 1 1 auto; }
   .probstrip.wn .tc-ib-chip { min-height: 26px; padding: 2px 10px; font-size: 12.5px; border-radius: var(--r); gap: 6px; box-shadow: none; }
   .probstrip.wn .tc-ib-chip b { font: 700 12px/1 var(--mono); }
-  .tc-ib-chip.red b { color: var(--bad); } .tc-ib-chip.amber b { color: #a86f00; }
+  .tc-ib-chip.red b { color: var(--bad); } .tc-ib-chip.amber b { color: light-dark(#7a5000, #ffd23f); }
   .probstrip.wn .tc-ib-chip[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .tc-ib-chip[aria-pressed=true] b { color: inherit; }
   .tc-ib-h { display: flex; align-items: center; gap: 8px; padding: 9px 12px 5px; border-top: 1px solid var(--line); background: var(--panel2); color: var(--mute); font: 700 12px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; }

@@ -542,23 +542,14 @@ function renderFootage() {
       <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" aria-label="${esc(trR("f.search"))}" data-lyfocus="footq" value="${esc(foot.typed ?? foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
     ${importPlaceHtml()}
+    ${foot.session ? `<section class="panel mw-gp" role="status"><div class="mw-drop"><span aria-hidden="true">${mwWay("gp")}</span><div><b><span class="spin sm"></span> ${tr("f.gwait")}</b><p class="meta">${trA("f.gpick")}</p><a class="btn" href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener" data-kind="open">${ico("image", "sm")}Google Photos</a></div></div></section>` : ""}
     ${tab === "map" ? footMapHtml() : ""}${tab === "seen" ? seenHtml() : ""}${tab === "days" ? hapHtml() : ""}
     ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml() + dailyHtml(), art: art("fall", artTiles(9)) }) : `<div class="pc-addpage">${addHub()}${pcLast()}${keepHtml()}${dailyHtml()}</div>`) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
     ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : jobLabel(foot.job.label))}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
-    ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
     ${tab === "lib" ? `<div class="seg">${segs.map(([k, label]) => `<button class="${foot.f === k ? "on" : ""}" data-foot="${k}">${tr(label)}</button>`).join("")}</div>
     ${footGroupBar()}
     ${footGrid()}` : ""}
-    ${it ? `<div class="lightbox" data-fclose="1"><div class="lb-card" role="dialog" aria-modal="true" aria-label="${esc(it.file)}">
-      ${it.kind === "video" ? `<video src="/proxy?id=${it.id}" controls autoplay muted playsinline></video>` : `<img src="${file(it.thumbs[0] || it.path)}" alt="">`}
-      <div class="lb-meta"><b>${esc(it.file)}</b>
-        <div class="mps">${footFacts(it)}</div>
-        ${it.seen ? `<p class="fm-seen">${ico("eye", "sm")} ${esc(it.seen.happens)}${it.seen.words ? ` <span class="meta">${esc(tr("fm_e.words"))} “${esc(it.seen.words)}”</span>` : ""}</p>` : ""}
-        <div class="mps">${footTags(it).map(([k, x]) => `<button class="mp h-tag" data-ftag="${esc(k)}">${ico("tag", "sm")}${esc(x)}</button>`).join("")}</div>
-        <h3>${tr("f.usedby")}</h3>${it.usedIn.length ? it.usedIn.map((s) => `<a class="chip" href="#/reel/${esc(s)}">${esc(s)}</a>`).join(" ") : it.inVlogs?.length ? "" : `<p class="note">${tr("f.none")}</p>`}${it.inVlogs?.length ? " " + it.inVlogs.map((n) => `<a class="chip" href="#/videos">${ico("play", "sm")}${tr("f.invlog", { n })}</a>`).join(" ") : ""}
-        <h3>${tr("f.addto")}</h3><div class="row"><select id="addToReel"><option value="">${tr("f.choose")}</option>${overview.reels.filter((r) => r.rendered && !r.house).map((r) => `<option value="${esc(r.slug)}">${esc(r.slug)} · ${esc(r.title)}</option>`).join("")}</select>
-          <button class="primary" data-addto="${it.id}" data-kind="do">${ico("plus", "sm")}${tr("f.addto")}</button></div>
-        <p><button data-fclose="1" data-kind="quiet">${ico("x", "sm")}Close</button></p></div></div></div>` : ""}
+    ${it ? mwClip(it) : ""}
     ${pickerHtml()}`;
   if (tab === "add") { paintUploads(); watchWires(); } else if (tab === "seen") seenCentre();
 }

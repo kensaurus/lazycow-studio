@@ -93,8 +93,8 @@ function drawLanes() {
     const whys = lnWhys(m);
     if ((el.dataset.whys || "") !== whys) { el.dataset.whys = whys; el.querySelectorAll(".ln-why").forEach((x) => x.remove()); svg.insertAdjacentHTML("afterend", whys); }
     const W = Math.max(140, Math.round(svg.parentElement.clientWidth)), chips = m.mode === "chips", rh = m.rh || (chips ? fwLaneH(m.rows.length) : 24), H = rh * m.rows.length;
-    const cw = W / m.days.length, sig = `${W}|${m.sig || ""}|${JSON.stringify(LANES.cur[m.id] || null)}|${LANES.pick || ""}`;
-    m.geo = { W, H, cw, rh };
+    const cw = W / m.days.length, sig = `${W}|${overviewLoaded ? wvCovers(m) : ""}|${m.sig || ""}|${JSON.stringify(LANES.cur[m.id] || null)}|${LANES.pick || ""}`;
+    m.geo = { W, H, cw, rh }; el.style.setProperty("--rh", `${rh}px`);  // the names beside it keep the height it is drawn with
     if (svg.dataset.sig === sig && svg.childElementCount) { lnPlace(el, m); continue; }
     svg.dataset.sig = sig;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", W); svg.setAttribute("height", H);
@@ -115,7 +115,7 @@ function drawLanes() {
       const [net, day] = k.split("|"); if (!ri.has(net) || !di.has(day)) continue;
       const x = di.get(day) * cw, y = ri.get(net) * rh;
       paths.gap += rect(x + 4, y + 4, cw - 8, rh - 8);
-      if (chips && cw > 54) extra.push(`<text class="ln-gapt" x="${(x + cw / 2).toFixed(1)}" y="${(y + rh / 2 + 4).toFixed(1)}">${esc(hm)}</text>`);
+      if (chips && cw > 54) extra.push(`<text class="ln-gapt" x="${(x + cw / 2).toFixed(1)}" y="${(y + rh / 2 + 4).toFixed(1)}">${m.drop ? "+ " : ""}${esc(hm)}</text>`);
     }
     let body = "";
     if (!chips) {
@@ -135,6 +135,7 @@ function drawLanes() {
       m.hit = [];
       for (const [k, xs] of cells) {
         const [net, day] = k.split("|"); if (!ri.has(net) || !di.has(day)) continue;
+        if (wvFits(cw, rh, xs.length)) { body += wvCell(m, id, xs, di.get(day), di.get(day) * cw + 3, ri.get(net) * rh + 3, cw - 6, rh - 6); continue; }
         const x0 = di.get(day) * cw + 3, y0 = ri.get(net) * rh + 3, h = (rh - 6 - (xs.length - 1) * 2) / xs.length, w = cw - 6;
         xs.forEach((p, j) => {
           const y = y0 + j * (h + 2), big = h >= 40 && w >= 96, th = big ? Math.round(h * 9 / 16) : 0;
@@ -150,7 +151,7 @@ function drawLanes() {
         });
       }
     }
-    const pat = `<defs><pattern id="${esc(id)}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="ln-hbg"/><line x1="0" y1="0" x2="0" y2="6" class="ln-hl"/></pattern></defs>`;
+    const pat = `<defs><pattern id="${esc(id)}-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="ln-hbg"/><line x1="0" y1="0" x2="0" y2="6" class="ln-hl"/></pattern>${wvDefs(id)}</defs>`;
     const statePaths = ["out", "hand", "studio", "booked", "bad"].filter((s) => paths[s]).map((s) => `<path class="ln-c s-${s}" d="${paths[s]}"${s === "studio" ? ` fill="url(#${esc(id)}-hatch)"` : ""}/>`).join("");
     // Reel being placed (tray): every slot it may go in, outlined green.
     let ok = "";
@@ -482,7 +483,7 @@ function pickerHtml() {
             ${l.included ? `<span class="chip ok">${ico("check", "sm")}${tr("fr.isfolder", { s: esc(srcName(l.included)) })}</span>` : ""}
             ${p.want === "daily" ? `<button class="primary" data-dluse="${esc(l.path)}" data-kind="bring">${ico("check", "sm")}${esc(tr("dl_v.use"))}</button>` : `<button class="primary" id="fsDiscover" data-path="${esc(l.path)}" ${job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("search", "sm")}${tr(l.included ? "fr.lookin" : "src.look")}</button>`}</div>
           ${job?.status === "running" ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${esc(jobLabel(job.label))}</div>` : ""}
-          ${r ? reportHtml(r) : `<div class="pk-dirs">${l.dirs.map((d) => `<button ${d.hidden ? 'class="hid" ' : ""}data-fsgo="${esc(d.path)}" title="${esc(d.path)}">${ico("folder", "sm")}<span>${esc(d.name)}</span></button>`).join("") || `<p class="note">${tr("src.nodirs")}</p>`}</div>`}`
+          ${r ? reportHtml(r) : `<div class="pk-dirs">${l.dirs.map((d) => `<button ${d.hidden ? 'class="hid" ' : ""}data-fsgo="${esc(d.path)}" title="${esc(d.path)}"><i class="mw-fold" aria-hidden="true"></i><span>${esc(d.name)}</span></button>`).join("") || `<p class="note">${tr("src.nodirs")}</p>`}</div>`}`
         : `<p class="note">${p.loading ? "…" : tr("src.start")}</p>`}
       </section>
     </div></div></div>`;
@@ -597,21 +598,6 @@ function placeText(p) {
   return p.replace(/^ranch/, tr("pl.home")).replace(/^away/, tr("pl.away"));
 }
 const gpConnectHref = (g) => (g?.app === false ? "#/keys/google" : "/api/gphotos/connect");
-function footFacts(it) {
-  return [
-    it.captured ? mp("cal", esc(it.captured.slice(0, 10)), "h-date") : "",
-    it.device && it.device !== "unknown" ? mp(DEVICE_ICON[it.device] || "camera", esc(it.device), "h-cam") : "",
-    placeText(it.place) ? mp("pin", esc(placeText(it.place)), "h-place") : "",
-    it.season ? mp(SEASON_ICON[it.season] || "leaf", SEASON_KEY[it.season] ? tr(SEASON_KEY[it.season]) : esc(it.season), "h-season") : "",
-    it.tod ? mp(it.tod === "night" ? "moon" : "sun", esc(it.tod)) : "",
-    it.width ? mp("image", `${it.width}×${it.height}`) : "",
-    it.duration ? mp("clock", `${Math.round(it.duration)}s${it.fps ? ` · ${Math.round(it.fps)} fps` : ""}`) : "",
-    it.is360 ? mp("globe", "360°") : "",
-    it.faces > 0 ? mp("user", tr("f.faces", { n: it.faces }), "s-topost") : "",
-    it.aesthetic != null ? mp("eye", tr("f.look", { n: it.aesthetic.toFixed(1) }), it.aesthetic >= 6 ? "s-posted" : "") : "",
-    mp(isGp(it) ? "image" : "folder", esc(isGp(it) ? tr("f.gpimport") : shootLabel(it.event).name)),
-  ].join("");
-}
 /* Footage health: is there enough fresh ranch footage, which camera it comes from, how often clips are reused, and
    what to film next with which camera. The numbers come from /api/footage/health (counted in the studio). */
 document.addEventListener("click", (e) => { if (e.target.closest("[data-shootall]")) { foot.shootAll = !foot.shootAll; renderHome(true); } });
@@ -622,6 +608,7 @@ function loadFootHealth() {
   api("/api/footage/health").then((h) => { foot.h = h; renderHome(true); }).catch((err) => { foot.h = { error: err.message }; renderHome(true); });
 }
 const moreReels = () => { const m = foot.h?.more; return m ? (m.low === m.high ? String(m.low) : `${m.low}–${m.high}`) : ""; };
+document.addEventListener("toggle", (e) => { if (e.target.matches?.(".fh-more")) foot.camsOpen = e.target.open; }, true);  // open stays open when the page is drawn again
 function footHealth() {
   const h = foot.h;
   if (!h || h.loading) return "";
@@ -633,7 +620,7 @@ function footHealth() {
     ${jnFilmHtml(h)}
     <!-- BL-210 (30 Nov 2026): what to film next leads (the review: "the best idea in the product is hidden"); cameras and
          the places map fold, so the panel is not three phone screens long. -->
-    <details class="fh-more"><summary>${esc(tr("p30_fh.more"))}</summary>
+    <details class="fh-more"${foot.camsOpen ? " open" : ""}><summary>${esc(tr("p30_fh.more"))}</summary>
     <div class="fh-viz"><div class="fh-left"><div class="fh-stats">
       <div class="fh-stat"><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}${whyText([tr("fh.fresh", { n: h.fresh, all: h.clips }), h.more ? `${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: h.more.cap })}` : "",
         h.seconds?.usableSec ? tr("rw.seen", { a: h.seconds.shownSec.toLocaleString(), b: h.seconds.usableSec.toLocaleString(), p: h.seconds.share, o: h.seconds.open, v: h.seconds.videos }) : "", h.kinds?.reels ? tr("fh.kinds", { r: h.kinds.reels, k: h.kinds.kinds, e: h.kinds.effective, p: Math.round(h.kinds.plainShare * 100) }) : ""].filter(Boolean).join(" "))}</span>

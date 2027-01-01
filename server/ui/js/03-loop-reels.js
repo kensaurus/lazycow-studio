@@ -54,7 +54,6 @@ function lpaThemeRes(k, v) {
   const m = Number(r.mult) || 1, p = Number(r.pBetter);
   return { cls: p >= 0.75 ? "good" : p <= 0.25 ? "low" : "", text: tr("lpa_a.r.x", { m: m.toFixed(1) }), tip: tr("lpa_a.r.tip", { n: r.posts, m: m.toFixed(1), v: r.verdict || "" }), rank: m };
 }
-const lpaResHtml = (k, v) => { const r = lpaThemeRes(k, v); return r ? `<span class="lpa-res ${r.cls}" title="${esc(r.tip)}">${esc(r.text)}</span>` : ""; };
 /* Good first, then not tried, then the weaker ones, worn last; the order stays as written where nothing is measured. */
 const lpaSortThemes = (entries) => entries.map((e, i) => ({ e, i, r: lpaThemeRes(e[0], e[1])?.rank ?? 1 })).sort((a, b) => b.r - a.r || a.i - b.i).map((x) => x.e);
 /* Make reels › "Use what worked": on by default once enough posts are measured and the setting is on; a click changes
@@ -275,20 +274,16 @@ document.addEventListener("click", (e) => {
 /* Make reels, in two steps anyone can follow: pick themes (none is picked to start, each with its own colour
    and icon, and a footage badge), then one big button. The rest has safe defaults and sits under
    "More options". Footage problems are said up front, before anything renders. */
-const THEME_HUE = { office: 212, carstay: 32, autumn: 18, fire: 4, field: 108, warm: 192, loud: 282, lookup: 238, focus: 160, connect: 330, aerial: 198, reasons: 46, day: 52, seasons: 120, pov: 262, nightfire: 12, altitude: 190 };
 const footageOf = (k) => (overview.filmNext || []).find((g) => g.theme === k);
 /** A story's name on this page: a story from a box can have one in each language (py/studio/assemble.py names_of). */
 const thName = (v) => v?.names?.[lang === "ja" ? "ja" : "en"] || v?.title || "";
 function themePill(k, v) {
   const on = !!autoThemes?.has(k), f = footageOf(k), left = f ? f.left : null;
-  const badge = left === 0 ? `<span class="tbadge used" title="${esc(tr("make.nofreshtip", { w: mkNeed(f) }))}">${tr("make.nofresh")}</span>`
-    : left != null && left < 1 ? `<span class="tbadge warn" title="${esc(tr("make.lowtip", { w: mkNeed(f) }))}">${tr("make.low", { n: left })}</span>` : "";
-  const pill = `<button class="tpill ${on ? "on" : ""}" style="--h:${THEME_HUE[k] ?? 140}" data-auto-theme="${k}" aria-pressed="${on}" title="${esc(thName(v))}">
-    <span class="tcheck">${ico(on ? "check" : THEME_ICON[k] || "film", "sm")}</span><span class="tname"><b class="clamp" lang="${v.names ? lang : "ja"}">${esc(thName(v) || k)}${Object.entries(themes || {}).some(([k2, v2]) => k2 !== k && v2.title === v.title) ? ` <small class="meta">(${esc(k)})</small>` : ""}</b></span>${lpaResHtml(k, v)}${badge}</button>`;
+  const pill = `<button class="tpill mw-th ${on ? "on" : ""}" data-auto-theme="${k}" aria-pressed="${on}" title="${esc(thName(v))}" data-kind="quiet">${mwTheme(k, v, on, f, left)}</button>`;
   return v.own ? `<span class="tpwrap">${pill}<button class="chip tedit" data-theme-edit="${esc(k)}" title="${esc(tr("th.edit"))}" aria-label="${esc(tr("th.edit"))}: ${esc(k)}">${ico("type", "sm")}</button></span>` : pill;
 }
 /* Six stories first (24 Dec 2026: 24 tick boxes were the first thing on Make); the ones already picked always show. */
-const MK_FEW = 6;
+const MK_FEW = innerHeight > 1000 && innerWidth > 1100 ? 24 : 6;
 let mkAllThemes = false, autoMood = "any", mkMoreOpen = false;
 document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("mk-more")) mkMoreOpen = e.target.open; }, true);  // stays open while the page repaints
 const mkShown = (list) => (mkAllThemes || list.length <= MK_FEW + 2 ? list : list.filter(([k], i) => i < MK_FEW || autoThemes?.has(k)));
@@ -302,8 +297,8 @@ function makerHtml() {
   const tooLittle = overviewLoaded && lib >= MK.need && lib < 40;
   facesLoad(); mkFitLoad();
   const block = mkMakeBlock([...(autoThemes || [])].filter((k) => themes?.[k]));
-  return `<div class="hero maker">
-      <div style="flex:1;min-width:0">
+  return `<div class="hero maker mw-maker">
+      <div>
         <h2>${tr("act.make")} ${why("make.lead")}</h2>
         ${tooLittle ? `<p class="warnline">${ico("alert", "sm")} ${tr("make.toolittle", { n: lib })} <button data-goto="footage" data-kind="bring">${ico("plus", "sm")}${tr("make.addfootage")}</button></p>` : ""}
         ${vkHtml()}
@@ -316,10 +311,10 @@ function makerHtml() {
           ${keys.length ? mkStoriesChip() + bxChip() : ""}${mkIdeasChip()}</div>
         ${themes && !keys.length ? mkStoriesHtml(true)
           : `<div class="tpills lpa-2" role="group" aria-label="${tr("make.themes")}">${themes ? mkShown(lpaSortThemes(Object.entries(themes))).map(([k, v]) => themePill(k, v)).join("") : `<span class="skel skel-line" style="width:320px"></span>`}</div>${keys.length > MK_FEW + 2 ? `<button type="button" class="rg-more" data-mkallthemes="1" aria-expanded="${mkAllThemes}">${esc(tr(mkAllThemes ? "grp.showless" : "jn_m.allthemes", { n: keys.length }))}</button>` : ""}${MK.gallery && keys.length ? mkStoriesHtml(false) : ""}`}
-        ${foot.h?.more ? `<p class="note">${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: foot.h.more.cap })}</p>` : ""}
-        ${themes && perfView?.features?.theme ? `${why("lpa_a.r.key")}` : ""}
-        ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
-        <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
+        ${mwMakeFoot(keys.length, thin.length)}
+      </div>
+      <aside class="mw-go">
+        <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>${mwPicked(keys)}
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
         <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr(themes && !keys.length ? "make.pickstory" : "make.pickfirst")}</button>
         <details class="mk-more"${mkMoreOpen ? " open" : ""}><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoMood !== "any" ? " · " + esc(tr(`td_cut.${autoMood}`)) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoAsks ? " · " + esc(tr("aq.make")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
@@ -337,10 +332,10 @@ function makerHtml() {
             <label class="meta"><input type="checkbox" id="autoFaces" ${autoFaces ? "checked" : ""}> ${tr("make.faces")}</label>
             <label class="meta">${esc(tr("t43_f.mood"))} <select id="autoMood">${["any", "calm", "steady", "lively"].map((m) => `<option value="${m}" ${m === autoMood ? "selected" : ""}>${esc(tr(m === "any" ? "make.cutauto" : `td_cut.${m}`))}</option>`).join("")}</select></label>
             <span class="meta">${tr("make.since")}</span>
-            <select id="autoDays">${[30, 60, 90, 365].map((d) => `<option value="${d}" ${d === autoDays ? "selected" : ""}>${tr(d === 365 ? "make.year" : "make.days", { n: d })}</option>`).join("")}</select>
-            <button id="newReelInline" data-kind="make">${ico("plus", "sm")}${tr("act.one")}…</button></div>
+            <select id="autoDays">${[30, 60, 90, 365].map((d) => `<option value="${d}" ${d === autoDays ? "selected" : ""}>${tr(d === 365 ? "make.year" : "make.days", { n: d })}</option>`).join("")}</select></div>
         </details>
-      </div>
+        <button id="newReelInline" data-kind="make">${ico("plus", "sm")}${tr("act.one")}…</button>
+      </aside>
     </div>`;
 }
 
@@ -433,7 +428,7 @@ function openThemeEditor(key) {
   f.style.value = t?.style || "column";
   $("#themeDelete").hidden = !key;
   $("#themeErr").hidden = true;
-  $("#themeModal").classList.add("on");
+  $("#themeModal").classList.add("on"); mwThemePaint();
   f.hookJa.focus();
 }
 function closeThemeEditor() { $("#themeModal").classList.remove("on"); themeEditing = null; }
@@ -488,7 +483,7 @@ function makerEstimate() {
   const disk = h.checks.find((c) => c.id === "disk");
   const room = /about (\d+) more/.exec(disk?.found || "")?.[1];
   const blocked = h.verdict === "blocked";
-  return `<div class="maker-foot">${ico("clock", "sm")}<span>${tr(n === 1 ? "make.eta1" : "make.eta", { n, t: span(total) })}${busy ? ` ${tr("make.ahead", { n: busy })}` : ""} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span>
+  return `<div class="maker-foot"><b class="mw-eta">${ico("clock")}${span(total)}</b><span>${tr(n === 1 ? "make.eta1" : "make.eta", { n, t: span(total) })}${busy ? ` ${tr("make.ahead", { n: busy })}` : ""} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span>
     ${room && +room < n ? `<span class="warnline">${ico("alert", "sm")} ${tr("make.noroom", { n: room })}</span>` : ""}
     ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr("sys.blockedmsg")} <button data-sysopen="1" data-kind="open">${tr("sys.why")}</button></span>` : ""}
     <span class="meta">${tr("make.keepworking")}</span></div>`;

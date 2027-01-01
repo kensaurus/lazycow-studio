@@ -559,42 +559,30 @@ function exBoardHtml(doc) {
   if (doc?.trick) return tkBoardHtml(doc);  // carried by one picture idea: 76-tricks.js
   return `${plStripHtml()}${hzHtml(doc)}${exSkinHtml(doc)}${mxHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}${lsVoiceHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
 }
-function exReadHtml(doc) {
-  const lines = exeReadLines(doc, EXE.facts?.available ? exFactMap() : null, (k) => tr(`exe.k.${k}`).toUpperCase());
-  return `<div class="exread"><div class="exread-h">${why("exe.readhint")}<span class="grow"></span><button type="button" data-excopyread="1" data-kind="send">${ico("copy", "sm")}${esc(tr("exe.copy"))}</button></div>
-    <ol class="exread-l">${lines.map((l) => l === "" ? `<li class="gap"></li>` : `<li class="${/^ {4}/.test(l) ? "sub" : /^\[\d+\]/.test(l) ? "note" : ""}" lang="ja">${esc(l.trim()).replace(/(https:\/\/[^\s<]+)/g, (u) => `<a href="${escUrl(u.replace(/&amp;/g, "&"))}" target="_blank" rel="noopener">${u}</a>`)}</li>`).join("")}</ol></div>`;
-}
 function exCapHtml(doc) {
   const tags = (doc?.tags || []).filter((t) => typeof t === "string"), hash = tags.map((t) => "#" + t.replace(/^#/, "").replace(/\s+/g, "")).join(" ");
   const fm = exFactMap(), cited = exeCited(doc).map((id) => fm[id]).filter(Boolean);
   const sources = cited.length ? `出典 / Sources\n${cited.map((f) => `・${f.source?.publisher || f.source?.title || f.id}${f.source?.url ? " " + f.source.url : ""}`).join("\n")}` : "";
   const ig = String(doc?.ig || ""), igFull = ig.includes("#") ? ig : [ig, tags.slice(0, 5).map((t) => "#" + t.replace(/^#/, "")).join(" ")].filter(Boolean).join("\n\n");
-  const count = (n, max) => `<span class="excount${n > max ? " bad" : ""}">${n} / ${max}</span>`;
+  const count = mwCount;
   const ta = (k, rows, ph) => `<textarea data-exf="${k}" rows="${rows}" lang="ja" placeholder="${esc(ph)}">${esc(doc?.[k] || "")}</textarea>`;
   return `<div class="excaps">
     <section class="excap yt"><h3>${netLogo("youtube", "sm")} YouTube Shorts</h3>
       <label>${esc(tr("exe.cap.title"))} ${count(String(doc?.title || "").length, 100)}</label><input data-exf="title" value="${esc(doc?.title || "")}" lang="ja">
       <label>${esc(tr("exe.cap.desc"))} ${count(String(doc?.yt || "").length + (hash ? hash.length + 2 : 0) + (sources ? sources.length + 2 : 0), 5000)}</label>${ta("yt", 4, "")}
-      <div class="excap-prev"><b lang="ja">${esc(doc?.title || "")}</b><p lang="ja">${esc(doc?.yt || "").replace(/\n/g, "<br>")}</p>${hash ? `<p class="exhash">${esc(hash)}</p>` : ""}${sources ? `<pre class="exsrc">${esc(sources)}</pre>` : `<p class="meta">${esc(tr(exeCited(doc).length && !EXE.facts?.available ? "exe.noregistry" : "exe.cap.nosrc"))}</p>`}</div></section>
+      <div class="excap-prev">${mwScCover(doc?.title)}<div><b lang="ja">${esc(doc?.title || "")}</b><p lang="ja">${esc(doc?.yt || "").replace(/\n/g, "<br>")}</p>${hash ? `<p class="exhash">${esc(hash)}</p>` : ""}${sources ? `<pre class="exsrc">${esc(sources)}</pre>` : `<p class="meta">${esc(tr(exeCited(doc).length && !EXE.facts?.available ? "exe.noregistry" : "exe.cap.nosrc"))}</p>`}</div></div></section>
     <section class="excap ig"><h3>${netLogo("instagram", "sm")} Instagram · Facebook</h3>
       <label>${esc(tr("exe.cap.caption"))} ${count(igFull.length, 2200)}</label>${ta("ig", 5, "")}
-      <div class="excap-prev"><p lang="ja">${esc(igFull).replace(/\n/g, "<br>")}</p></div></section>
+      <div class="excap-prev">${mwScCover(doc?.title)}<div><p lang="ja">${esc(igFull).replace(/\n/g, "<br>")}</p></div></div></section>
     <section class="excap tags"><h3>${ico("type", "sm")} ${esc(tr("exe.cap.tags"))}</h3><input data-exf="tags" data-tags="1" value="${esc(tags.join(", "))}" lang="ja">${why("exe.cap.tagshint")}</section>
     <section class="excap ask"><label class="meta"><input type="checkbox" data-exf="ask" ${doc?.ask ? "checked" : ""}> ${esc(tr("exe.cap.ask"))}</label>${why("exe.cap.asktip")}</section></div>`;
 }
 function exFactsTabHtml(doc) {
-  const fm = exFactMap(), cited = exeCited(doc), rep = EX.res?.repeats?.facts || [], today = new Date().toISOString().slice(0, 10);
+  const fm = exFactMap(), cited = exeCited(doc);
   if (!EXE.facts) return loadingHtml(tr("exe.t.facts"));
-  const scenesOf = (id) => (doc?.scenes || []).map((s, i) => (Array.isArray(s?.facts) && s.facts.includes(id) ? i + 1 : 0)).filter(Boolean);
-  const whole = (id) => Array.isArray(doc?.facts) && doc.facts.includes(id);
   return `<div class="exfx">${!EXE.facts.available ? `<p class="notice">${ico("info", "sm")} ${esc(tr("exe.noregistry"))}</p>` : ""}
-    ${cited.length ? `<table class="exfx-t"><thead><tr><th>${esc(tr("exe.fx.fact"))}</th><th>${esc(tr("exe.fx.source"))}</th><th>${esc(tr("exe.fx.read"))}</th><th>${esc(tr("exe.fx.scenes"))}</th><th>${esc(tr("exe.fx.others"))}</th></tr></thead><tbody>
-      ${cited.map((id, k) => { const f = fm[id], r = rep.find((x) => x.id === id), old = f?.expires && f.expires < today;
-        return `<tr class="${!f || old ? "bad" : ""}"><td><b>[${k + 1}] ${esc(id)}</b>${f ? `<span lang="ja">${esc(f.ja)}</span><span class="meta">${esc(f.en || "")}</span>` : EXE.facts.available ? `<span class="badline">${esc(tr("exe.factunknown"))}</span>` : ""}${old ? `<span class="badline">${esc(tr("exe.expired", { d: f.expires }))}</span>` : ""}</td>
-          <td>${f?.source ? `${esc(f.source.publisher || f.source.title || "")}${f.source.url ? `<br><a href="${escUrl(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.title || f.source.url)} ↗</a>` : ""}` : "–"}</td>
-          <td>${esc(f?.source?.read || "–")}</td><td>${whole(id) ? `<span class="meta">${esc(tr("exe.fx.whole"))}</span> ` : ""}${scenesOf(id).map((n) => `<button type="button" class="linkbtn" data-exgo="${n - 1}">${n}</button>`).join(" ") || (whole(id) ? "" : "–")}</td><td>${r ? `<span class="warnline">${esc(tr("exe.fx.used", { n: r.count }))}</span>` : "0"}</td></tr>`; }).join("")}</tbody></table>`
-      : `<p class="meta">${esc(tr("exe.fx.none"))}</p>`}
-    ${EXE.facts.available ? `<details class="exfx-all"><summary>${esc(tr("exe.fx.all", { n: (EXE.facts.facts || []).length }))}</summary><ul>${(EXE.facts.facts || []).map((f) => `<li><b>${esc(f.id)}</b> <span class="meta">#${esc(f.topic || "")}</span> <span lang="ja">${esc(f.ja)}</span>${cited.includes(f.id) ? "" : ` <button type="button" class="sm" data-exfactadd="-1" data-id="${esc(f.id)}" data-kind="do">${ico("plus", "sm")}${esc(tr("exe.fx.cite"))}</button>`}</li>`).join("")}</ul></details>` : ""}</div>`;
+    ${cited.length ? `<div class="mw-fcards">${cited.map((id, k) => mwFactCard(id, k, fm[id], doc)).join("")}</div>` : `<div class="mw-nofact">${stageHtml({ say: tr("mw.sc.nofacts"), sub: tr("exe.fx.none") })}</div>`}
+    ${EXE.facts.available ? `<details class="exfx-all"${innerWidth > 1000 ? " open" : ""}><summary>${esc(tr("exe.fx.all", { n: (EXE.facts.facts || []).length }))}</summary><ul>${(EXE.facts.facts || []).map((f) => `<li class="${cited.includes(f.id) ? "on" : ""}" title="${esc(f.id)}"><small>#${esc(f.topic || "")}</small><span lang="ja">${esc(f.ja)}</span>${cited.includes(f.id) ? "" : ` <button type="button" class="sm" data-exfactadd="-1" data-id="${esc(f.id)}" data-kind="do">${ico("plus", "sm")}${esc(tr("exe.fx.cite"))}</button>`}</li>`).join("")}</ul></details>` : ""}</div>`;
 }
 function exCodeHtml() {
   const text = EX.text, lines = text.split("\n").length, marks = new Map(), at = exeJsonLines(text);
@@ -629,7 +617,7 @@ function renderExplainer() {
   const failed = EX.for !== EX.sel && !!EX.fail, loading = EX.for !== EX.sel && !failed;
   if (loading || !EX.list) again();
   const body = loading ? loadingHtml(tr("nav.explainer")) : failed ? `<div class="empty"><b>${ico("alert", "sm")} ${esc(tr("exe.notopen"))}</b><span class="meta">${esc(EX.fail)}</span><button type="button" data-exretry="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>` : tab === "code" ? exCodeHtml() : !doc ? `<div class="notice bad">${ico("alert", "sm")} ${esc(tr("exe.fixjson"))} <button type="button" data-extab="code" data-kind="open">${esc(tr("exe.t.code"))}</button></div>`
-    : tab === "read" ? exReadHtml(doc) : tab === "captions" ? exCapHtml(doc) : tab === "facts" ? exFactsTabHtml(doc) : exBoardHtml(doc);
+    : tab === "read" ? mwReadHtml(doc) : tab === "captions" ? exCapHtml(doc) : tab === "facts" ? exFactsTabHtml(doc) : exBoardHtml(doc);
   const focus = exFocusKeep();
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/reels"], [tr("nav.explainer")])}${why("ex.lead")}</div>
     <div class="ex-md${EX.start && EX.sel === "new" ? " start" : ""}">${EX.start && EX.sel === "new" ? "" : exListHtml(rows)}<section class="ex-detail panel" aria-label="${esc(cur?.title || EX.sel || "")}">${EX.start && EX.sel === "new" ? `${plStartHtml()}</section></div>` : `${exHeadHtml(cur, r, doc)}

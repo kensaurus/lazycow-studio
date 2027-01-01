@@ -12,8 +12,4 @@
 .wo-look { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px; font-size: 15px; } .wo-look > span { flex: 1 1 24ch; }
 .wo-easy { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; background: var(--panel); color: var(--text); padding: 16px 18px; margin: 0 0 14px; border-left: 4px solid var(--larch); }
 .wo-easy > div { flex: 1 1 40ch; } .wo-easy h2 { margin: 0 0 4px; } .wo-easy p { margin: 0; max-width: 70ch; }
-.wo-fb { margin: 8px 0 14px; max-width: 70ch; }
-ol.idealist.wo-fb { list-style: none; counter-reset: wo; padding-left: 0; }
-ol.idealist.wo-fb > li { counter-increment: wo; position: relative; padding-left: 40px; }
-ol.idealist.wo-fb > li::before { content: counter(wo); position: absolute; left: 0; top: 10px; width: 26px; height: 26px; display: grid; place-items: center; background: var(--text); color: var(--panel); font: 700 14px/1 var(--ui); }
 .acr-panel .accform > p { grid-column: 1 / -1; max-width: 80ch; }

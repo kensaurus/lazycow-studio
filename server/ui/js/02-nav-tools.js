@@ -75,12 +75,12 @@ function moreMenuPaint() {
   const r = document.getElementById("moreBtn")?.getBoundingClientRect();
   if (r) { m.style.top = `${Math.round(r.bottom + 6)}px`; m.style.right = `${Math.max(8, Math.round(innerWidth - r.right))}px`; }
   const dark = typeof themeDark === "function" && themeDark();
-  const item = (k, icon, label, extra = "") => `<button type="button" role="menuitem" data-moreact="${k}">${ico(icon, "sm")}<span>${esc(label)}</span>${extra}</button>`;
-  m.innerHTML = item("search", "search", tr("rv.more.search"), "<kbd>Ctrl K</kbd>") + item("help", "info", tr("et.help"), "<kbd>?</kbd>") + item("news", "bell", tr("et.t.news")) + item("sync", "refresh", tr("rv.more.sync"))
+  const item = (k, icon, label, extra = "") => `<button type="button" class="hx-b" role="menuitem" data-moreact="${k}" data-kind="quiet"><i aria-hidden="true">${ico(icon)}</i><span>${esc(label)}</span>${extra}</button>`;
+  m.innerHTML = item("search", "search", tr("rv.more.search"), "<kbd>Ctrl K</kbd>") + item("help", "info", tr("et.help"), "<kbd>?</kbd>") + item("news", "bell", tr("hx.m.news")) + item("sync", "refresh", tr("rv.more.sync"))
     + item("theme", dark ? "sun" : "moon", tr(dark ? "rv.more.light" : "rv.more.dark")) + item("tools", "grid", tr("nav.more")) + item("system", "shield", tr("rv.more.system"))
     + item("about", "info", tr("rv.more.about", { v: ($("#verTag")?.textContent || "").trim() }))
-    + (uiLevel === "simple" ? `<hr>` + item("full", "grid", tr("uix.showall")) : "")
-    + (!sysHere() ? "" : "<hr>" + (sys.health?.canUpdate ? item("update", "download", tr("sys.update")) : "") + item("stop", "x", tr("sys.stop")));
+    + (uiLevel === "simple" ? item("full", "grid", tr("uix.showall")) : "")
+    + (!sysHere() ? "" : (sys.health?.canUpdate ? item("update", "download", tr("sys.update")) : "") + item("stop", "x", tr("sys.stop")));
 }
 function moreClose(focus) { if (!moreOpen) return; moreOpen = false; moreMenuPaint(); if (focus) document.getElementById("moreBtn")?.focus(); }
 document.addEventListener("click", (e) => {
@@ -100,10 +100,10 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => {
   if (!moreOpen) return;
   if (e.key === "Escape") { e.preventDefault(); moreClose(true); return; }
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const step = { ArrowDown: 3, ArrowUp: -3, ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;  // three tiles in a row
   const items = [...document.querySelectorAll("#moreMenu [role=menuitem]")], at = items.indexOf(document.activeElement);
   if (!items.length) return;
-  e.preventDefault(); items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+  e.preventDefault(); items[at < 0 ? 0 : Math.max(0, Math.min(items.length - 1, at + step))].focus();
 });
 /* The tool open now: a page, or one of the tabs that are tools of their own (Results' tabs, Reply on Bluesky). */
 function ftNow() {
@@ -439,9 +439,9 @@ function renderMaking() {
   if (!board.at) loadJobs();
   psSig = "";
   $("#home").innerHTML = `${head}<p class="intro">${tr("mk.intro")}</p>
-    <div id="mkQueue">${q}</div>${q ? "" : stageHtml({ say: tr("mk.nonet"), sub: tr("mk.nonehint"), id: "mkNone", cls: "half", hidden: [...board.jobs.values()].some(isActive), act: footNone() ? ctNextKey() : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` })}
+    <div id="mkQueue">${q}</div>${q ? "" : `<div class="mw-two">${stageHtml({ say: tr("mk.nonet"), sub: tr("mk.nonehint"), id: "mkNone", art: mwCow("idle"), hidden: [...board.jobs.values()].some(isActive), act: footNone() ? ctNextKey() : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` })}${mwFresh(fresh, review.length)}</div>`}
     <div id="board">${boardHtml()}</div>
-    ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: review.length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
+    ${q && fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: review.length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
       <div class="rgroup mk-fresh"><div class="reels">${fresh.map(reelCard).join("")}</div></div>` : ""}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-helpkeys]")) palOpen("keys"); });

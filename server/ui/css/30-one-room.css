@@ -126,7 +126,6 @@ html.mo-calm .fj-roll img:first-child { opacity: 1; }  /* standing still, the fi
   .ks-nav { scrollbar-width: none; }
 }
 /* What to film: with only a few to show, each is a picture to look at, not a line in a corner. */
-@media (min-width: 960px) { #home .jf-cards:not(#_):not(:has(> :nth-child(4))) { grid-template-columns: repeat(auto-fit, minmax(380px, 460px)); gap: 20px; } .jf-cards:not(:has(> :nth-child(4))) > .jf-card:not(#_) { grid-template-columns: 190px minmax(0, 1fr); min-height: 338px; border: 0; border-radius: var(--r); overflow: hidden; background: color-mix(in srgb, var(--sec) 24%, var(--panel)); } .jf-cards:not(:has(> :nth-child(4))) .jf-pic:not(#_) { width: 190px; height: 100%; } .jf-cards:not(:has(> :nth-child(4))) .jf-pic img { width: 100%; height: 100%; object-fit: cover; } .jf-cards:not(:has(> :nth-child(4))) .jf-txt { font-size: 17px; padding: 20px; } .jf-cards:not(:has(> :nth-child(4))) .jf-txt b { font-size: 24px; line-height: 1.15; } }
 :root:not([data-theme="dark"]) #home:has(> .fj):not(#_) { background: var(--sec); }  /* one field of colour, to every edge */
 :lang(ja) #home .fj-say h2:not(#_) { font: 400 clamp(30px, 3.6vw, 62px)/1.24 var(--head) !important; }
 :root[data-theme="dark"] #home .fj-steps li.done:not(#_) i { color: #111; }

@@ -16,9 +16,6 @@ function lnWhyNot(slug, net, day) {
   if (!planFits(r, net)) return net === "gbp" && r.faces > 0 ? tr("ln.w.faces") : postState(r.slug)[net] ? tr("ln.w.already", { n }) : net === "linkedin" ? tr("ln.w.long") : tr("ln.w.fit", { n });
   return lnSlotShut(net, day);
 }
-function lnKey() {
-  return `<p class="lnkey">${["booked", "studio", "hand", "bad", "out", "gap"].map((s) => `<span><i class="k s-${s}" aria-hidden="true"></i>${esc(lnStateName(s))}</span>`).join("")}</p>`;
-}
 function lnWeekDays() {
   const today = wallOf(Date.now()).slice(0, 10);
   if (!LANES.start) LANES.start = today;
@@ -60,7 +57,7 @@ function lanesWeekHtml() {
         <h3 aria-level="2">${esc(`${fmt(days[0])} – ${fmt(days[6])}`)}</h3><button class="icon" data-lnweek="7" aria-label="${esc(tr("ln.next"))}" title="${esc(tr("ln.next"))}">${ico("chev-r", "sm")}</button>
         <button data-lnweek="0" ${days[0] === today ? "disabled" : ""}>${tr("cal.today")}</button><span class="meta">${tr("ln.count", { n: live })}</span></div>
       ${d.rows.length ? laneSvg(model).replace(`<p class="ln-read`, `${lnConfirmHtml()}<p class="ln-read`) : `<p class="note">${tr("posting.none")}</p>`}
-      ${lnKey().replace(/<\/p>$/, `<span title="${esc(tr("tc.testwhy", { h: "19:00" }))}"><span class="tc-test">${esc(tr("tc.test"))}</span></span></p>`)}
+      ${wvKey().replace(/<\/p>$/, `<span title="${esc(tr("tc.testwhy", { h: "19:00" }))}"><span class="tc-test">${esc(tr("tc.test"))}</span></span></p>`)}
     </div>${tray}</div>`;
 }
 function lnOpen(c) {
@@ -248,24 +245,8 @@ function renderPosting() {
     const MNETS = [...POST_NETS.slice(0, 1), "instagram-story", ...POST_NETS.slice(1)].filter((n) => netsInUse().includes(n) || pageRows.some((r) => postState(r.slug)[n]));
     filter = jnFilter(segBar(counts), vxPostBar(R));
     body = `<div class="row ptools"><div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}">${why("posting.reelsvsposts")}</div></div>
-      <ul class="jp-legend" aria-label="${esc(tr("posting.legend"))}">${[["posted", "check"], ["scheduled", "cal"], ["planned", "clock"], ["none", ""]].map(([s, i]) => `<li><span class="cell ${s}" aria-hidden="true">${i ? ico(i, "sm") : ""}</span>${esc(s === "none" ? tr("st.notyet") : postWord(s))}</li>`).join("")}<li>${why("jn_p.squares")}</li></ul>
-      <div class="matrix-wrap">
-        <table class="matrix">
-          <thead><tr><th>${tr("posting.reel")}</th><th>${tr("posting.state")}</th>${MNETS.map((n) => `<th title="${esc(NET_NAME[n] || n)}">${netLogo(n, "sm")}</th>`).join("")}</tr></thead>
-          <tbody>${pageRows.map((r) => {
-            const s = reelState(r), st = postState(r.slug), skipped = s === "skip";
-            const twins = rows.filter((x) => (x.title || x.slug) === (r.title || r.slug)), k = twins.indexOf(r) + 1;
-            const why = `${kTile(KINDS[kindOf(r)], "xs")}<span title="${esc(r.slug)}">${[r.look ? esc(tr("rv.lookname", { look: nameOf("looks", r.look) })) : "", twins.length > 1 ? `<b class="ver">${esc(tr("posting.ver", { k, n: twins.length }))}</b>` : "",
-              r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${esc(tr("posting.approved"))}</span>` : r.status === "rendered" && !r.house ? `<span class="warnline">${ico("eye", "sm")}${esc(tr("st.review"))}</span>` : ""].filter(Boolean).join(" · ")}</span>`;
-            if (s === "making" || s === "draft") return `<tr class="st-${s}"><td><span class="mrow"><span class="mthumb"></span><span><b class="clamp">${esc(r.title || r.slug)}</b><span class="meta kindline">${why}</span></span></span></td>
-              <td><span class="spill s-${s} inline">${tr(STATE_KEY[s])}</span></td><td colspan="${MNETS.length}" class="meta" style="text-align:left">${esc(r.job?.status === "queued" ? tr("job.queued", { n: r.job.position }) : jobLabel(r.job?.label))}${r.job?.eta ? ` · ${mins(r.job.eta)}` : ""}</td></tr>`;
-            return `<tr class="st-${s}"><td><a class="mrow" href="#/reel/${r.slug}"><span class="mthumb" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span><b class="clamp">${esc(r.title || r.slug)}</b><span class="meta kindline">${why}</span></span></a></td>
-              <td><span class="spill s-${stageOf(r)} inline">${esc(stateLine(r, s))}</span></td>
-              ${MNETS.map((n) => { const p = st[n]; const off = (chanOf(n)?.off || notForLong(r.slug, n)) && !p; const cls = (p ? (p.status === "queued" ? "scheduled" : p.status) : skipped ? "skip" : "none") + (off ? " off" : "");
-                return `<td class="mx-n" style="--c:${vzCol(vzNet(chOf(n)))}"><span class="mx-l" aria-hidden="true">${netLogo(n, "sm")}</span><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off ? "disabled" : ""} aria-label="${esc(NET_NAME[n] || n)}" title="${esc(`${NET_NAME[n] || n}: ${p ? postWord(p.status) + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : ["scheduled", "queued"].includes(p?.status) ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
-          }).join("") || `<tr><td colspan="${MNETS.length + 2}" class="note">${overview.reels.some((r) => !r.house) ? tr("home.empty") : `${tr("pl.noreels")} <a href="#/reels">${tr("act.make")} ›</a>`}</td></tr>`}</tbody>
-        </table>
-      </div>${pager}`;
+      ${wvLegend()}
+      ${pageRows.length ? wvWall(pageRows, rows, MNETS) : `<p class="note">${overview.reels.some((r) => !r.house) ? tr("home.empty") : `${tr("pl.noreels")} <a href="#/reels">${tr("act.make")} ›</a>`}</p>`}${pager}`;
   } else {
     const onNet = sent.filter((p) => postNet === "all" || p.network === postNet), list = onNet.filter(vxPostKeep);
     filter = jnFilter(postNetBar(sent), vxPostBar(onNet));
@@ -483,10 +464,10 @@ function paintDrawer() {
           ${p?.status === "planned" ? `<button data-unplan="${p.id}" title="${tr("x.removeplan")}">${ico("x", "sm")}</button>` : ""}</div>
         ${net === "youtube" ? `${why("x.schednote")}` : ""}</div>`}${live ? "</details>" : ""}`;  /* 30 Nov 2026: a booked post offered Schedule again (a second booking) */
   host.innerHTML = `<div class="dscrim" data-dclose="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(`${NET_NAME[net] || net} · ${slug}`)}">
-    <div class="dh">${netLogo(cid)}<div><b>${esc(NET_NAME[net] || net)}</b><div class="meta">${esc(spec?.note || "")}</div></div><span class="grow"></span>
+    <div class="dh" style="--net:${CH_STYLE[cid]?.[1] || "#111"}">${netLogo(cid)}<b>${esc(NET_NAME[net] || net)}</b>${spec?.note ? whyText(spec.note) : ""}<span class="grow"></span>
       <button class="icon" data-dclose="1" title="${tr("src.close")}" aria-label="${tr("src.close")}">${ico("x", "sm")}</button></div>
-    <div class="dreel"><span class="mthumb" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span>
-      <div style="flex:1;min-width:0"><b class="clamp">${esc(r.title || slug)}</b><div class="meta">${esc(slug)}</div><div class="mps">${status}</div></div>
+    <div class="dreel"><span class="mthumb" style="background-image:url('${r.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : ""}')"></span>
+      <div class="wv-dsay"><b class="clamp" lang="ja" title="${esc(slug)}">${esc(r.title || slug)}</b><div class="mps">${status}</div><div class="wv-also">${wvElse(slug, net)}</div></div>
       <a class="chip" href="#/reel/${esc(slug)}" title="${tr("pd.edit")}">${ico("eye", "sm")}${tr("pd.edit")}</a></div>
     ${spec?.blocker ? `<p class="dblock">${ico("alert", "sm")} ${esc(spec.blocker)}</p>` : ""}
     <div class="dbody">${liveHtml}${mayBeOut(p) ? doubtHtml(p, upload, !!ch) : ""}${ch && !live && !drawer.fit?.failed ? `<section class="dfit" id="dFit">${fitHtml(drawer.fit, net)}</section>` : ""}${pubHtml}${body}</div>
@@ -716,17 +697,14 @@ function plannerHtml() {
   const ytN = plan.filter((x) => x.net === "youtube").length;
   return `<div class="lightbox" data-plclose="1"><div class="lb-card planner" role="dialog" aria-modal="true" aria-label="${esc(tr("plan.title"))}">
     <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}${why("plan.lead")}</h3><span class="grow"></span><button data-plclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
-    <div class="row wrap">${netsInUse().map((n) => planReady(n)
-      ? `<label class="toggle ${P.nets.has(n) ? "on" : ""}"><input type="checkbox" data-plnet="${n}" ${P.nets.has(n) ? "checked" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n])}${planBooks(n) ? "" : ` <span class="meta">${tr("plan.reminder")}</span>`}${tcStalled().has(n) ? ` <span class="tc-test">${esc(tr("tc.test.paused"))}</span>` : ""}</label>`
+    <div class="wv-pick">${netsInUse().map((n) => planReady(n)
+      ? `<label class="toggle ${P.nets.has(n) ? "on" : ""}"><input type="checkbox" data-plnet="${n}" ${P.nets.has(n) ? "checked" : ""}>${netLogo(n, "sm")}<span class="wv-nt"><b>${esc(NET_NAME[n])}</b><small>${esc([slotsOf(n).map((x) => (x.dow >= 0 ? WEEKDAYS[x.dow] + " " : "") + x.hm).join(" · "), planBooks(n) ? "" : tr("plan.reminder"), tcStalled().has(n) ? tr("tc.test.paused") : ""].filter(Boolean).join(" · "))}</small></span></label>`
       : `<button class="toggle warnline" data-plclose="1" data-goto="accounts">${netLogo(n, "sm")} ${esc(NET_NAME[n])} <span class="meta">${tr("plan.connect")}</span></button>`).join("")}</div>
     <div class="row"><label class="meta">${tr("plan.from")} <input type="date" id="plStart" value="${P.start}"></label>
       <label class="meta">${tr("plan.days")} <select id="plDays">${[[7, "7"], [14, "14"], [30, "30"], [120, tr("plan.everything")]].map(([d, label]) => `<option value="${d}" ${d === P.days ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>
       <label class="meta"><input type="checkbox" id="plApproved" ${P.approvedOnly ? "checked" : ""}> ${tr("plan.approved")}</label>${tzHint()}</div>
     ${[...tcStalled().values()].map((x) => `<p class="note warnline tc-paused">${ico("alert", "sm")} <b>${esc(tr(x.stalled ? "tc.plan.paused" : x.unearned.metric === "views" ? "jn_post.earn" : "jn_post.earnr", { net: NET_NAME[x.network] || x.network }))}</b> ${esc(x.stalled ? tr("tc.plan.pausedwhy", { net: NET_NAME[x.network] || x.network, m: x.measured }) : tr(x.unearned.metric === "views" ? "jn_post.earnviews" : "jn_post.earnlikes", { n: x.unearned.posts, d: x.unearned.days, p: x.unearned.perPost }))}</p>`).join("")}
-    <p class="meta">${[...P.nets].map((n) => `${esc(NET_NAME[n])} ${slotsOf(n).map((s) => (s.dow >= 0 ? WEEKDAYS[s.dow] + " " : "") + s.hm).join(" · ")}`).join(" ／ ")}</p>
-    <div class="plgrid">${days.length ? `<table class="matrix"><thead><tr><th>${tr("plan.day")}</th>${[...P.nets].map((n) => `<th>${netLogo(n, "sm")}</th>`).join("")}</tr></thead><tbody>
-      ${days.map((d) => `<tr><td class="meta">${esc(whenText(zonedIso(d + "T12:00")).replace(/[,\s]*\d{1,2}:\d{2}.*$/, ""))}</td>${[...P.nets].map((n) => { const xs = plan.filter((y) => y.day === d && y.net === n);
-        return `<td>${xs.length ? xs.map((x) => `<span class="mthumb sm" title="${esc(`${x.hm} ${x.slug}`)}" style="background-image:url('${x.hook ? thumb(x.hook, 120) + "&v=" + (x.updated || 0) : ""}')"></span>`).join("") : `<span class="meta">—</span>`}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`
+    <div class="plgrid">${days.length ? wvPlanDays(plan, days)
       : `<p class="note">${tr("plan.nothing")}</p>`}</div>
     ${planPastHtml(plan)}
     ${ytN ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.ytwarn", { n: ytN })}</p>` : ""}
@@ -890,7 +868,7 @@ async function stpMarkDone(ids) {
 }
 function stpRowHtml(r) {
   const out = stp.job?.result?.rows?.find((x) => x.id === r.id && x.done === false);
-  return `<li>${netLogo(r.network, "sm")}<span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="meta">${esc(whenText(r.at))}</span>${out ? `<span class="warnline" title="${esc(out.error || "")}">${ico("alert", "sm")}${esc(tr("stp.fail"))}: ${esc(out.error || "")}</span>` : ""}</li>`;
+  return `<li>${wvThumb(r.slug)}${netLogo(r.network, "sm")}<span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="meta">${esc(whenText(r.at))}</span>${out ? `<span class="warnline" title="${esc(out.error || "")}">${ico("alert", "sm")}${esc(tr("stp.fail"))}: ${esc(out.error || "")}</span>` : ""}</li>`;
 }
 function stpHandHtml(rows) {
   const by = new Map();
@@ -899,7 +877,7 @@ function stpHandHtml(rows) {
     ${[...by.entries()].map(([n, xs]) => { const left = xs.filter((x) => !stp.done.has(x.id));
       return `<div class="stp-net"><div class="row wrap">${netLogo(n, "sm")}<b>${esc(NET_NAME[n] || n)}</b>${xs[0].url ? `<a class="btn" href="${escUrl(xs[0].url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${tr("stp.hand.open", { n: esc(NET_NAME[n] || n) })}</a>` : ""}<span class="grow"></span>${left.length > 1 ? `<button data-stpdonenet="${esc(n)}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.all", { n: left.length })}</button>` : ""}</div>
         <p class="meta">${esc(STP_STEP[n] ? tr(STP_STEP[n]) : xs[0].steps || "")}</p>
-        <ul class="stp-list">${xs.map((r) => `<li>${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span>${r.maybe ? `<span class="warnline">${ico("alert", "sm")}${tr("stp.maybe")}</span>` : ""}<span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
+        <ul class="stp-list">${xs.map((r) => `<li>${wvThumb(r.slug)}${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span>${r.maybe ? `<span class="warnline">${ico("alert", "sm")}${tr("stp.maybe")}</span>` : ""}<span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
 }
 function stopHtml() {
   const S = stp, rows = stpRows(), busy = stpBusy(), j = S.job;
@@ -912,16 +890,15 @@ function stopHtml() {
     : `<p class="meta">${ico("check", "sm")} ${tr("stp.autooff")}</p>`;
   const finished = j && !busy && j.result ? `<p class="notice ${j.status === "done" ? "" : "warn"}">${ico(j.status === "done" ? "check" : "alert", "sm")}<span>${esc(stpResultText(j))}</span></p>` : "";
   return `<div class="lightbox" data-stpclose="1"><div class="lb-card planner stp" role="dialog" aria-modal="true" aria-label="${esc(tr("stp.title"))}">
-    <div class="pk-head"><h3>${ico("pause")} ${tr("stp.title")}</h3><span class="grow"></span><button data-stpclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
-    <p class="note">${tr("stp.lead")}</p>
-    <div class="row wrap"><label class="meta">${tr("stp.from")} <input type="date" id="stpFrom" value="${esc(S.from)}" min="${esc(wallOf(Date.now()).slice(0, 10))}" ${busy ? "disabled" : ""}></label>${tzHint()}</div>
-    ${nets.length > 1 ? `<div class="row wrap" role="group" aria-label="${esc(tr("stp.nets"))}">${nets.map((n) => `<label class="toggle ${S.off.has(n) ? "" : "on"}"><input type="checkbox" data-stpnet="${esc(n)}" ${S.off.has(n) ? "" : "checked"} ${busy ? "disabled" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n] || n)} <span class="meta">${count(n)}</span></label>`).join("")}</div>` : ""}
+    <div class="pk-head"><h3>${ico("pause")} ${tr("stp.title")}</h3>${why("stp.lead")}<span class="grow"></span><button data-stpclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
+    <div class="row wrap wv-from"><label>${tr("stp.from")} <input type="date" id="stpFrom" value="${esc(S.from)}" min="${esc(wallOf(Date.now()).slice(0, 10))}" ${busy ? "disabled" : ""}></label>${tzHint()}</div>
+    ${nets.length > 1 ? `<div class="wv-pick" role="group" aria-label="${esc(tr("stp.nets"))}">${nets.map((n) => `<label class="toggle ${S.off.has(n) ? "" : "on"}"><input type="checkbox" data-stpnet="${esc(n)}" ${S.off.has(n) ? "" : "checked"} ${busy ? "disabled" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n] || n)} <span class="meta">${count(n)}</span></label>`).join("")}</div>` : ""}
     ${S.error ? `<p class="notice warn">${ico("alert", "sm")}<span>${esc(S.error)}</span></p>` : ""}
     ${finished}
     ${busy ? `<div class="stp-run" aria-live="polite"><p class="meta">${ico("hourglass", "sm")} ${esc(tr("stp.running", { s: j.stage || 1 }))} · ${esc(j.label || "")}</p>${j.of ? `<progress max="${j.of}" value="${j.done || 0}"></progress>` : `<progress></progress>`}</div>`
       : S.loading ? `<p class="meta">${ico("hourglass", "sm")} ${tr("stp.loading")}</p>`
       : !rows.length ? `<p class="note">${ico("check", "sm")} ${tr("stp.none", { d: esc(stpDay(S.from)) })}</p>`
-      : `<div class="stp-groups">${groups.map(([how, key, xs]) => `<details class="stp-g" ${how === "by-hand" ? "open" : ""}><summary><b>${xs.length}</b> ${tr(key)}</summary>${how === "by-hand" ? stpHandHtml(xs) : `<ul class="stp-list">${xs.map(stpRowHtml).join("")}</ul>`}</details>`).join("")}</div>`}
+      : `<div class="stp-groups">${groups.map(([how, key, xs]) => `<details class="stp-g" ${how === "by-hand" ? "open" : ""}><summary><b>${xs.length}</b><span>${tr(key)}</span>${wvStrip(xs)}</summary>${how === "by-hand" ? stpHandHtml(xs) : `<ul class="stp-list">${xs.map(stpRowHtml).join("")}</ul>`}</details>`).join("")}</div>`}
     ${auto}
     ${S.armed && todo.length && !busy ? `<div class="notice warn stp-ask">${ico("alert", "sm")}<span><b>${tr("stp.ask", { n: todo.length, d: esc(stpDay(S.from)) })}</b> ${tr("stp.askwhy")}</span></div>` : ""}
     <div class="row"><span class="meta">${S.preview && !busy ? tr("stp.sum", { n: todo.length, d: esc(stpDay(S.from)) }) : ""}</span><span class="grow"></span>

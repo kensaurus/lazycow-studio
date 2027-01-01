@@ -36,7 +36,7 @@ addEventListener("resize", () => { clearTimeout(fwSized); fwSized = setTimeout((
 document.addEventListener("focusout", () => { if (fwLate) setTimeout(() => { if (fwLate) fwRedraw(true); }, 300); });
 /** The width of an explainer's phone: also --fwph, the column it stands in. */
 const fwPhoneW = () => (fwWide() ? Math.round(Math.max(216, Math.min(440, ((winH() - 560) * 9) / 16))) : 216);
-const fwLaneH = (rows) => (fwWide() ? Math.max(58, Math.min(96, Math.floor((winH() - (FW.full ? 330 : 406)) / Math.max(1, rows)))) : 58);
+const fwLaneH = (rows) => (fwWide() ? Math.max(58, Math.min(96, Math.floor((winH() - (FW.full ? 262 : 338) - (document.querySelector("#home .rw") ? 76 : 0)) / Math.max(1, rows)))) : 58);
 
 /* ---- A redraw keeps the place: how far each part was scrolled, and the row the keyboard was on. The details start at
    the top again when another reel is chosen. ---- */

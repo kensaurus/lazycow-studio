@@ -95,15 +95,16 @@ function cxNav() {
   if (uiLevel === "simple" && tc.all <= 3 && !tc.vlog && !tc.photo && (page === "review" || homeFilter === "all") && vxSel === "all") return "";  // up to three reels: all on the page
   // Simple mode shows the kinds this project has (New video makes the others), and no row at all for one kind.
   const kinds = VX_TYPES.filter((t) => uiLevel !== "simple" || tc[t] || vxSel === t);
-  const types = kinds.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
+  const types = kinds.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}" style="--p:${mwPart(tc[t], tc.all)}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
   const c = cxCounts(vxSel), other = ["vlog", "photo"].includes(vxSel);
   const stage = ([k, label, href]) => {
     if (href && !ftShown(k)) return "";
     const on = cxStageOn(k), n = c[k] ?? 0, inner = `${esc(tr(label))}<span class="n">${n}</span>`;
-    return href ? `<a href="${href}" class="${on ? "on" : ""}${n ? "" : " zero"}" ${on ? 'aria-current="page"' : ""}>${inner}</a>`
-      : `<button type="button" class="${on ? "on" : ""}${n ? "" : " zero"}" data-hf="${k}" aria-pressed="${on}">${inner}</button>`;
+    const look = `class="s-${k} ${on ? "on" : ""}${n ? "" : " zero"}" style="--p:${mwPart(n, c.all)}"`;
+    return href ? `<a href="${href}" ${look} ${on ? 'aria-current="page"' : ""}>${inner}</a>`
+      : `<button type="button" ${look} data-kind="quiet" data-hf="${k}" aria-pressed="${on}">${inner}</button>`;
   };
-  const side = ["skip", "draft"].filter((k) => c[k] || (page === "reels" && homeFilter === k)).map((k) => `<button type="button" class="side${page === "reels" && homeFilter === k ? " on" : ""}" data-hf="${k}" aria-pressed="${page === "reels" && homeFilter === k}">${esc(tr(STATE_KEY[k]))}<span class="n">${c[k]}</span></button>`).join("");
+  const side = ["skip", "draft"].filter((k) => c[k] || (page === "reels" && homeFilter === k)).map((k) => `<button type="button" class="side s-${k}${page === "reels" && homeFilter === k ? " on" : ""}" style="--p:${mwPart(c[k], c.all)}" data-hf="${k}" aria-pressed="${page === "reels" && homeFilter === k}">${esc(tr(STATE_KEY[k]))}<span class="n">${c[k]}</span></button>`).join("");
   const open = cxOpen || cxFiltered();
   return `<nav class="cxnav${open ? " open" : ""}" aria-label="${esc(tr("nav.reels"))}">
     ${kinds.length < 3 && vxSel === "all" ? "" : `<div class="cxrow"><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div></div>`}
@@ -429,13 +430,13 @@ function btHtml() {
   const cell = (v, n, top, net, fmt = num) => (v == null ? none : `<span class="bt-bar${n < 5 ? " few" : ""}" style="--kc:${vzCol(net)}" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b>${n < 5 ? `<small>${esc(tr("bty.few", { n }))}</small>` : ""}</span>`);
   const ahead = (r) => (r.next ? `<span class="bt-next">${ico("cal", "sm")}${esc(tr("bty.next", { n: r.next.n, d: new Date(r.next.at).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", timeZone: audTz() }) }))}</span>` : "");
   // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
-  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))} ${why("bty.note")}</h2></div>
-    <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th>${fb ? `<th scope="col">${esc(tr("bty.fb"))}</th>` : ""}</tr></thead>
+  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))} ${why("bty.note")}</h2><span class="grow"></span>${vzSwitch()}</div>
+    ${!vzTable() ? hxTypes(rows, { best, ahead }) : `<div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th>${fb ? `<th scope="col">${esc(tr("bty.fb"))}</th>` : ""}</tr></thead>
     <tbody>${all.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}${r.sub ? " bt-sub" : ""}"><th scope="row">${vzKindPic(r.type)}${vxTag(r.type)}${ahead(r)}</th>
       ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b title="${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}">${r.posted}</b></td>
       <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}${r.ytN < 5 ? ` · ${esc(tr("bty.few", { n: r.ytN }))}` : ""}</span>` : cell(r.eng, r.engN ?? r.ytN, most("eng"), "youtube")}</td>
       <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.engN ?? r.ytN, 100, "youtube", (v) => `${v}%`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN, most("plays"), "instagram")}</td>${fb ? `<td data-l="${esc(tr("bty.fb"))}">${cell(r.fb, r.fbN, most("fb"), "facebook")}</td>` : ""}`
-      : `<td colspan="${fb ? 5 : 4}" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
-    ${best ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
+      : `<td colspan="${fb ? 5 : 4}" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>`}
+    ${best && vzTable() ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
   return matchMedia("(max-width: 700px)").matches ? `<details class="p30-fold"><summary>${esc(tr("bty.h"))}</summary>${bt}</details>` : bt;
 }

@@ -215,11 +215,6 @@ function mkFound(text, found) {
   if (!list.length) return esc(text);
   return text.split(new RegExp(`(${list.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi")).map((s, k) => (k % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join("");
 }
-/** What the wording check looks for, by kind: examples a person can read, the reason in the tip. */
-function mkPatterns(V) {
-  const first = lang === "ja" ? "ja" : "en", groups = [...new Set(V.tells.map((t) => t.group))], read = (t) => t.examples.filter((x) => !/[\\^$(){}[\]|?*+]/.test(x)).slice(0, 4);
-  return `<div class="mk-pats">${groups.map((g) => `<section><h5>${esc(plainGroup(g))}</h5>${V.tells.filter((t) => t.group === g).sort((a, b) => Number(b.lang === first) - Number(a.lang === first)).map((t) => `<label title="${esc(t.why)}"><input type="checkbox" data-pltog="${esc(t.id)}" ${t.on ? "checked" : ""}><span>${read(t).length ? read(t).map((x) => `<s>${esc(x)}</s>`).join(" ") : esc(t.why)}</span></label>`).join("")}</section>`).join("")}</div>`;
-}
 /** The text that was checked, or an example, with its marks and what to say instead. */
 function mkCheck(V) {
   const own = plainChecked?.items?.[0], text = own ? own.text || plainDraft.t : tr("mk.p.ex"), plain = V.tells.flatMap((t) => t.examples.map((x) => ({ ...t, found: x }))), tells = own ? own.tells : plain.filter((t) => text.toLowerCase().includes(t.found.toLowerCase())).filter((t, k, a) => a.findIndex((x) => x.id === t.id) === k);

@@ -39,7 +39,7 @@ function page(api, waiting = []) {
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {},
     paintSync: () => {}, paintStatus: () => {}, needsReview: () => waiting, tdNavPaint: () => {}, setTitle: () => {},
-    atHome: () => false, renderHome: () => {}, renderQueue: () => {}, cvIsOpen: () => true, cvPaint: () => { drawn.chat++; }, location: { hash: "#/" }, document: { activeElement: null },
+    atHome: () => false, renderHome: () => {}, renderQueue: () => {}, cvIsOpen: () => true, cvPaint: () => { drawn.chat++; }, newsOpen: false, paintNewsPanel: () => {}, wsPanel: null, paintWs: () => {}, location: { hash: "#/" }, document: { activeElement: null },
   };
   const names = Object.keys(env);
   const src = `let overview = { reels: [] }, overviewLoaded = false, overviewFailed = false, overviewError = "", lastSync = 0, reel = null;

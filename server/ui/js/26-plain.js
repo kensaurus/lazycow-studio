@@ -24,18 +24,18 @@ function plainTabHtml(kept) {
   const V = plainView, flagged = kept.filter((l) => l.tells?.length && l.status !== "retired");
   const seg = `<div class="seg" role="radiogroup" aria-label="${esc(tr("pl_w.level"))}">${V.levels.map((v) =>
     `<button role="radio" aria-checked="${V.level === v}" class="${V.level === v ? "on" : ""}" data-pllevel="${v}">${esc(tr("pl_w.l." + v))}</button>`).join("")}</div>`;
-  const own = V.extra.map((e, i) => `<li><code>${esc(e.phrase)}</code>${e.why ? ` <span class="meta">${esc(e.why)}</span>` : ""} <button class="linkbtn" data-plrm="${i}">${esc(tr("pl_w.remove"))}</button></li>`).join("");
-  return `<div class="mk-plain"><div><section class="panel pl"><div class="row"><h3>${ico("type")} ${esc(tr("pl_w.h"))}${why("pl_w.l." + V.level + ".hint")}</h3><span class="grow"></span>${seg}</div>
+  const own = V.extra.map((e, i) => `<li><s>${esc(e.phrase)}</s>${e.why ? `<span>${esc(e.why)}</span>` : ""}<button type="button" class="icon" data-plrm="${i}" aria-label="${esc(tr("pl_w.remove"))}: ${esc(e.phrase)}" title="${esc(tr("pl_w.remove"))}">${ico("x", "sm")}</button></li>`).join("");
+  const on = V.tells.filter((t) => t.on).length, head = `${esc(tr("mw.onof", { n: on, of: V.tells.length }))}`, live = kept.filter((l) => l.status !== "retired").length;
+  return `<div class="mw-plain"><div class="mw-left"><section class="panel pl"><div class="row"><h3>${ico("type")} ${esc(tr("pl_w.h"))}${why("pl_w.l." + V.level + ".hint")}</h3><span class="grow"></span>${seg}</div>
       <form class="pl-try" data-pltry="1"><label>${esc(tr("pl_w.try"))}<textarea name="t" rows="3" maxlength="2000" data-pldraft="t" data-lyfocus="plt" placeholder="${esc(tr("pl_w.tryph"))}">${esc(plainDraft.t)}</textarea></label>
         <button type="submit" data-kind="do">${ico("search", "sm")}${esc(tr("pl_w.check"))}</button></form>${mkCheck(V)}
-      <h4>${esc(tr("pl_w.flagged", { n: flagged.length }))}</h4>
-      ${flagged.length ? `<ul class="mk-flag">${flagged.slice(0, 30).map((l) => `<li>${mkLinePic(l)}<div><p class="wja" lang="ja">${mkFound(l.ja.replace(/\n/g, " "), l.tells.map((t) => t.found))}</p>${plainChip(l)}<small>${esc(l.tells[0].fix)}</small></div></li>`).join("")}</ul>`
-        : `<p class="mk-clean">${ico("check")} ${esc(tr("pl_w.none"))}</p>`}</section>${planSetHtml()}</div>
-    <section class="panel pl"><div class="row"><h3>${ico("eye")} ${esc(tr("mk.p.pats"))}</h3></div><details class="mk-patbox"${innerWidth > 1000 ? " open" : ""}><summary>${esc(tr("mk.p.on", { n: V.tells.filter((t) => t.on).length, of: V.tells.length }))}</summary>${mkPatterns(V)}</details>
-      <h4>${esc(tr("pl_w.ownh", { n: V.extra.length }))}</h4>
-        ${own ? `<ul class="pl-own">${own}</ul>` : ""}
-        <form class="row wrap" data-pladd="1"><input name="phrase" maxlength="60" required data-pldraft="phrase" data-lyfocus="plp" value="${esc(plainDraft.phrase)}" placeholder="${esc(tr("pl_w.phrase"))}" aria-label="${esc(tr("pl_w.phrase"))}">
-          <input name="why" maxlength="200" data-pldraft="why" data-lyfocus="plw" value="${esc(plainDraft.why)}" placeholder="${esc(tr("pl_w.why"))}" aria-label="${esc(tr("pl_w.why"))}"><button type="submit" data-kind="do">${ico("plus", "sm")}${esc(tr("pl_w.add"))}</button></form></section></div>`;
+      ${flagged.length ? `<h4>${esc(tr("mw.sign"))} <small>${flagged.length}</small></h4><ul class="mk-flag">${flagged.slice(0, 30).map((l) => `<li>${mkLinePic(l)}<div><p class="wja" lang="ja">${mkFound(l.ja.replace(/\n/g, " "), l.tells.map((t) => t.found))}</p>${plainChip(l)}<small>${esc(l.tells[0].fix)}</small></div></li>`).join("")}</ul>`
+        : live ? `<p class="mw-clean">${ico("check")}<b>${esc(tr("mw.clean", { n: vzN(live) }))}</b></p>` : ""}</section>${planSetHtml()}
+      <section class="panel pl mw-own"><h3>${ico("x")} ${esc(tr("mw.own"))} <small>${V.extra.length}</small></h3>${own ? `<ul>${own}</ul>` : ""}
+        <form class="row wrap" data-pladd="1"><input name="phrase" maxlength="60" required data-pldraft="phrase" data-lyfocus="plp" value="${esc(plainDraft.phrase)}" placeholder="${esc(tr("mw.ownex"))}" aria-label="${esc(tr("pl_w.phrase"))}">
+          <input name="why" maxlength="200" data-pldraft="why" data-lyfocus="plw" value="${esc(plainDraft.why)}" placeholder="${esc(tr("pl_w.why"))}" aria-label="${esc(tr("pl_w.why"))}"><button type="submit" data-kind="do">${ico("plus", "sm")}${esc(tr("pl_w.add"))}</button></form></section></div>
+    ${innerWidth > 1000 ? `<section class="panel mw-right"><div class="row"><h3>${ico("eye")} ${esc(tr("mk.p.pats"))}</h3><span class="grow"></span><b>${head}</b></div>${mwHabits(V)}</section>`
+      : `<details class="panel mw-right"><summary>${ico("eye", "sm")} ${esc(tr("mk.p.pats"))} <b>${head}</b></summary>${mwHabits(V)}</details>`}</div>`;
 }
 async function plainSave(change) {
   try { plainView = await post("/api/words/tells", change); wordsView = null; toast(`${ico("check", "sm")} ${esc(tr("pl_w.saved"))}`, 2500); }
@@ -174,11 +174,10 @@ document.addEventListener("click", async (e) => {
 /* Settings for the plan check, on the Plain words tab: what a render does with a plan's findings, and the limits. */
 function planSetHtml() {
   if (!planCfg || planCfg.loading) { planCfgLoad(); return ""; }
-  const C = planCfg, num = (k, step) => `<label>${esc(tr("pl_p." + k))} <input type="number" step="${step}" min="${C.limits[k][0]}" max="${C.limits[k][1]}" value="${C[k]}" data-plnum="${k}" style="width:6em"></label>`;
-  return `<section class="panel pl"><div class="row"><h3>${ico("clapper")} ${esc(tr("pl_p.h"))}${why("pl_p.src")}</h3><span class="grow"></span>
+  const C = planCfg, num = (k, step) => `<label>${esc(tr("pl_p." + k))} <input type="number" step="${step}" min="${C.limits[k][0]}" max="${C.limits[k][1]}" value="${C[k]}" data-plnum="${k}"></label>`;
+  return `<section class="panel pl mw-read${C.level === "off" ? " off" : ""}"><div class="row"><h3>${ico("clock")} ${esc(tr("pl_p.h"))}${whyText(`${tr("pl_p.l." + C.level + ".hint")} ${tr("pl_p.src")}`)}</h3><span class="grow"></span>
       <div class="seg" role="radiogroup" aria-label="${esc(tr("pl_p.h"))}">${C.levels.map((v) => `<button role="radio" aria-checked="${C.level === v}" class="${C.level === v ? "on" : ""}" data-plplevel="${v}">${esc(tr("pl_p.l." + v))}</button>`).join("")}</div></div>
-      <p class="note">${esc(tr("pl_p.l." + C.level + ".hint"))}</p>
-      <div class="row wrap pl-nums">${num("ja_cps", 0.5)}${num("latin_cps", 1)}</div>
+      <div class="mw-secs"><span class="mw-secname">${esc(tr("mw.sec"))}</span><div>${mwSecond(C.ja_cps, "山の朝は静かだ")}${num("ja_cps", 0.5)}</div><div>${mwSecond(C.latin_cps, "quietmorningsinthehills")}${num("latin_cps", 1)}</div></div>
       <details class="pl-more"><summary>${esc(tr("pl_p.more"))}${whySum("pl_p.morehint")}</summary><div class="row wrap pl-nums">${num("same_look", 0.05)}${num("same_fix", 0.05)}${num("even_cv", 0.01)}</div></details></section>`;
 }
 async function planSave(change) {
@@ -211,10 +210,10 @@ Object.assign(I18N.en, {
   "pl_w.tryph": "Paste text here",
   "pl_w.check": "Check",
   "pl_w.clean": "No signs found.",
-  "pl_w.flagged": "Lines in the bank with a sign ({n})",
-  "pl_w.none": "None of your lines reads as machine-written.",
   
-  "pl_w.ownh": "Your own phrases ({n})",
+  
+  
+  
   "pl_w.own": "Your list",
   "pl_w.phrase": "A phrase to flag",
   "pl_w.why": "Why (optional)",
@@ -256,10 +255,10 @@ Object.assign(I18N.ja, {
   "pl_w.tryph": "ここに貼り付け",
   "pl_w.check": "チェック",
   "pl_w.clean": "兆候は見つかりませんでした。",
-  "pl_w.flagged": "兆候のある文（{n}）",
-  "pl_w.none": "機械が書いたように読める文はありません。",
   
-  "pl_w.ownh": "自分のリスト（{n}）",
+  
+  
+  
   "pl_w.own": "自分のリスト",
   "pl_w.phrase": "印を付けたい言い回し",
   "pl_w.why": "理由（任意）",

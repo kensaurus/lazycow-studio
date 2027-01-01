@@ -61,8 +61,8 @@ function pcWays() {
 }
 /** One way in as a picture of what came through it. `act` is the whole tile's button or link. */
 function pcWay(k, icon, tag, attrs, state = "") {
-  const w = pcWays()[k], name = tr(`pc.${k}`);
-  return `<li class="pc-way"><${tag} ${attrs}>${w.pics.length ? pcMos(w.pics) : `<span class="pc-mos n0" aria-hidden="true">${ico(icon)}</span>`}<span class="pc-wf"><span class="pc-sign">${ico(icon)}</span><b>${esc(name)}</b><small>${w.n ? esc(tr(w.n === 1 ? "pc.clip1" : "pc.clips", { n: vzN(w.n) })) : esc(tr(k === "db" ? "pc.dbs" : "pc.empty"))}</small><i class="pc-plus">${state || ico("plus")}</i></span></${tag}></li>`;
+  const w = pcWays()[k], name = tr(`pc.${k}`), wait = !foot.itemsOk && !w.n;  // "Nothing from here yet" stood here while the clips were still being read
+  return `<li class="pc-way"><${tag} ${attrs}>${w.pics.length ? pcMos(w.pics) : `<span class="pc-mos n0 mw-way" aria-hidden="true">${mwWay(k)}</span>`}<span class="pc-wf"><span class="pc-sign">${ico(icon)}</span><b>${esc(name)}</b><small>${wait ? '<span class="pc-wait"></span>' : w.n ? esc(tr(w.n === 1 ? "pc.clip1" : "pc.clips", { n: vzN(w.n) })) : esc(tr(k === "db" ? "pc.dbs" : "pc.empty"))}</small><i class="pc-plus">${state || ico("plus")}</i></span></${tag}></li>`;
 }
 /** The newest clips as a strip, and how many came on each of the last 30 days (by the day they were filmed). */
 function pcLast() {
@@ -106,12 +106,6 @@ function pcGauge(ratio) {
   return `<span class="pc-g ${up ? "up" : down ? "down" : ""}" aria-hidden="true"><i style="${x < 0 ? "right" : "left"}:50%;width:${Math.max(3, Math.abs(x) * 50).toFixed(1)}%"></i></span>`;
 }
 /** How often it went out (solid) and is booked (striped), then each network by its own mark: several brands share a colour. */
-function pcNets(posts, whole) {
-  const by = new Map(); for (const p of posts) { const k = vzNet(chOf(p.network)), c = by.get(k) || [0, 0]; c[isLive(p) ? 0 : 1]++; by.set(k, c); }
-  const list = [...by].sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]), say = list.map(([k, [o, b]]) => `${netName(k)} ${o}${b ? ` + ${b} ${tr("c_wr.booked")}` : ""}`).join("\n");
-  const out = list.reduce((n, [, c]) => n + c[0], 0), part = (n, c) => (n ? `<i class="${c}" style="width:${(100 * n / whole).toFixed(1)}%"></i>` : "");
-  return `<span class="pc-nets" role="img" aria-label="${esc(say.replaceAll("\n", ", "))}" title="${esc(say)}"><span class="pc-nbar">${part(out, "")}${part(posts.length - out, "b")}</span><span class="pc-nl">${list.map(([k, [o, b]]) => `<span class="${o ? "" : "b"}">${netLogo(k, "sm")}${o + b}</span>`).join("")}</span></span>`;
-}
 /** Every post that carried it, on one line of days for each network. */
 function pcWhen(posts) {
   const t = posts.map((p) => Date.parse(p.at)), now = Date.now(), a = Math.min(...t, now), b = Math.max(...t, now), at = (x) => (b > a ? (100 * (x - a)) / (b - a) : 50).toFixed(2), day = (x) => new Date(x).toLocaleDateString(vzL(), { day: "numeric", month: "short", timeZone: audTz() });

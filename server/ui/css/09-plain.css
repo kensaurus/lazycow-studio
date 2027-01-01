@@ -52,7 +52,7 @@
   :is(.sheet > h2:first-child, .panel > h3:first-child, .rtool > h2:first-child, .rtool > h3:first-child, .modal .dialog > h3) .why { color: inherit; opacity: .9; }
   :is(.nchead, .accsec) h2 { display: inline-flex; align-items: center; gap: 7px; }
   .mtr { max-width: 320px; }
-  .idealist > .er { display: flex; align-items: center; gap: 8px; } .bt-tabs button.on > span { color: inherit; opacity: .8; }
+ .bt-tabs button.on > span { color: inherit; opacity: .8; }
  
   /* A phone while setup is unfinished: one row of buttons (the status dot is in the bar below), the count on the icon's corner. */
   @media (max-width: 760px) { .topnav button { position: relative; } .topnav #homeCount { position: absolute; top: 3px; left: calc(50% + 8px); margin: 0; padding: 1px 4px; min-width: 0; line-height: 1.1; background: var(--ink); color: var(--bg); } }

@@ -58,14 +58,8 @@ function cnWho(V) {
   return rows.length ? `<ul class="st-rows st-callers" aria-label="${esc(tr("sd.who"))}">${rows.map(([name, [n, bad]]) => `<li>${sdTile(name, "xs")}<b>${esc(name)}</b><i class="st-bar t-good" aria-hidden="true"><u style="width:${((100 * (n - bad)) / top).toFixed(1)}%"></u>${bad ? `<u class="bad" style="width:${((100 * bad) / top).toFixed(1)}%"></u>` : ""}</i><em>${n}${bad ? ` · ${ico("alert", "sm")}${bad}` : ""}</em></li>`).join("")}</ul>` : "";
 }
 function cnCalls() {
-  const V = cn.v, rows = (V?.calls || []).filter((r) => !cn.bad || r.bad).slice(0, 40);
-  const time = (at) => new Date(at).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-  const body = V?.error ? `<p class="cn-none meta">${esc(V.error)}</p>` : !V ? `<div class="skel skel-line"></div>` : !rows.length ? `<p class="cn-none meta">${esc(tr(cn.bad ? "cn_v.noerr" : "cn_v.nocall"))}</p>`
-    : `<ul class="cn-calls" tabindex="0" aria-label="${esc(tr("cn_v.calls"))}">${rows.map((r) => {
-      const cells = `<time>${time(r.at)}</time><b>${esc(r.client)}</b><code>${esc(r.tool || `${r.method} ${r.path}`)}</code><em>${r.bad ? `${r.status || "–"}` : tr("cn_v.ok")}</em><span class="meta">${r.ms < 1000 ? `${r.ms} ms` : `${(r.ms / 1000).toFixed(1)} s`}</span>`;
-      if (!r.bad) return `<li><div class="cn-row">${cells}</div></li>`;
-      return `<li class="bad"><button type="button" class="cn-row" data-cncall="${r.id}" aria-expanded="${cn.open === r.id}">${cells}</button>${cn.open === r.id ? `<p class="cn-why"><span>${esc(tr(CN_CODES.includes(r.code) ? "cn_v.c." + r.code : r.status ? "cn_v.c.other" : "cn_v.c.gone"))}</span><code>${esc(`${r.method} ${r.path}`)}${r.code ? ` · ${esc(r.code)}` : ""}</code></p>` : ""}</li>`;
-    }).join("")}</ul>`;
+  const V = cn.v, rows = (V?.calls || []).filter((r) => !cn.bad || r.bad);
+  const body = V?.error ? `<p class="cn-none meta">${esc(V.error)}</p>` : !V ? `<div class="skel skel-line"></div>` : !rows.length ? `<p class="cn-none meta">${esc(tr(cn.bad ? "cn_v.noerr" : "cn_v.nocall"))}</p>` : hxCallBars(rows);
   return `<h2>${ico("clock", "sm")} ${tr("cn_v.calls")}${why("cn_v.callswhy")}</h2>
     <div class="seg" role="group"><button type="button" data-cnbad="0" class="${!cn.bad ? "on" : ""}" aria-pressed="${!cn.bad}">${tr("cn_v.all")} <span>${V?.count ?? "–"}</span></button><button type="button" data-cnbad="1" class="${cn.bad ? "on" : ""}" aria-pressed="${cn.bad}">${tr("cn_v.errs")} <span>${V?.errors ?? "–"}</span></button></div>${cnWho(V)}${body}`;
 }
@@ -102,9 +96,8 @@ function cnPaint() {
   for (const [id, html] of [["cnLine", cnLine()], ["cnTicks", cnTicks()], ["cnCalls", cnCalls()]]) {
     const el = document.getElementById(id);
     if (!el || el.cnHtml === html) continue;
-    const at = el.contains(document.activeElement) ? document.activeElement.dataset : null, y = el.querySelector(".cn-calls")?.scrollTop || 0;
+    const at = el.contains(document.activeElement) ? document.activeElement.dataset : null;
     el.innerHTML = html; el.cnHtml = html;
-    const list = el.querySelector(".cn-calls"); if (list) list.scrollTop = y;
     if (at) el.querySelector(at.cncall ? `[data-cncall="${at.cncall}"]` : at.cnbad ? `[data-cnbad="${at.cnbad}"]` : "none")?.focus();
   }
 }
@@ -116,7 +109,7 @@ document.addEventListener("click", async (e) => {
   if (d.cnapp) { cn.app = d.cnapp; lsSet("lc.cn.app", cn.app); return again(`[data-cnapp="${cn.app}"]`); }
   if (d.cnjs) { cn.js = d.cnjs === "1"; return again(`[data-cnjs="${d.cnjs}"]`); }
   if (d.cnbad) { cn.bad = d.cnbad === "1"; return cnPaint(); }
-  if (d.cncall) { cn.open = cn.open === Number(d.cncall) ? 0 : Number(d.cncall); return cnPaint(); }
+  if (d.cncall) { cn.open = Number(d.cncall); return cnPaint(); }
   cn.busy = true; cn.test = null; renderHome(true);
   try { cn.test = await post("/api/agent/test", {}); }
   catch (err) { cn.test = { error: /no such route|^(not found|no|404)$/i.test(err.raw || err.message) ? tr("cn_v.restart") : err.message }; }

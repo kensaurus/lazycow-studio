@@ -51,7 +51,7 @@ They were tables, sentences and bars that all had one colour. Now a number stand
 
 | What | Where its colour comes from | Where you see it |
 |:--|:--|:--|
-| The network | its own brand (`netColor`, in a chart `vzCol`: black brands turn light in the dark theme) | the week on Overview, the strip under a poster in Post › List, the tiles in Where views come from |
+| The network | its own brand (`netColor`, in a chart `vzCol`: black brands turn light in the dark theme) | the week on Overview, the strip under a poster in Post › List, the strip on a cover in Post › Week, the squares in Where each video is, the head of a post's panel, the tiles in Where views come from |
 | Where a video is | `--st-*`: grey not made, red being made, yellow waits for you, green approved, blue booked, violet out | the band under a poster on Videos, and the tab above it |
 
 - **The kind of video is a sign on ink, with no colour.** It had eight, and five of them could not be told from a state on the same poster (measured 1 Jan 2027).
@@ -86,6 +86,10 @@ The Make pages (New script, Long videos, Being made, Words, Photo posts, the scr
 - **A form stands beside what it makes.** The preview fills in with the words as they are typed; a line that is still empty shows an example, and says that it is one.
 - **A format is shown, not named:** a small 9:16 scene, drawn from the same recipe that writes the script.
 - **A scene shows its own picture**, taken from the finished video.
+
+**Lists, steps and windows are drawn too** (`js/86-*.js`, `css/56-drawn.css`, prefix `hx-`). A job is a card with its video's picture, quiet checks fold into one card, and the details open in one window (`hxOpen`). A step at Google, Facebook or X is a small drawing of the page it happens on (`hxWay`), its whole sentence behind "?". A picture that is missing shimmers while it is read and is striped once it is really gone (`hxPic`). A button that is a picture needs `hx-b`, or the flat key style wins.
+
+Words, Make, Footage, the reel editor and the explainer script are in `87-words.js`, `87-make.js`, `87-footage.js`, `87-cut.js`, `87-script.js` and `87-windows.js`, each with its `57-` style file; their classes and labels start with `mw-`. A headline or a theme is the cover that carries it, a shot to film is a viewfinder, a choice of layout is four small screens, and a window shows the result beside the form.
 
 ## The cow is the studio
 

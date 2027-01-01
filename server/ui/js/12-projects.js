@@ -51,7 +51,7 @@ function projCard(x) {
       : `<span>${tr("pj.vmade", { b: v.built, n: v.parts, u: v.uploaded })}</span> ${link("#/videos", tr("pj.see"))}`] : null,
     r ? [ico("eye", "sm"), tr("pj.review"), r.review ? `<b>${tr("pj.toreview", { n: r.review })}</b> ${link("#/review", tr("pj.reviewnow"))}` : `<span class="meta">${tr("pj.nothingreview")}</span>`] : null,
     [ico("send", "sm"), tr("pj.posting"), ps?.next
-      ? `<span>${netLogo(ps.next.network, "sm")} ${esc(whenText(ps.next.at))}</span> <span class="meta">· ${esc(ps.next.slug)}</span><div class="meta">${tr("pj.booked", { n: ps.booked })}${ps.postedWeek ? " · " + tr("pj.postedweek", { n: ps.postedWeek }) : ""} ${link("#/posting", tr("pj.see"))}</div>`
+      ? `<span>${netLogo(ps.next.network, "sm")} ${esc(whenText(ps.next.at))}</span> <span class="meta">· <span lang="ja">${esc(ps.next.title || ps.next.slug)}</span></span><div class="meta">${tr("pj.booked", { n: ps.booked })}${ps.postedWeek ? " · " + tr("pj.postedweek", { n: ps.postedWeek }) : ""} ${link("#/posting", tr("pj.see"))}</div>`
       : `<span class="meta">${tr("pj.nobooked")}</span>`],
     need ?? (pr.red || pr.amber) ? [ico("alert", "sm"), tr("pj.needs"), `<b class="${pr.red ? "bad" : ""}">${tr("pj.problems", { n: need ?? (pr.red || 0) + (pr.amber || 0) })}</b>
       ${(pr.top || []).map((t) => `<div class="meta clamp">${esc((ja && t.ja) || t.title)}</div>`).join("")}`] : null,
@@ -121,11 +121,10 @@ function paintWs() {
   const here = wsView.running, sum = Object.fromEntries((projView?.list || []).map((x) => [x.id, x]));
   const mine = wsView.list.find((x) => x.id === here) || {}, booked = sum[here]?.posts?.booked || 0;
   const line = (w) => {
-    const x = sum[w.id], ps = x?.posts, there = wsView.elsewhere?.[w.id];
-    const posts = ps?.booked ? tr(ps.booked === 1 ? "ws.booked1" : "ws.bookedn", { n: ps.booked }) + (ps.next ? ` · ${tr("ws.next", { t: whenText(ps.next.at) })}` : "") : "";
+    const there = wsView.elsewhere?.[w.id];
     // Two of one name, from before that was refused: their folders tell them apart.
     const twin = wsView.list.some((y) => y.id !== w.id && y.name === w.name) ? tr("ws.twin", { f: String(w.data || w.id).split(/[\\/]/).pop() }) : "";
-    return [twin, w.id === here ? "" : there ? tr("ws.therenote", { m: wsSaid(mine) }) : "", wmHolds(w), posts].filter(Boolean).join(" · ");
+    return [twin, w.id === here ? "" : there ? tr("ws.therenote", { m: wsSaid(mine) }) : "", /\d/.test(wmHolds(w)) ? "" : wmHolds(w)].filter(Boolean).join(" · ");
   };
   const more = (w) => `<div class="wsmore">${wmHtml(w)}
       ${WM.show ? "" : `<b class="wmset">${esc(tr("wm.set"))}</b><label><span class="meta">${tr("ws.name")}</span><input data-wsname="${esc(w.id)}" value="${esc(w.name)}" maxlength="40"></label>
@@ -134,9 +133,9 @@ function paintWs() {
       ${w.id === here || w.main ? "" : `<p><button type="button" class="linkbtn" data-wsforget="${esc(w.id)}" data-kind="drop">${ico("x", "sm")}${tr("ws.forget")}</button></p>`}`}</div>`;
   const row = (w) => {
     const cur = w.id === here, there = wsView.elsewhere?.[w.id], open = wsMore === w.id, sub = line(w);
-    const inner = `<span class="wstile" aria-hidden="true">${esc([...(wsSaid(w) || "?")][0].toUpperCase())}</span><span class="wstext"><b>${esc(wsSaid(w))}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</span>`;
+    const inner = `<span class="wstile" aria-hidden="true">${esc([...(wsSaid(w) || "?")][0].toUpperCase())}</span><span class="wstext"><b>${esc(wsSaid(w))}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}${hxProject(w)}</span>`;
     const go = `<span class="wsgo">${tr("ws.switch")}${there || wsView.pinned ? " ↗" : ""}</span>`;
-    return `<li class="${cur ? "cur" : ""}" style="--ws:${esc(w.color)}"><div class="wsline">${cur ? `<div class="wsmain" aria-current="true">${inner}<span class="wsnow">${ico("check", "sm")}${tr("ws.current")}</span></div>`
+    return `<li class="${cur ? "cur" : ""}${open ? " open" : ""}" style="--ws:${esc(w.color)}">${rdProject({ id: w.id, here: cur })}<div class="wsline">${cur ? `<div class="wsmain" aria-current="true">${inner}<span class="wsnow">${ico("check", "sm")}${tr("ws.current")}</span></div>`
       : there ? `<a class="wsmain" href="${escUrl(there)}" target="_blank" rel="noopener">${inner}${go}</a>` : `<button type="button" class="wsmain" data-wsgo="${esc(w.id)}" data-kind="open">${inner}${go}</button>`}
       <button type="button" class="icon" data-wsmore="${esc(w.id)}" aria-expanded="${open}" aria-label="${esc(tr("ws.more", { n: w.name }))}" title="${esc(tr("ws.more", { n: w.name }))}" data-kind="quiet"><span aria-hidden="true">•••</span></button></div>${open ? more(w) : ""}</li>`;
   };
@@ -346,7 +345,7 @@ const PURPOSE = { "ai-music": "pp.music", "ai-vlog-names": "pp.names", "ai-vlog-
   tagcheck: "ux2.pp.tagcheck", "tagcheck-error": "ux2.pp.tagerr", "ai-living": "ux2.pp.living", "ai-sharpen": "ux2.pp.sharpen", "ai-voice": "ux2.pp.voice",
   "words-suggest": "pp.words", "ai-app-voice": "ux2.pp.appvoice", "ai-behind": "ux2.pp.behind", "ai-foley": "ux2.pp.foley", "ai-slowmo": "ux2.pp.slowmo", mentions: "ux2.pp.mentions" };
 const usd = (n) => `$${Number(n || 0).toFixed(n && n < 0.01 ? 4 : 2)}`;
-const JOB_KINDS = { assistant: "nav.assistant", ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", music: "job.music", youtube: "job.youtube", live: "job.live", vlog: "job.vlog", places: "geo.job", openings: "o3.job", daily: "rd.j.daily", ready: "rd.j.ready", levels: "rd.j.levels" };
+const JOB_KINDS = { assistant: "nav.assistant", ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", music: "job.music", youtube: "job.youtube", live: "job.live", quiet: "hx.quiet", vlog: "job.vlog", places: "geo.job", openings: "o3.job", daily: "rd.j.daily", ready: "rd.j.ready", levels: "rd.j.levels", product: "rd.j.product", "explainer-sheet": "rd.j.sheet" };
 const jobKind = (k) => tr(JOB_KINDS[k] || k);
 /** "post-loud-1108-bluesky" to "loud-1108 · Bluesky": what the job was about. */
 function jobName(slug) {
@@ -357,6 +356,7 @@ function jobName(slug) {
   if (s === "post-due") return tr("rd.j.due");
   if (s === "daily" || s === "levels") return tr(`rd.j.${s}`);
   if (s === "gphotos") return "Google Photos";
+  const app = hxApp(s); if (app) return hxKit(app.name)?.app || app.name.replace(/-/g, " ");
   const of = /^(?:ai|ready)-(.+)$/.exec(s); if (of) return reelName(of[1]);
   if (/^make-/.test(s)) return tr("job.make");
   if (s === "places") return tr("geo.job");
@@ -379,40 +379,35 @@ function renderLog() {
   if (!tabs.some(([k]) => k === logTab)) logTab = "overview";
   const kinds = [...new Set(J.map((j) => j.kind))].sort();
   const q = logQ.toLowerCase();
-  const PAGE = logTab === "reels" ? rdRows(84, 290) : logTab === "posts" ? rdRows(86, 300, innerWidth > 1000 ? 3 : innerWidth > 640 ? 2 : 1) : rdRows(44, 560, 1, 10);
+  const PAGE = logTab === "reels" ? rdRows(150, 250, innerWidth > 1000 ? 2 : 1) : logTab === "posts" ? rdRows(86, 300, innerWidth > 1000 ? 3 : innerWidth > 640 ? 2 : 1) : rdRows(104, 620, Math.max(1, Math.floor((Math.min(innerWidth, 1680) - 60) / 300)), 12);
   const pager = (total) => {
     const pages = Math.max(1, Math.ceil(total / PAGE)); logPage = Math.min(logPage, pages - 1);
     return pages < 2 ? "" : `<div class="pager"><button data-lpage="${logPage - 1}" aria-label="${esc(tr("posting.prev"))}" title="${esc(tr("posting.prev"))}" ${logPage ? "" : "disabled"}>${ico("chev-l", "sm")}</button><span class="meta">${tr("log.page", { i: logPage + 1, n: pages, t: total })}</span><button data-lpage="${logPage + 1}" aria-label="${esc(tr("posting.next"))}" title="${esc(tr("posting.next"))}" ${logPage < pages - 1 ? "" : "disabled"}>${ico("chev-r", "sm")}</button></div>`;
   };
   const search = (ph) => `<div class="search" style="width:min(320px,100%);margin:0">${ico("search", "sm")}<input id="logQ" value="${esc(logQ)}" placeholder="${esc(ph)}"></div>`;
-  // Job times are stored in UTC ("…Z"): shown on this computer's clock, like every other time in the studio.
-  const when = (s) => {
-    const d = new Date(s || ""), p2 = (x) => String(x).padStart(2, "0");
-    if (!s || isNaN(d)) return esc(String(s || "").replace("T", " ").slice(0, 16));
-    return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
-  };
   let body = "";
   if (logTab === "overview") {
-    body = rdLogOverview(logData);
+    body = !J.length && !made.length && !(Number(logData?.spend?.total) > 0) && postsLogIn && !postsLog.length ? rdNone("h", "#/reels") : rdLogOverview(logData);
   } else if (logTab === "reels") {
     const bare = made.filter((r) => !r.trace.length).length, list = made.filter((r) => (q || bare === made.length || r.trace.length) && (!q || `${r.slug} ${r.title} ${r.music || ""} ${r.theme || ""}`.toLowerCase().includes(q)));
-    body = `<div class="row">${search(tr("log.findreel"))}${why("log.howmade.note")}</div>
-${rdLib("log") || ""}      <div class="rd-reels">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(rdReel).join("") || `<p class="note">${tr("home.emptyfilter")}</p>`}</div>${!q && bare && bare < made.length ? `<p class="rd-others">${esc(tr("rd.others", { n: vzN(bare) }))}</p>` : ""}${pager(list.length)}`;
+    body = `<div class="row">${search(tr("log.findreel"))}${whyText(`${tr("log.howmade.note")} ${tr("hx.fits")}`)}${!q && bare && bare < made.length ? `<span class="rd-others">${esc(tr("rd.others", { n: vzN(bare) }))}</span>` : ""}</div>
+${rdLib("log") || ""}      <div class="rd-reels">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(rdReel).join("") || `<p class="note">${tr("home.emptyfilter")}</p>`}</div>${pager(list.length)}`;
     if (!q && bare === made.length) body = rdNone("c", "#/reels");
+  } else if (logTab === "activity" && !J.length && overviewLoaded) {
+    body = rdNone("h", "#/reels");
   } else if (logTab === "activity") {
     // batch C: the other project's due-post runs are hidden unless the swimlane's switch shows them
-    const list = J.filter((j) => (cLogOther || !cIsOther(j)) && (rdRoutine || logKind === j.kind || !!q || !rdIsRoutine(j)) && (logKind === "all" || j.kind === logKind || (logKind === "error" && j.status === "error")) && (!q || `${j.slug} ${j.slug ? reelName(j.slug) : ""} ${j.kind} ${j.last || ""}`.toLowerCase().includes(q)));
-    body = `${cSwimHtml()}<div class="row">${search(tr("log.findjob"))}<div class="seg">${["all", ...kinds, "error"].map((k) => `<button class="${logKind === k ? "on" : ""}" data-lkind="${esc(k)}">${esc(k === "all" ? tr("st.all") : k === "error" ? tr("log.failed") : jobKind(k))}</button>`).join("")}</div>${logKind === "all" && !q ? `<span class="rd-routine">${ico("check", "sm")}${esc(tr("rd.routine", { n: J.filter(rdIsRoutine).length }))} <button type="button" class="linkbtn" data-rdroutine="1" aria-pressed="${rdRoutine}">${esc(tr(rdRoutine ? "rd.hide" : "rd.show"))}</button></span>` : ""}</div>
-      ${list.length ? `<table class="kvt td-logt rd-jobs" tabindex="0" aria-label="${esc(tr("log.t.activity", { n: list.length }))}"><thead><tr><th>${tr("log.when")}</th><th>${tr("posting.reel")}</th><th>${tr("log.kind")}</th><th>${tr("posting.state")}</th><th>${tr("log.secs")}</th><th></th></tr></thead><tbody>
-      ${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map((j) => `<tr class="j-${j.status === "done" ? "ok" : j.status === "error" ? "bad" : "stop"}"><td class="rd-jt"><span class="rd-jp">${shCover(j.slug, 120) ? vzImg(shCover(j.slug, 120)) : ico(RD_JOB[j.kind] || "layers")}</span>${when(j.ended)}</td><td>${j.slug && overview.reels.some((r) => r.slug === j.slug) ? `<a href="#/reel/${esc(j.slug)}" title="${esc(j.slug)}" lang="ja">${esc(reelName(j.slug))}</a>` : esc(jobName(j.slug))}</td><td>${mp(RD_JOB[j.kind] || "layers", esc(jobKind(j.kind)))}</td>
-        <td>${mp(j.status === "done" ? "check" : j.status === "error" ? "alert" : "x", esc(j.status === "done" ? tr("pal.done") : j.status === "error" ? tr("log.failed") : jobLabel(j.status)), j.status === "done" ? "s-posted" : j.status === "error" ? "bad" : "")}</td><td>${j.seconds != null ? span(j.seconds) : ""}</td><td class="meta"><span class="clamp" title="${esc(j.last || "")}">${esc(j.last || "")}</span></td></tr>`).join("")}</tbody></table>${pager(list.length)}`
-      : `<p class="note">${tr("log.nojobs")}</p>`}`;
+    const strip = cSwimHtml(), list = J.filter((j) => (cLogOther || !cIsOther(j)) && (logKind === "all" || j.kind === logKind || (logKind === "error" && j.status === "error")) && (!q || `${j.slug} ${j.slug ? reelName(j.slug) : ""} ${j.kind} ${j.last || ""}`.toLowerCase().includes(q)));
+    const lanes = new Set(cSwim.model?.kinds || []), rest = kinds.filter((k) => !lanes.has(k) && (rdRoutine || !["watch", "live"].includes(k))), fails = J.filter((j) => j.status === "error" && (cLogOther || !cIsOther(j))).length;
+    const chip = (k, icon, label, n) => `<button class="${logKind === k ? "on" : ""}" data-lkind="${esc(k)}" aria-pressed="${logKind === k}" data-kind="quiet">${ico(icon, "sm")}${esc(label)}${n == null ? "" : ` <b>${vzN(n)}</b>`}</button>`;
+    body = `<div class="hx-act">${strip}<div class="row hx-find">${search(tr("log.findjob"))}<div class="seg">${chip("all", "grid", tr("st.all"), J.filter((j) => cLogOther || !cIsOther(j)).length)}${chip("error", "alert", tr("log.failed"), fails)}${[...rest, ...(logKind !== "all" && logKind !== "error" && lanes.has(logKind) ? [logKind] : [])].map((k) => chip(k, RD_JOB[k] || "layers", jobKind(k), J.filter((j) => j.kind === k).length)).join("")}</div><span class="grow"></span>${J.some(rdIsRoutine) ? `<span class="hx-fold"><button type="button" class="linkbtn" data-rdroutine="1" aria-pressed="${rdRoutine}">${esc(tr(rdRoutine ? "hx.fold" : "hx.unfold"))}</button>${why("hx.quietwhy")}</span>` : ""}</div>
+      ${!overviewLoaded ? hxWait(tr("rd.reading")) : list.length ? hxActivity(list, pager, PAGE) : `<p class="note">${tr("log.nojobs")}</p>`}</div>`;
   } else {
     const all = postsLog.filter((p) => p.network !== "all" && (!q || `${p.slug} ${reelName(p.slug)} ${p.network} ${p.status}`.toLowerCase().includes(q)));
     const n = (k) => all.filter((p) => rdPostKind(p) === k).length, sel = ["posted", "booked", "gone", "bad"].includes(logKind) ? logKind : "all";
     const list = rdPosts(all.filter((p) => sel === "all" || rdPostKind(p) === sel).sort((a, b) => (b.at || "").localeCompare(a.at || "")));
     body = `<div class="row">${search(tr("log.findpost"))}${postsLogIn ? `<div class="seg rd-pseg">${["all", "posted", "booked", "gone", "bad"].filter((k) => k === "all" || n(k)).map((k) => `<button class="${sel === k ? "on" : ""}" data-lkind="${k}" aria-pressed="${sel === k}">${k === "all" ? esc(tr("st.all")) : `<i class="k-${k}">${ico(RD_SIGN[k], "sm")}</i>${esc(tr("rd.p." + k))}`} <b>${vzN(k === "all" ? all.length : n(k))}</b></button>`).join("")}</div>` : ""}</div>
-      ${!postsLogIn && !postsFailed ? `<p class="rd-wait" role="status"><span class="spin"></span> ${esc(tr("rd.reading"))}</p><div class="rd-posts">${'<div class="skel rd-sk"></div>'.repeat(9)}</div>` : list.length ? `<ul class="rd-posts">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(rdPost).join("")}</ul>${pager(list.length)}` : `<p class="note">${tr(postsFailed ? "rd.failed" : "posting.none")}</p>`}`;
+      ${!postsLogIn && !postsFailed ? `<p class="rd-wait" role="status"><span class="spin"></span> ${esc(tr("rd.reading"))}</p><div class="rd-posts">${'<div class="skel rd-sk"></div>'.repeat(9)}</div>` : list.length ? `<ul class="rd-posts" style="--rh:${Math.max(80, Math.min(112, Math.floor((innerHeight - 290) / Math.ceil(PAGE / (innerWidth > 1000 ? 3 : innerWidth > 640 ? 2 : 1))) - 6))}px">${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map(rdPost).join("")}</ul>${pager(list.length)}` : `<p class="note">${tr(postsFailed ? "rd.failed" : "posting.none")}</p>`}`;
     if (postsLogIn && !all.length && !q) body = rdNone("l", "#/posting");
   }
   $("#home").innerHTML = `
@@ -459,9 +454,9 @@ function collectBody() {
           <button data-coldrop="0" ${collectBusy ? "disabled" : ""} data-kind="drop">${ico("x", "sm")}${tr("col.close")}</button></div>
         <p class="meta">${tr("col.received", { n: d.received || 0, b: bytes(d.bytes || 0) })}${d.received ? " · " + tr("col.where") : ""}</p>
         <p class="meta">${tr("col.wifi")}</p></div></div>`
-    : `<p>${tr("col.drophow")}</p><div class="row wrap"><label class="meta">${tr("col.for")} <select id="colHours">${[1, 3, 8].map((h) => `<option value="${h}" ${h === 3 ? "selected" : ""}>${tr("col.hours", { n: h })}</option>`).join("")}</select></label>
+    : `<div class="mw-drop"><span aria-hidden="true">${mwWay("db")}</span><div><b>${esc(tr("mw.drop"))}</b><div class="row wrap"><label class="meta">${tr("col.for")} <select id="colHours">${[1, 3, 8].map((h) => `<option value="${h}" ${h === 3 ? "selected" : ""}>${tr("col.hours", { n: h })}</option>`).join("")}</select></label>
         <button class="primary" data-coldrop="1" ${collectBusy ? "disabled" : ""} data-kind="bring">${ico("download", "sm")}${tr("col.open")}</button></div>
-        ${why("col.types", { t: (c.types || []).join(" ") })}`;
+        ${whyText(`${tr("col.drophow")} ${tr("col.types", { t: (c.types || []).join(" ") })}`)}</div></div>`;
   const form = !c ? "" : f?.url ? `<div class="colopen">${qrImg(f.url, tr("col.formqr"))}<div class="colbody">
         <p class="colurl" lang="en">${esc(f.url)}</p>
         <div class="row wrap"><button data-colcopy="${esc(f.url)}" data-kind="send">${ico("copy", "sm")}${tr("col.copylink")}</button><button data-colcopy="${esc(collectMsg(f.url))}" data-kind="send">${ico("copy", "sm")}${tr("col.copymsg")}</button>
@@ -501,7 +496,7 @@ function fpHtml() {
   const d = collect?.drop, n = d?.received || 0;
   if (collect?.error || !d?.open) return `<p class="bad" role="alert">${esc(collect?.error || tr("fp.wait"))}</p>`;
   return `<div class="fp"><div class="fp-qr">${qrImg(d.url, tr("col.qr"))}<span lang="en">${esc(d.url)}</span></div>
-    <div><ol><li>${esc(tr("fp.1"))}</li><li>${esc(tr("fp.2"))}</li><li>${esc(tr("fp.3"))}</li></ol>
+    <div><ol class="mw-fp">${[1, 2, 3].map((i) => `<li>${mwPhonePic(i)}<span>${esc(tr(`fp.${i}`))}</span></li>`).join("")}</ol>
     <p class="fp-n${n ? " on" : ""}" role="status">${ico(n ? "check" : "clock", "sm")} ${esc(n === 1 ? tr("fp.got1") : n ? tr("fp.got", { n }) : tr("fp.none"))}</p>
     <p class="meta">${esc(tr("fp.fire"))}</p></div></div>`;
 }

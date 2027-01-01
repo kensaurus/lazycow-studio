@@ -164,7 +164,7 @@ const vzCamIcon = (c) => (/dji|drone|mavic/i.test(`${c.family} ${c.camera}`) ? "
 function vzCams(list, more) {
   const max = Math.max(1, ...list.map((c) => c.videos)), by = [...list].sort((a, b) => b.videos - a.videos || b.photos - a.photos);
   return `<ul class="vz-cams">${by.map((c) => `<li><em>${ico(vzCamIcon(c))}</em><b>${esc(c.camera)}</b>${c.videos ? `<strong>${vzN(c.videos)} <small>${esc(tr("vz.cam.videos"))}</small></strong><i aria-hidden="true"><u style="width:${(100 * c.unused / max).toFixed(1)}%"></u><s style="width:${(100 * (c.videos - c.unused) / max).toFixed(1)}%"></s></i>` : ""}
-    <span>${[c.videos ? (c.unused ? tr("vz.cam.unused", { n: vzN(c.unused) }) : tr("vz.cam.none")) : "", c.photos ? tr("vz.cam.photos", { n: vzN(c.photos) }) : ""].filter(Boolean).map(esc).join(" · ")}</span><span>${esc(more(c))}</span></li>`).join("")}</ul>`;
+    <span>${[c.videos ? (c.unused ? tr("vz.cam.unused", { n: vzN(c.unused) }) : tr("vz.cam.none")) : "", c.photos ? tr("vz.cam.photos", { n: vzN(c.photos) }) : ""].filter(Boolean).map(esc).join(" · ")}</span><span title="${esc(more(c))}">${esc(more(c).split(" · ").pop())}</span></li>`).join("")}</ul>`;
 }
 const VZ_REJ = { repeat: "refresh", hook: "clock", start: "clock", clip: "film", words: "type", note: "chat" };
 /** Why videos were sent back, most first. */

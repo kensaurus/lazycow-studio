@@ -55,7 +55,7 @@ function ctSay(id) {
 }
 /** The number on a tab. A place that holds nothing shows a bare 0, so the ones that hold something stand out. */
 function ctPill(id) {
-  const p = ctPlace(id), wait = CT_WAITS[id]?.(p) || 0, n = wait || p.n;
+  const p = ctPlace(id), wait = CT_WAITS[id]?.(p) || 0, n = id === "comments" && p.open === 0 ? 0 : wait || p.n;  // a tab's number asks for you: ten answered comments do not
   return `<b class="ctn${wait ? " wait" : n ? "" : " none"}" data-ct="${id}" title="${esc(ctSay(id))}" ${n == null ? "hidden" : ""}>${n == null ? "" : ctNum(n)}</b>`;
 }
 function ctPaint() {
@@ -228,6 +228,7 @@ const channelEmptyHtml = () => stageHtml({ say: tr("ct.y.say"), sub: tr("ct.y.su
 const resultsEmptyHtml = () => stageHtml({ say: tr("ct.r.say"), sub: woPosted() && woByHand() ? tr("wo.res", { n: woPosted() }) : tr("re.hint"), cls: "drawn", act: woPosted() && woByHand() ? `<a class="btn rp-key" href="#/accounts" data-kind="bring">${ico("link")}${esc(tr("wo.hand.connect"))}</a>` : ctNextKey("learn"), art: art("line", `<svg viewBox="0 0 600 360" preserveAspectRatio="none"><path d="M48 317C120 300 150 270 210 252S330 214 384 169 480 120 540 79" pathLength="1"/></svg>${[[8, 88], [35, 70], [64, 47], [90, 22]].map(([x, y], i) => `<i style="--i:${i};--x:${x}%;--y:${y}%">${artPic(i)}</i>`).join("")}`) });
 /** People: nobody has written yet, or Bluesky is not connected, so nobody can be found. */
 function peopleEmptyHtml(kind, connect, again = "") {
+  if (connect === "name") return stageHtml({ say: tr("ct.c.name"), sub: tr("ct.c.mentions.why"), cls: "drawn t2", act: ctKey("#/keys/general", "type", tr("ct.c.name.go")), art: art("talk", ["q1", "q2", "q3"].map((q, i) => `<p style="--i:${i}">${esc(tr(`ct.c.${q}`))}</p>`).join("") + `<span>${roomCowHtml([])}</span>`) });
   return stageHtml({ say: tr(connect ? "ct.c.join" : `ct.c.${kind}`), sub: tr(connect ? `ct.c.${kind}.why` : `ct.c.${kind}.s`), cls: "drawn t2", act: (connect ? ctKey("#/accounts", "link", tr("ct.c.go")) : "") + again,
     art: art("talk", ["q1", "q2", "q3"].map((q, i) => `<p style="--i:${i}">${esc(tr(`ct.c.${q}`))}</p>`).join("") + `<span>${roomCowHtml([])}</span>`) });
 }
@@ -246,7 +247,7 @@ Object.assign(I18N.en, {
   "ct.w.say": "It all hangs on the first line.", "ct.w.sayline": "Say one thing at a time.", "ct.w.ex": "Nobody told us about the bread.", "ct.w.exline": "The oven goes on at four.", "ct.w.type": "Type a line and see it", "ct.w.en": "The same in English (optional)", "ct.w.keep": "Keep this line", "ct.w.said": "Your videos already say",
   "ct.w.same": "No two videos say the same.", "ct.w.sames": "Each headline is checked against all the others.",
   "ct.v.say": "Nothing to choose today.", "ct.v.sub": "When a booked video has a weak shot, a better cut waits here beside the old one.", "ct.p.say": "Your photos, ten ways.", "ct.y.say": "Your channel, from the inside.", "ct.y.sub": "Every upload with its views, playlists and dates.", "ct.r.say": "This is where it climbs.",
-  "ct.c.join": "Bluesky first.", "ct.c.go": "Connect Bluesky", "ct.c.mentions": "Nobody named you lately.", "ct.c.mentions.s": "Posts that name you show here, questions first.", "ct.c.mentions.why": "Then the posts that name you show here, questions first.", "ct.c.find": "Nobody to answer today.", "ct.c.find.s": "Fresh posts worth a reply show here. Try again later today.", "ct.c.find.why": "Then fresh posts worth a reply show here.",
+  "ct.c.name": "What should it look for?", "ct.c.name.go": "Give your name or website", "ct.c.join": "Bluesky first.", "ct.c.go": "Connect Bluesky", "ct.c.mentions": "Nobody named you lately.", "ct.c.mentions.s": "Posts that name you show here, questions first.", "ct.c.mentions.why": "Then the posts that name you show here, questions first.", "ct.c.find": "Nobody to answer today.", "ct.c.find.s": "Fresh posts worth a reply show here. Try again later today.", "ct.c.find.why": "Then fresh posts worth a reply show here.",
   "ct.c.q1": "Is it open on Sundays?", "ct.c.q2": "Best morning of the year.", "ct.c.q3": "Where is this?!",
 });
 Object.assign(I18N.ja, {
@@ -263,7 +264,7 @@ Object.assign(I18N.ja, {
   "ct.w.say": "最初の一行で決まる。", "ct.w.sayline": "一度に言うのは、ひとつだけ。", "ct.w.ex": "パンのことは、誰も教えてくれなかった。", "ct.w.exline": "オーブンは朝4時に火が入る。", "ct.w.type": "一行書くと、すぐ見えます", "ct.w.en": "英語でも（任意）", "ct.w.keep": "この文を使う", "ct.w.said": "動画ですでに使っている文",
   "ct.w.same": "同じことを言う動画はありません。", "ct.w.sames": "見出しは、ほかのすべての見出しと比べています。",
   "ct.v.say": "今日は選ぶものがありません。", "ct.v.sub": "予約済みの動画に弱い場面があると、作り直した版が元の版と並んでここに届きます。", "ct.p.say": "写真を、十通りに。", "ct.y.say": "チャンネルを、内側から。", "ct.y.sub": "投稿した動画の再生数、再生リスト、公開日。", "ct.r.say": "伸びていく様子がここに。",
-  "ct.c.join": "まずBlueskyをつなぐ。", "ct.c.go": "Blueskyをつなぐ", "ct.c.mentions": "最近の言及はありません。", "ct.c.mentions.s": "あなたの名前が出た投稿が、質問から順に並びます。", "ct.c.mentions.why": "あなたの名前が出た投稿が、質問から順にここに並びます。", "ct.c.find": "今日は返信する投稿がありません。", "ct.c.find.s": "返信する価値のある新しい投稿がここに出ます。あとでもう一度どうぞ。", "ct.c.find.why": "返信する価値のある新しい投稿がここに出ます。",
+  "ct.c.name": "何という名前で探しますか？", "ct.c.name.go": "名前かサイトを入れる", "ct.c.join": "まずBlueskyをつなぐ。", "ct.c.go": "Blueskyをつなぐ", "ct.c.mentions": "最近の言及はありません。", "ct.c.mentions.s": "あなたの名前が出た投稿が、質問から順に並びます。", "ct.c.mentions.why": "あなたの名前が出た投稿が、質問から順にここに並びます。", "ct.c.find": "今日は返信する投稿がありません。", "ct.c.find.s": "返信する価値のある新しい投稿がここに出ます。あとでもう一度どうぞ。", "ct.c.find.why": "返信する価値のある新しい投稿がここに出ます。",
   "ct.c.q1": "日曜日も開いていますか？", "ct.c.q2": "今年いちばんの朝でした。", "ct.c.q3": "これ、どこですか？！",
 });
 /** After every drawing: numbers that may be old are asked for again. */

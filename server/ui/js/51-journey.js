@@ -91,23 +91,15 @@ document.addEventListener("click", (e) => {
 const jnScenes = new Set();  // the cards whose scenes are open, kept while the page repaints
 document.addEventListener("toggle", (e) => { const k = e.target.dataset?.jfall; if (k) jnScenes[e.target.open ? "add" : "delete"](k); }, true);
 function jnFilmHtml(h) {
-  const days = runwayOf(h)?.days, d = days == null ? null : Math.round(days), all = h.shoot, shown = foot.shootAll ? all : all.slice(0, innerWidth > 1000 ? Math.max(8, 4 * Math.floor((innerHeight - 430) / 196)) : 8);
+  const days = runwayOf(h)?.days, d = days == null ? null : Math.round(days), all = h.shoot, shown = foot.shootAll ? all : all.slice(0, mwShots());
   const pic = (t) => overview.reels.filter((r) => r.theme === t.theme && r.hook).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
-  const cam = (t) => (/dji|drone|mavic/i.test(t.camera) ? "drone" : /iphone|phone|pixel|xiaomi|galaxy/i.test(t.camera) ? "phone" : "camera");
   const scenes = (t) => (t.shots?.length > 1 ? `<details class="jf-all" data-jfall="${esc(t.theme)}" ${jnScenes.has(t.theme) ? "open" : ""}><summary>${esc(tr("jn_f.all", { n: t.shots.length }))}</summary><ol>${t.shots.map((s, i) => `<li>${esc((lang === "ja" && t.shotsJa?.[i]) || s)}</li>`).join("")}</ol></details>` : "");
-  // The person's own picture first: a video made from this story, then a clip that is there. A drawing of the shot only while there is none.
-  const shows = (t, p) => (p || t.clip ? `<img src="${p ? `${thumb(p.hook, 240)}&v=${p.updated || 0}` : thumb(t.clip, 240)}" alt="" loading="lazy">`
-    : t.drawn && !t.left ? `${bxPic(t.drawn)}<em>${esc(tr("jn_f.drawn"))}</em>` : ico(THEME_ICON[t.theme] || "film"));
-  const card = (t) => { const p = pic(t), need = lang === "ja" && !t.needJa ? "" : mkNeed(t); return `<li class="jf-card">
-      <span class="jf-pic${!p && !t.clip && t.drawn && !t.left ? " drawn" : ""}" aria-hidden="true">${shows(t, p)}</span>
-      <span class="jf-txt"><b lang="${t.names ? lang : "ja"}">${esc(thName(t) || t.theme)}</b>${need ? `<span>${esc(need)}</span>` : ""}
-        <span class="jf-meta"><em class="${t.left ? "few" : "bad"}">${ico(t.left ? "film" : "alert", "sm")}${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span>${scenes(t)}</span></li>`; };
   const some = d == null && !h.reelsLeft ? (autoFaces ? h.withPeople?.fresh ?? h.fresh : h.fresh) || 0 : 0;  // a bare 0 with unused clips there was not true
   const wait = runwayOf(h)?.wait && postsFailed !== true;  // the bookings are still being read: no number that changes its mind
-  return `${woCanHtml(h)}${wait ? '<div class="jf-top"><div class="skel" style="height:64px;width:100%"></div></div>' : ""}<div class="jf-top" ${wait ? "hidden" : ""}><div class="jf-days${d != null && d < 21 ? " low" : d != null && d < 45 ? " mid" : ""}"><b>${d ?? (some || h.reelsLeft)}</b><span>${esc(some ? tr(some === 1 ? "t43_foot.clip1" : "t43_foot.clips", { n: some }).replace(/^\d+ |：?\d+本$/g, "") : tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
-      <span class="jf-gauge" ${d == null ? "hidden" : ""} role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div>
+  return `<div class="mw-ftop">${woCanHtml(h)}${wait ? '<div class="jf-top"><div class="skel" style="height:64px;width:100%"></div></div>' : ""}<div class="jf-top" ${wait ? "hidden" : ""}><div class="jf-days${d != null && d < 21 ? " low" : d != null && d < 45 ? " mid" : ""}"><b>${d ?? (some || h.reelsLeft)}</b><span>${esc(some ? tr(some === 1 ? "t43_foot.clip1" : "t43_foot.clips", { n: some }).replace(/^\d+ |：?\d+本$/g, "") : tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
+      <span class="jf-gauge" ${d == null ? "hidden" : ""} role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div></div>
     <h4 id="fhShoot" tabindex="-1">${esc(tr("jn_f.h"))} <span class="count">${all.length}</span>${why("jn_f.why")}</h4>
-    ${all.length ? `<ul class="jf-cards">${shown.map(card).join("")}</ul>${all.length > shown.length || foot.shootAll ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: all.length })}</button>` : ""}` : `<p class="okline">${ico("check", "sm")} ${esc(tr("fh.allgood"))}</p>`}`;
+    ${all.length ? `<ul class="mw-shots">${shown.map((t) => mwShot(t, pic(t), scenes(t))).join("")}${shown.length === all.length ? `<li class="mw-shot add"><a href="#/footage/sources">${ico("plus")}<b>${esc(tr("make.addfootage"))}</b></a></li>` : ""}</ul>${all.length > shown.length || (foot.shootAll && all.length > mwShots()) ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: all.length })}</button>` : ""}` : `<p class="okline">${ico("check", "sm")} ${esc(tr("fh.allgood"))}</p>`}`;
 }
 
 /* Post: one Filter button for the networks and the kinds, naming what is chosen; the two rows open under it. */
@@ -153,7 +145,7 @@ Object.assign(I18N.en, {
   "jn_p.making": "being made now", "jn_p.made": "made this week", "jn_p.wait": "wait for your yes", "jn_p.nowait": "Nothing waits for you", "jn_p.review": "Review them",
   "jn_p.booked": "posts booked", "jn_p.until": "Booked until {d}", "jn_p.views": "views this week",
   "jn_f.days": "days until the scenes nobody has seen run out", "jn_f.gauge": "Enough for {n} days at the pace of your bookings", "jn_f.month1": "1 month", "jn_f.month2": "2 months",
-  "jn_f.h": "Film these next", "jn_f.why": "Stories with the fewest scenes nobody has seen come first. The picture is from an earlier video of the same story.",
+  "jn_f.h": "Film these next", "jn_f.why": "Stories with the fewest scenes nobody has seen come first. The picture is the clip of yours that comes closest.",
   "jn_ai.map": "What AI does", "ft.connect": "Let Claude, Cursor or your own script use the studio",
   "jn_r.kind": "Which kind", "jn_post.filter": "Filter", 
 });
@@ -172,7 +164,7 @@ Object.assign(I18N.ja, {
   "jn_p.making": "本を制作中", "jn_p.made": "本を今週作成", "jn_p.wait": "本があなたのOK待ち", "jn_p.nowait": "確認待ちはありません", "jn_p.review": "確認する",
   "jn_p.booked": "件を予約済み", "jn_p.until": "{d}まで予約済み", "jn_p.views": "回再生（今週）",
   "jn_f.days": "日で、まだ見せていない場面がなくなります", "jn_f.gauge": "今の予約のペースで{n}日分", "jn_f.month1": "1か月", "jn_f.month2": "2か月",
-  "jn_f.h": "次に撮るもの", "jn_f.why": "まだ見せていない場面が少ない話から並びます。写真は、同じ話の前の動画のものです。",
+  "jn_f.h": "次に撮るもの", "jn_f.why": "まだ見せていない場面が少ない話から並びます。写真は、手元の素材のなかで一番近いものです。",
   "jn_ai.map": "AIの役割", "ft.connect": "Claude・Cursor・自分のスクリプトからスタジオを使う",
   "jn_r.kind": "種類", "jn_post.filter": "しぼり込み", 
 });
