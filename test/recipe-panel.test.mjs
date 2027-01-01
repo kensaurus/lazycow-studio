@@ -73,9 +73,10 @@ test("Stop bookings opened for one network ticks only that one and leaves Plan p
 test("what the automatic plan could not book is said for this project's reels only, and footage only where there is some", () => {
   const env = { overview: { reels: [{ slug: "cafe-1" }] }, autoView: { runs: { plan: { refused: [{ slug: "cafe-1", network: "x" }, { slug: "another-projects", network: "line-oa" }] } } } };
   assert.deepEqual(run(env, line("planRefused"), "planRefused")().map((x) => x.slug), ["cafe-1"]);
-  const left = (h) => run({ foot: { h }, tr }, fn("footLeftWords"), "footLeftWords")();
+  const left = (h) => run({ foot: { h }, tr, autoFaces: false }, fn("footLeftWords"), "footLeftWords")();
   assert.equal(left({ clips: 0, reelsLeft: 0 }), "", "an empty studio has not run out of anything");
   assert.match(left({ clips: 9, reelsLeft: 0 }), /t43_foot\.none/);
+  assert.match(left({ clips: 9, reelsLeft: 0, fresh: 3 }), /t43_foot\.clips/, "three unused clips are not none");
 });
 
 test("the footage runway does not say nothing is booked before the posting log is in", () => {

@@ -385,7 +385,7 @@ def theme_list() -> dict:
 load_themes()
 
 JUNK_MAX = 0.4  # skip clips whose worst keyframe is filler (weeds close-up 0.985; good scenes < 0.1)
-MIN_CLIP = min(RHYTHM) + 0.8  # 1.8 s: the shortest shot Make reels cuts, with the 0.8 s it keeps spare on a video
+MIN_CLIP = min(RHYTHM) + 0.8  # 2.3 s: the shortest shot Make reels cuts, with the 0.8 s it keeps spare on a video
 
 
 def can_use(p: dict, allow_faces: bool = False) -> bool:
@@ -395,22 +395,34 @@ def can_use(p: dict, allow_faces: bool = False) -> bool:
     return not why_not(p, allow_faces)
 
 
-def why_not(p: dict, allow_faces: bool = False, picked: bool = False) -> str:
-    """Why a reel may not show this row, in words for the person who asked; "" when it may. picked: somebody chose this
-    very file, so the filler guess does not count (30 Dec 2026: it gave a snow blower at work 0.85) and a video may be short."""
+OUT_WORDS = {"aside": "was set aside. Take it back in Footage first",
+             "place": "was filmed somewhere else, or nobody has said where yet. Answer that in Footage",
+             "people": "has people in it (people: true allows them)", "filler": "looks like filler", "short": "is too short",
+             "kind": "is not a photo or a video"}
+
+
+def out_code(p: dict, allow_faces: bool = False, picked: bool = False) -> str:
+    """Why a reel may not show this row, as one word (OUT_WORDS); "" when it may. Footage counts them, so the page can say
+    what is left out and why (1 Jan 2027: 28 of 36 clips were, and it only said "0 reels left")."""
     from studio.library import PERSON_MAX
 
     if p.get("vetoed"):
-        return "was set aside. Take it back in Footage first"
+        return "aside"
     if not str(p.get("place") or "").startswith("ranch"):
-        return "was filmed somewhere else, or nobody has said where yet. Answer that in Footage"
+        return "place"
     if not allow_faces and (p.get("faces") or (p.get("person") or 0) >= PERSON_MAX or "people" in (p.get("top") or [])):
-        return "has people in it (people: true allows them)"
+        return "people"
     if not picked and (p.get("junk") or 0) >= JUNK_MAX:
-        return "looks like filler"
+        return "filler"
     if p.get("kind") == "video":
-        return "" if (p.get("duration") or 0) >= (0.5 if picked else MIN_CLIP) else "is too short"
-    return "" if p.get("kind") == "photo" else "is not a photo or a video"
+        return "" if (p.get("duration") or 0) >= (0.5 if picked else MIN_CLIP) else "short"
+    return "" if p.get("kind") == "photo" else "kind"
+
+
+def why_not(p: dict, allow_faces: bool = False, picked: bool = False) -> str:
+    """Why a reel may not show this row, in words for the person who asked; "" when it may. picked: somebody chose this
+    very file, so the filler guess does not count (30 Dec 2026: it gave a snow blower at work 0.85) and a video may be short."""
+    return OUT_WORDS.get(out_code(p, allow_faces, picked), "")
 
 
 def _cos(a: np.ndarray, b: np.ndarray) -> float:
@@ -757,6 +769,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         pool.sort(key=lambda p: -rank(p))
         eligible: list[tuple[float, dict]] = []
         capped = []
+        brief = []
         for cand in pool:
             if cand["file"].lower() in used_names:
                 continue
@@ -774,6 +787,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             if is_photo and photo_full(photos):
                 continue
             if cand["kind"] == "video" and (cand["duration"] or 0) < (shot_range[0] if walk else sec) + 0.8:
+                brief.append(cand)
                 continue  # a site walk takes a clip that holds its shortest long shot, and cuts it to what the clip holds
             emb = emb_rows.get(cand["id"])
             if emb is not None and any(_cos(emb, e) > 0.93 for e in embs):
@@ -789,6 +803,14 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
                         and (c["kind"] != "video" or (c["duration"] or 0) >= sec + 0.8)][:DRAW_K]
             if strict_cap and eligible:
                 eligible, worn = [], True  # the automatic loop never makes a reel that needs a capped clip
+        if not eligible and not worn and not walk:
+            # Nothing long enough for this shot: a shorter clip, shown for as long as it lasts, beats no video at all. A
+            # phone's clips of two and a half seconds left the long shots empty, and the reel was refused (1 Jan 2027).
+            hold = {id(c): math.floor(((c["duration"] or 0) - 0.8) * 2) / 2 for c in brief}
+            eligible = [(rank(c), c) for c in brief if hold[id(c)] >= 1.0
+                        and not ((e := emb_rows.get(c["id"])) is not None and any(_cos(e, o) > 0.93 for o in embs))][:DRAW_K]
+            if eligible:
+                sec = min(sec, *(hold[id(c)] for _s, c in eligible))
         eligible.sort(key=lambda x: -x[0])
         step = {"slot": n, "prompt": slot, "pool": len(pool), **({"day": day} if day else {}), **({"worn": True} if worn else {}), "candidates": [
             {"file": c["file"], "match": c.get("match"), "score": round(s, 4), "usedIn": len(c["usedIn"]), "kind": c["kind"],

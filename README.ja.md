@@ -15,7 +15,7 @@
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-4d6b45?style=for-the-badge" width="240" alt="Lazycow をダウンロード"></a>
 
-Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です。ダウンロードして、展開して、ダブルクリック。
+Windows 10・11、Apple のチップ（M1以降）の Mac、Linux。コードは不要です。ダウンロードして、展開して、開くだけ。パソコンで動きます。スマホ、タブレット、Chromebook では動きません。今スマホで見ているときは、このページを自分に送ってください。
 
 小さなホテル、ゲストハウス、カフェ、お店、クリエイターの方に · [English](README.md)
 
@@ -84,9 +84,9 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 
 1. [Lazycow をダウンロード](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip)して、ずっと置いておく場所に展開します。このフォルダがLazycowの本体です。
 2. **Start Lazycow** をダブルクリックします。
-   - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。Windowsがまだ、このファイルを知らないためです。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。
-   - Mac の初回は、**Start Lazycow.command** を一度開いてから、「システム設定 › プライバシーとセキュリティ › このまま開く」。
-   - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
+   - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。Windowsがまだ、このファイルを知らないためです。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。 「実行」が出ないときは、知っているアプリだけを開く設定になっています（学校や会社のパソコンに多い設定です）。今は別のパソコンをお使いください。
+   - Mac の初回は、**Start Lazycow.command** を開くと Mac が止めます。「完了」を押し（「ゴミ箱に入れる」ではありません）、1時間以内に「システム設定 › プライバシーとセキュリティ」を下まで進めて「このまま開く」を押します。Mac のパスワードを入力します。
+   - Linux は、**Start Lazycow.sh** を右クリックして「プログラムとして実行」を選びます（ターミナルなら `bash "Start Lazycow.sh"`）。
 3. **はじめる** を押して、あとは待つだけです。質問はありません。必要なものをダウンロードし（約1.3GB、10〜30分）、終わるとスタジオが開きます。
    - Mac と Linux では、文字だけの画面が開きます。そのままで大丈夫です。質問には Enter を押してください。
 4. まっさらな画面が、何をしているかを聞きます。ひとこと答えると、[スタジオが建っていきます](#ひとことで設定が終わる)。飛ばすときは **あとで** を押します。

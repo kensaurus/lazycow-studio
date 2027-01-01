@@ -271,16 +271,18 @@ function renderPosting() {
     filter = jnFilter(postNetBar(sent), vxPostBar(onNet));
     body = list.length ? shSentHtml(list) : stageHtml({ say: tr("posting.norecent"), sub: tr("posting.norecenthint") });
   }
+  const asking = autoView === null && autoLoading;  // not known yet who posts: no key that may be the wrong one
+  const hand = woByHand();  // nobody to book for: the videos and their two ways out, no "Fill the days"
   const empty = trayPool().length ? rwNow().soon.length : 0;  // the empty days of the next two weeks, said on the key that fills them
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="grow"></span>
       ${upcoming.length || CAL ? `<button id="calOpen" data-kind="open">${ico("cal", "sm")}${esc(tr("cal.open"))}</button>` : ""}
       ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}" data-kind="drop">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
-      ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${esc(empty === 1 ? tr("rw.fill1") : empty ? tr("rw.fill", { n: empty }) : tr("plan.open"))}</button>`
+      ${hand || asking ? "" : counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${esc(empty === 1 ? tr("rw.fill1") : empty ? tr("rw.fill", { n: empty }) : tr("plan.open"))}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}
-    <div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}${p30Health()}</div>
-    ${postTab === "schedule" ? byRowHtml() + rwRowHtml() : ""}${body}
+    ${hand ? woHandHtml() : ""}<div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}${p30Health()}</div>
+    ${postTab === "schedule" ? byRowHtml() + (hand || asking ? "" : rwRowHtml()) : ""}${body}
     ${planner ? plannerHtml() : ""}${RW ? rwHtml() : ""}${BY.open ? byHtml() : ""}${stp ? stopHtml() : ""}${CAL ? calBoxHtml() : ""}`;
   rwAfter();
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }

@@ -15,7 +15,7 @@ Good to know:
 - **Nothing goes out without your yes.**
 - **Your videos stay on your computer.** Lazycow looks at them. It never moves, changes or deletes them.
 - **It is free.** It asks for no card and no account. (A company with more than three people needs a [licence for one part of it](https://www.remotion.dev/docs/license).)
-- **You need a computer** with Windows 10 or 11, or a Mac with an Apple chip (M1 or newer), 6 GB of memory and 9 GB of free disk. The setup checks this first. A phone alone is not enough.
+- **You need a computer** with Windows 10 or 11, or a Mac with an Apple chip (M1 or newer), 6 GB of memory and 9 GB of free disk. The setup checks this first. A phone, a tablet or a Chromebook is not enough.
 
 ## 1. Put it on your computer
 
@@ -25,8 +25,8 @@ Good to know:
 
 [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip), unpack it, and open **Start Lazycow**. Your computer may warn you, because it does not know Lazycow yet:
 
-- **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
-- **Mac** stops it the first time. Open **System Settings › Privacy & Security**, and press **Open Anyway**.
+- **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**. No **Run anyway** there? This Windows opens only programs it already knows, often at a school or a company. Use another computer for now.
+- **Mac**: The first time, macOS stops it: press **Done** (not Move to Trash). Within an hour, open **System Settings › Privacy & Security**, scroll down and press **Open Anyway**. It asks for your Mac's password.
 
 Press **Set it up**. It works for 10 to 30 minutes, the first time only, and asks nothing. You can use your computer meanwhile. On a Mac, a window full of writing opens. That is normal. If it asks something, press the return key.
 
@@ -121,6 +121,8 @@ What should you film? **Footage › What to film** has a list. Short is good: ho
 - **There is a red or yellow button at the top.** Press it. Each line says what happened, and has one button to put it right.
 - **You closed everything.** Open **Lazycow Studio** on your desktop. Nothing is lost.
 - **It will not open.** Open **Start Lazycow** again. It is in the folder you unpacked. It carries on where it stopped.
+- **How do I close it?** Closing its window is not enough: it goes on in the background, so booked posts go out. Press **⋯** at the top right, then **Close Lazycow completely**.
+- **How do I update it?** Press **⋯**, then **Update Lazycow**. Your videos and settings stay.
 - **Videos are planned, and you want to stop them.** Open **Post** and press **Stop bookings**. Choose the day from which nothing goes out.
 - **It is still not right.** Open **Settings › General › About and usage**, press **Copy the report**, and paste it into [a new question](https://github.com/kensaurus/lazycow-studio/issues). There are no names, files or accounts in it. That page asks you to sign in to GitHub, which is free. Or send the report to whoever helps you with your computer.
 

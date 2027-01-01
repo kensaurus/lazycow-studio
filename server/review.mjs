@@ -87,6 +87,7 @@ import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
 import { apiHtml, apiIndex, wantsHtml } from "./api-page.mjs";
 import { sampleMaker } from "./sample.mjs";
+import { canUpdate, openUpdate } from "../scripts/self-update.mjs";
 import { KEPT as QUEUE_KINDS, freeName, holdsLine, openingView, sameName, timeToOpen } from "./opening.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf, inUseBy } from "./contents.mjs";
@@ -106,7 +107,7 @@ import { assemblePage, linkedPage, packed, pageFile, pageFiles, withNets, withRe
 import { CALENDAR_RX, createCalendar } from "./calendar.mjs";
 import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns, spareCount } from "./py.mjs";
-import { firstStartRead, musicLater, waitsForMusic } from "./first-start.mjs";
+import { firstStartRead, musicLater, shareMusic, waitsForMusic } from "./first-start.mjs";
 import { keepPrevious, previousOf } from "./previous.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
@@ -610,6 +611,7 @@ function createWorkspace(b, fill, { back } = {}) {
     try { Object.assign(entry, fill(data, source)); }
     catch (err) { try { rmSync(data, { recursive: true, force: true }); } catch { /* a file is held: it stays, off the list */ } throw err; }
   }
+  try { shareMusic(DATA, data); } catch (e) { console.error(`[music] the new project starts without: ${e.message}`); }
   w.list.push(entry);
   writeWorkspaces(w);
   return entry;
@@ -2159,6 +2161,7 @@ const MUSIC = musicLater(DATA);
 const musicCount = () => { try { return readdirSync(join(DATA, "audio", "music")).filter((f) => /\.(mp3|ogg|oga|wav|flac|m4a)$/i.test(f)).length; } catch { return 0; } };
 if (!QUIET && MUSIC.due()) setTimeout(() => {
   const job = startTask("music", "music", ["audio", "--seed"], (j) => {
+    if (j.cancelled) return;  // put aside for something a person pressed: the note stays, the next start fetches the rest
     if (musicCount()) MUSIC.done();
     else { j.label = "no music came: tried again at the next start"; broadcast("job", j, true); }
     pump(); saveQueue();
@@ -2720,6 +2723,7 @@ function healthView() {
   return {
     ok: true, build: BUILD, current, stale: current !== BUILD || (!LIVE_PAGE && pageNow !== PAGE_BUILD), pageBuild: LIVE_PAGE ? pageNow : PAGE_BUILD, version, started: new Date(STARTED).toISOString(), restartPending,
     project: ACTIVE_WS?.id || "main",  // a page left open while another window switched project reloads
+    canUpdate: canUpdate(ROOT),  // "Update Lazycow" is offered only where the double-click setup put the studio
     pinned: PINNED,  // a studio started for one project (STUDIO_PROJECT): the main studio offers "Open its studio" for it
     queue: { running: running ? running.slug : null, queued: queue.length },
     machine: { threads: facts.threads, cpu: facts.cpuModel, ramGb: Math.round(facts.ramGb), platform: facts.platform },
@@ -2752,12 +2756,24 @@ function restartSelf() {
   } catch (e) { console.error(`[restart] server.log: ${e.code || e.message}; the new server starts without it`); }
   const child = spawn(process.execPath, [SELF], { cwd: ROOT, env: SHELL_ENV, detached: true, stdio: ["ignore", fd, fd], windowsHide: true });
   child.unref();
+  leave();
+}
+/** The end of this process: everything it started ends with it. */
+function leave() {
   helper.stop();
   server.close();
   doorSwitch(false);
   for (const res of streams) res.end();
   // The tabs the helper opened in your Chrome close with it (never your own tabs); at most 2 s, then exit regardless.
   Promise.race([closeHelper().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]).finally(() => setTimeout(() => process.exit(0), 300));
+}
+
+/** The free music is fetched again at the next start of this project, so it never holds up a person: "1 job is still running (music)"
+    was the answer to the first press of a newcomer, for up to five minutes. */
+function dropMusic() {
+  const j = jobs.get("music");
+  if (j?.status !== "running") return;
+  MUSIC.leave(); j.cancelled = true; j.status = "cancelled"; j.ended = Date.now(); killTree(j.child);
 }
 
 /* ---------- helpers ---------- */
@@ -3101,7 +3117,7 @@ const ROUTES = [
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, manifestOf, reviewRows, send, allowed, body, shareLink }),
   workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump, createWorkspace,
-    forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
+    forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, dropMusic, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, askWorker, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload, diskGuard }),
   pullsRoutes({ ask, send, body }),
   tricksRoutes({ ask, askWorker, send, body }),
@@ -3247,6 +3263,7 @@ async function answer(req, res) {
     }
     if (req.method === "POST" && url.pathname === "/api/restart") {
       const b = await body(req);
+      dropMusic();
       // Every child dies with this process's pipes: an upload or footage import is never cut off, and a
       // render only with force (it is stopped first, so no orphan writes into a reel the new server re-renders).
       const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
@@ -3262,6 +3279,32 @@ async function answer(req, res) {
       for (const j of busy) { j.cancelled = true; killTree(j.child); }
       send(res, 200, { restarting: true, from: BUILD });
       return restartSelf();
+    }
+    /* Update Lazycow: a window of its own runs the same command as `npx lazycow@latest update` (scripts/self-update.mjs). */
+    if (req.method === "POST" && url.pathname === "/api/update") {
+      if (req.door) return send(res, 403, { error: "Update Lazycow on the computer it runs on.", code: "here_only" });
+      if (!canUpdate(ROOT)) return send(res, 409, { error: "This studio was not installed with Start Lazycow, so it cannot update itself. From a git clone: git pull && npm ci.", code: "not_installed" });
+      dropMusic();
+      const at = [...jobs.values()].find((j) => j.status === "queued" || j.status === "running");
+      if (at) return send(res, 409, { error: `${at.label || at.slug} is still being made. Update when it is ready.`, code: "busy" });
+      openUpdate();
+      return send(res, 200, { updating: true });
+    }
+    /* Close the studio completely (1 Jan 2027). It runs without a window, so a person who closed every window could not update, move or
+       delete it: "Close the studio first", with nothing to close. Work that must not be cut off is named and refused, as for a restart. */
+    if (req.method === "POST" && url.pathname === "/api/stop") {
+      // From a phone it could be closed, and never opened again from there.
+      if (req.door) return send(res, 403, { error: "Close Lazycow on the computer it runs on.", code: "here_only" });
+      // Another copy that is being opened asks this too: it never closes a studio that runs from a git clone.
+      dropMusic();
+      if ((await body(req)).by === "start" && existsSync(join(ROOT, ".git"))) return send(res, 409, { error: "This studio runs from a git clone. Close it where you started it.", code: "clone" });
+      const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
+      const other = busy.find((j) => !["build", "remix"].includes(j.kind) && j.slug !== "helper-perf");
+      if (other) return send(res, 409, { error: `${other.slug} is busy (${other.kind}: ${other.label}). Close the studio when it finishes.`, code: "busy" });
+      keepQueue();
+      for (const j of busy) { j.cancelled = true; killTree(j.child); }
+      send(res, 200, { stopping: true });
+      return leave();
     }
     if (req.method === "POST" && url.pathname === "/api/job/cancel") {
       const b = await body(req);

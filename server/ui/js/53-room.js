@@ -41,7 +41,8 @@ function roomSay() {
   // The number is the red key's own (27 Dec 2026: "One thing has stopped" stood beside a 3), and the first of them is named.
   if (red) return [tr(live.length === 1 ? "rp.stop1" : "rp.stop", { n: live.length }), `<button type="button" class="btn rp-key" data-probopen="1" data-kind="open">${ico("alert")}${esc(tr("rp.look"))}</button>`, live[0].text];
   // Days with no post while approved videos lie ready: asked before what makes itself (30 Dec 2026: "why aren't they posted or scheduled?").
-  const bare = postsLogIn ? rwNow().soon.filter((d) => Date.parse(d) - Date.parse(rwToday()) < 7 * 864e5) : [];
+  // Somebody who posts by hand books nothing, so an empty day is no gap to them (1 Jan 2027).
+  const bare = postsLogIn && !woByHand() ? rwNow().soon.filter((d) => Date.parse(d) - Date.parse(rwToday()) < 7 * 864e5) : [];
   if (bare.length && trayPool().length) return [bare.length === 1 ? tr("rw.today1", { d: rwName(bare[0]) }) : tr("rw.next7", { n: bare.length }), `<button type="button" class="btn rp-key" data-wnplan="1" data-kind="send">${ico("cal")}${esc(tr("plan.open"))}</button>`];
   if (making) return [tr(making === 1 ? "rp.making1" : "rp.making", { n: making }), go("#/making", "clapper", "rp.watch", "open")];
   if (next) return [tr(live.length ? "rp.booked" : "rp.quiet"), `<button type="button" class="btn rp-key" data-jnnew="1" data-kind="make">${ico("plus")}${esc(tr("rp.new"))}</button>`];

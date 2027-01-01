@@ -33,7 +33,7 @@
   [x] 6 GB of memory (12 GB is happier)
   [x] 9 GB of free disk space (26 GB is happier)
   [x] An internet connection for the first setup (about 1.3 GB)
-  [x] Google Chrome or Microsoft Edge
+  [x] Any web browser                    (Chrome or Edge is happiest)
   [ ] A floppy drive                     (NOT required. Phew.)
   [ ] A serial number                    (NOT required. See STEP 7.)
 
@@ -43,13 +43,15 @@
 ---------------------------------------------------------------------
 
   STEP 1.  Unzip this whole folder somewhere you will keep it,
-           for example  Documents\Lazycow Studio .
+           for example  C:\Lazycow  (not inside OneDrive).
            (Right-click the .zip > "Extract All...". Do not run it
            from inside the zip; it gets confused, like we all do.)
 
   STEP 2.  Double-click   Start Lazycow
-           (On a Mac, the first time: open "Start Lazycow.command" once,
-           then System Settings > Privacy & Security > Open Anyway.)
+           (On a Mac: open "Start Lazycow.command", press Done when the
+           Mac stops it, then within an hour: System Settings >
+           Privacy & Security, scroll down, Open Anyway.
+           On Linux: right-click "Start Lazycow.sh", Run as a Program.)
 
   STEP 3.  Windows may say "Windows protected your PC".
            Click  "More info"  then  "Run anyway".

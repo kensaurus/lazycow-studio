@@ -16,7 +16,8 @@ function homeStoriesHtml() {
     // The first four kinds of business, then the first story for any kind of place (BL-145: "Any place", the story a
     // place that is none of those starts from).
     const all = typeof mkStarterStories === "function" ? (mkStarterStories() || []).filter((s) => s?.id && s?.title) : [];
-    list = all.filter((s) => !s.any).slice(0, 4).concat(all.filter((s) => s.any).slice(0, 1));
+    const fresh = [...all.filter((s) => !woUsed(s.id)), ...all.filter((s) => woUsed(s.id))];  // what has a video already comes last
+    list = fresh.filter((s) => !s.any).slice(0, 4).concat(fresh.filter((s) => s.any).slice(0, 1));
   } catch { list = []; }
   if (!list.length) return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}"><p><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.st.pick"))} ›</a><span class="meta">${esc(tr("hm.st.hint"))}</span></p></section>`;
   return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">
@@ -97,7 +98,8 @@ function renderHomePage() {
   if (cmView === null) { cmView = undefined; loadComments(); }  // somebody waiting for an answer is one of the things that need you
   loadToday(); loadFootHealth(); if (!board.at) loadJobs();
   // On the way to the first reel: that one card, and nothing about filming more or an empty posting list (37-first-reel.js).
-  const fj = fjState();
+  const fj = fjState(); facesLoad();
+  if ((fjMore || fjFew) && (!fj || fj.at === "ok")) { mkFitLoad(); $("#home").innerHTML = head + fjHtml({ at: "pick", more: overview.reels.some((r) => !r.house) }); fjPickPics(); return; }
   if (fj && fj.at !== "ok") { $("#home").innerHTML = head + fjHtml(fj); if (fj.at === "pick") fjPickPics(); return; }
   const steps = homeSteps(), foot = steps.find((s) => s.id === "footage")?.ok, isNew = (foot || !suMade()) && steps.slice(0, -1).some((s) => !s.ok);  // all but the last (booking / YouTube) done = returning
   // No footage and no video yet: the one box (BL-131); the header chip counts the steps. App videos need no footage.
@@ -114,9 +116,9 @@ function renderHomePage() {
   // of the project's own yet, the one next step on top.
   const first = steps.some((s) => s.id === "reel") && !overview.reels.some((r) => !r.house);
   $("#home").innerHTML = isNew
-    ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}${shHtml()}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
-    : `${head}${fjHtml(fj)}${shHtml()}${fwTodayHtml(needBox, nextBox)}`;
-  if (first) fjPickPics();
+    ? `${head}${first ? fjHtml({ at: "pick" }) : `${woMakingHtml()}${fjHtml(fj)}${shHtml()}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
+    : `${head}${woMakingHtml()}${fjHtml(fj)}${shHtml()}${fwTodayHtml(needBox, nextBox)}`;
+  if (first) { fjPickPics(); mkFitLoad(); }
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------

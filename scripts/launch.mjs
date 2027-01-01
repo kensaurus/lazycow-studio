@@ -10,7 +10,7 @@
  * USAGE: node scripts/launch.mjs   (exit 0 when it is running, 1 when it did not answer within a minute)
  */
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,6 +32,51 @@ export const HOME = process.env.STUDIO_HOME || fromEnvFile("STUDIO_HOME") || joi
 
 export async function up(port = PORT) {
   try { return (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
+}
+
+/**
+ * Who answers on this port: "studio", "nobody", "other" (a program that is surely not the studio) or "silent" (it took the call and
+ * says nothing: it may be a studio hard at work, so it is never taken for somebody else).
+ * @returns {Promise<"studio" | "nobody" | "other" | "silent">}
+ */
+export async function holder(port = PORT, wait = 3000) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(wait) });
+    const j = await r.json().catch(() => null);
+    return j && typeof j.ok === "boolean" ? "studio" : "other";
+  } catch (e) {
+    const err = /** @type {any} */ (e);
+    if (err?.name === "TimeoutError" || err?.name === "AbortError") return "silent";
+    return err?.cause?.code === "ECONNREFUSED" ? "nobody" : "other";
+  }
+}
+
+/** Asks the studio on this port to close. True when nobody answers there any more; false when it is at work, or too old to know how. */
+export async function stopStudio(port = PORT) {
+  const at = `http://127.0.0.1:${port}`;
+  try {
+    const r = await fetch(`${at}/api/stop`, { method: "POST", headers: { "content-type": "application/json", origin: at, ...(TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}) }, body: '{"by":"start"}', signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return false;
+  } catch { return (await holder(port)) === "nobody"; }
+  for (let i = 0; i < 40; i++) { if ((await holder(port, 1000)) === "nobody") return true; await new Promise((ok) => setTimeout(ok, 250)); }
+  return false;
+}
+
+/** The version of the studio on this port, or "" (none, or it tells it only to its own people). */
+export async function versionAt(port = PORT) {
+  try { return (await (await fetch(`http://127.0.0.1:${port}/api/health`, { headers: TOKEN ? { authorization: `Bearer ${TOKEN}` } : {}, signal: AbortSignal.timeout(3000) })).json()).version || ""; } catch { return ""; }
+}
+
+/** The next port nobody uses, written into .env so that the studio, its shortcuts and the AI apps find it there next time. */
+export async function movePort(from = PORT, file = join(ownDir(ROOT), ".env")) {
+  let port = from;
+  do port += 10; while (port < from + 200 && (await holder(port)) !== "nobody");
+  let text = "";
+  try { text = readFileSync(file, "utf8"); } catch { /* no settings yet */ }
+  const line = `STUDIO_PORT=${port}`;
+  writeFileSync(file, /^STUDIO_PORT=.*$/m.test(text) ? text.replace(/^STUDIO_PORT=.*$/m, line) : `${text}${text && !text.endsWith("\n") ? "\n" : ""}${line}\n`);
+  process.env.STUDIO_PORT = String(port);
+  return port;
 }
 
 /** Start the server detached; its output goes to <home>/server.log. Returns the log's path. */

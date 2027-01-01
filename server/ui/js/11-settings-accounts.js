@@ -439,7 +439,7 @@ function ytGoogleCard() {
       <ol class="idealist"><li>${tr("ytg.s1")} <a href="https://console.cloud.google.com/projectselector2/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
         <li>${tr("ytg.s2")} <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
         <li>${tr("ytg.s3")} <a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
-        <li>${tr("ytg.s4")}</li></ol>
+        <li>${tr("ytg.s4")}</li><li>${tr("wo.yt.s5")}</li></ol>
       <label class="row"><input type="file" accept=".json,application/json" data-ytapp="1"><span class="meta">${tr("ytg.pick")}</span></label>
       ${a.set && a.source === "file" ? `<button type="button" class="linkish" data-ytforget="1" data-kind="drop">${ico("x", "sm")}${tr("ytg.forget")}</button>` : ""}</details>
     ${a.set ? `<div class="row wrap">${a.source === "studio" ? `<span class="meta">${ico("check", "sm")} ${tr("ytg.fromstudio")}</span>`
@@ -972,7 +972,7 @@ function drawAccounts() {
         <label><span class="meta">${tr("acc.bsky.handle")}</span><input name="handle" autocomplete="username" spellcheck="false" placeholder="name.bsky.social" value="${esc(signDraft[id] ?? (c.account || "").replace(/^@/, ""))}"></label>
         ${errBox(signErr[id])}
         <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.bsky.signin")}</button>${why("acc.bsky.note")}</form>`;
-    if (!c.signin.ready) return `<div class="fbsetup"><b>${tr("acc.fb.setup")}</b><p class="meta">${tr("acc.fb.setupnote")}</p>${fbSetup(id, c)}</div>`;
+    if (!c.signin.ready) return `<div class="fbsetup"><b>${tr("acc.fb.setup")}</b><p class="meta">${tr("acc.fb.setupnote")}</p>${woFbSteps()}${fbSetup(id, c)}</div>`;
     return `<form class="accform signform" data-signin="${esc(id)}">${errBox(signErr[id])}
         <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.fb.connect")}</button>${why("acc.fb.note")}</form>
       <details class="accother" ${signErr[id + ":setup"] ? "open" : ""}><summary class="meta">${tr("acc.fb.change")}</summary>${fbSetup(id, c)}</details>`;
@@ -1098,7 +1098,7 @@ function drawAccounts() {
 </div>`;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}<span class="grow"></span>${ws ? `<button class="wschip" data-wsopen="1" style="--ws:${esc(ws.color)}"><span class="wsdot"></span>${esc(ws.name)}${ico("chev-r", "sm")}</button>` : ""}</div>
     ${none ? `<p class="meta accintro">${tr("acc.nonenote")}</p>` : `<div class="acctop">${sum}${netCheckHtml(by("todo"), nets.filter((n) => st[n].group !== "off"))}</div>`}
-    ${accMapHtml(nets.filter((n) => st[n].group !== "off"), st, { viaChrome, chromeOn, ws })}
+    ${todo.length && !suNets().signed ? woEasyHtml() : ""}${accMapHtml(nets.filter((n) => st[n].group !== "off"), st, { viaChrome, chromeOn, ws })}
     ${todo.length ? `<section class="accsec"><h2>${ico("alert", "sm")}${tr("acc.g.todo")}<span class="count">${todo.length}</span> ${why("acc.g.todonote")}</h2>
       ${helperTodo.length && helperView?.browser?.mode === "extension" && helperView.browser.connected && !helperView.browser.pending && !waitChrome.length
         // Connected: a status line, not a box among the steps (it has nothing to press).

@@ -11,12 +11,12 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
-import { firstStartRead, musicLater, waitsForMusic } from "../server/first-start.mjs";
+import { firstStartRead, musicLater, shareMusic, waitsForMusic } from "../server/first-start.mjs";
 import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -231,7 +231,7 @@ test("BL-145: Home shows an Any place card after Cafe, Guesthouse, Campsite and 
   assert.ok(any.length >= 1 && any[0].id === "day-here", "the first Any place story is the fallback");
   assert.deepEqual(stories.filter((s) => !s.any).slice(0, 4).map((s) => s.id), ["cafe", "guesthouse", "campsite", "shop"]);
   const list = stories.map((s) => ({ id: s.id, title: s.kind.en, any: !!s.any }));
-  const env = { tr: (k) => k, esc, ico: () => "", mkStarterStories: () => list };
+  const env = { tr: (k) => k, esc, ico: () => "", mkStarterStories: () => list, woUsed: () => false };
   const row = make(Object.keys(env), env, body("homeStoriesHtml"), "homeStoriesHtml")();
   assert.deepEqual([...row.matchAll(/data-starter="([^"]+)"/g)].map((m) => m[1]), ["cafe", "guesthouse", "campsite", "shop", "day-here"]);
   assert.match(row, /<li class="any"><a href="#\/reels" data-openmaker="1" data-starter="day-here" title="Any place: a day here"><b>fr\.any<\/b><\/a><\/li>/);
@@ -364,4 +364,15 @@ test("while the studio looks at new footage, the Japanese page says each step in
   for (const l of lines) assert.match(say(l), /[ぁ-ん]/, l);
   for (const l of ["rendering Story-9x16", "rendering Story-16x9", "grading coffee beans.mp4"]) assert.match(say(l), /[ぁ-ん]/, l);
   const en = new Function("lang", `${src}; return jobLabel;`)("en"); assert.equal(en("rendering Story-9x16"), "drawing the tall version");
+});
+
+test("a second project, and the sample cafe, have music too: the free tracks are shared, a person's own are not", () => {
+  const from = mkdtempSync(join(tmpdir(), "lc-from-")), to = mkdtempSync(join(tmpdir(), "lc-to-")), a = join(from, "audio", "music");
+  try {
+    assert.equal(shareMusic(from, to), 0); assert.equal(musicLater(to).due(), true, "nothing there yet: the new project fetches its own");
+    musicLater(to).done(); mkdirSync(a, { recursive: true });
+    for (const f of ["ov_1.mp3", "ov_1.mp3.json", "ov_2.mp3.part", "ov_3.mp3", "my song.mp3", "my song.mp3.json"]) writeFileSync(join(a, f), f);
+    assert.equal(shareMusic(from, to), 1); assert.equal(shareMusic(from, to), 1, "twice is the same");
+    assert.deepEqual(readdirSync(join(to, "audio", "music")).sort(), ["ov_1.mp3", "ov_1.mp3.json"]); assert.equal(musicLater(to).due(), false);
+  } finally { rmSync(from, { recursive: true, force: true }); rmSync(to, { recursive: true, force: true }); }
 });

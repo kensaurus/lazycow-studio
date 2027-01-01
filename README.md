@@ -15,7 +15,7 @@ Free. You say yes to every post. Your videos stay on your computer.
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/Download_Lazycow-4d6b45?style=for-the-badge" width="300" alt="Download Lazycow"></a>
 
-Windows 10 or 11, Mac with Apple silicon, or Linux. No coding: download, unzip, double-click.
+Windows 10 or 11, Mac with an Apple chip (M1 or newer), or Linux. No coding: download, unzip, open. It runs on a computer, not on a phone, tablet or Chromebook: on your phone now, send yourself this page.
 
 Made for small hotels, guesthouses, cafés, shops and creators · [日本語](README.ja.md)
 
@@ -84,9 +84,9 @@ Short films with a voice and subtitles. Press a picture. [All of them on one pag
 
 1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it somewhere you will keep it. That folder is the program.
 2. Double-click **Start Lazycow**.
-   - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. Windows has not seen this file before. [Read every line of it](scripts/bootstrap/windows.ps1).
-   - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
-   - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
+   - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. Windows has not seen this file before. [Read every line of it](scripts/bootstrap/windows.ps1). No **Run anyway** there? This Windows opens only programs it already knows, often at a school or a company. Use another computer for now.
+   - Mac: open **Start Lazycow.command**; the first time macOS stops it. Press **Done** (not Move to Trash). Within an hour, open **System Settings › Privacy & Security**, scroll down, and press **Open Anyway**. It asks for your Mac's password.
+   - Linux: right-click **Start Lazycow.sh › Run as a Program** (or `bash "Start Lazycow.sh"` in a terminal).
 3. Press **Set it up**, and leave it. It asks nothing. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then the studio opens by itself.
    - Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question.
 4. A blank page asks what you do. Say it in one sentence, and [your studio builds itself](#say-it-in-one-sentence-and-it-sets-itself-up). Or press **Skip**.

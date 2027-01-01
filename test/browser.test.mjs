@@ -99,7 +99,7 @@ test("Accounts: the numbers at the top are the lists below, and Settings says th
   await page.goto(`${base}/#/accounts`); await page.locator(".accnum").first().waitFor({ timeout: 30_000 });
   const n = (s) => Number(/\d+/.exec(s)?.[0] ?? 0);
   const got = await page.evaluate(() => ({ chips: [...document.querySelectorAll(".accnum")].map((e) => e.innerText.replace(/\s+/g, " ")), lists: [...document.querySelectorAll(".accsec h2")].filter((h) => h.querySelector(".count")).map((h) => h.textContent.replace(/\s+/g, " ").trim()) }));
-  for (const name of ["Ready", "Needs one step", "Not used"]) {
+  for (const name of ["Ready", "Needs a setup", "Not used"]) {
     const chip = got.chips.find((x) => x.includes(name)), list = got.lists.find((x) => x.startsWith(name));
     assert.equal(list ? n(list) : 0, chip ? n(chip) : 0, `${name}: ${JSON.stringify(got)}`);
   }

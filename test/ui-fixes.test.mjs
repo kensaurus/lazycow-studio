@@ -252,8 +252,8 @@ test("an AI review's fixes are read as sentences and shown beside its mismatches
 });
 
 test("Post never says that every booked post has its way out over an old video or a network that is not connected", () => {
-  const run = (staleView, ready, postsLog = []) => new Function("postsLoaded", "postsLog", "handingOver", "staleView", "autoView", "NET_NAME", "tr", "esc", "ico", "whenText", `${fn("p30Health")}\n}\nreturn p30Health();`)(
-    true, postsLog, () => false, staleView, { ready }, { bluesky: "Bluesky" }, (k, p) => `${k}${p?.n ? ` ${p.n}` : ""}`, String, () => "", String);
+  const run = (staleView, ready, postsLog = []) => new Function("postsLoaded", "postsLog", "handingOver", "staleView", "autoView", "NET_NAME", "tr", "esc", "ico", "whenText", "woByHand", `${fn("p30Health")}\n}\nreturn p30Health();`)(
+    true, postsLog, () => false, staleView, { ready }, { bluesky: "Bluesky" }, (k, p) => `${k}${p?.n ? ` ${p.n}` : ""}`, String, () => "", String, () => false);
   const mine = [{ status: "queued", network: "bluesky", at: new Date(Date.now() + 864e5).toISOString() }];
   assert.match(run({ total: 0 }, {}), /p30_ph\.ok/);
   assert.match(run({ total: 1 }, {}), /warn.*p30_ph\.old1.*#\/accounts/);

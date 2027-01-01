@@ -121,6 +121,30 @@ def test_the_estimate_counts_what_make_reels_can_pick():
     assert (worn["more"]["low"], worn["reelsLeft"]) == (0, 0)
 
 
+def test_what_is_left_out_is_counted_by_its_reason():
+    rows = [_row(i) for i in range(3)] + [_row(10, junk=0.45), _row(11, dur=1.5), _row(12, faces=2), _row(13, top=["people"], used=1),
+                                         _row(14, place="away (trip)"), _row(15, faces=1, dur=1.0)]
+    got = footage.left_out(rows)
+    assert got == {"out": {"filler": 1, "short": 2, "people": 2, "place": 1}, "withPeople": {"usable": 5, "fresh": 4}}
+    for r in rows:
+        assert bool(assemble.why_not(r)) == (not assemble.can_use(r))
+
+
+def test_short_clips_make_a_reel_when_nothing_longer_is_there(monkeypatch):
+    """Clips of two and a half seconds: each shot is cut to what its clip holds, instead of "only 1 usable assets"."""
+    import random
+
+    rows = [{**_row(i, dur=2.5 if i else 9.0), "id": i, "path": f"C:/m/c{i}.mp4", "match": 0.3, "captured": None, "season": None, "tod": "day",
+             "aesthetic": None} for i in range(6)]
+    monkeypatch.setattr(assemble, "items", lambda slot, filters, limit=80: [dict(r) for r in rows])
+    theme = {"slots": [f"shot {i}" for i in range(6)], "beats": [], "cues": []}
+    chosen, _, _ = assemble._pick_shots(theme, [2.5, 2.0, 1.5, 2.0, 2.0, 1.5], False, None, random.Random(1), 0, {}, None)
+    assert len(chosen) == 6 and len({c["cand"]["file"] for c in chosen}) == 6
+    assert all(1.0 <= c["sec"] <= c["cand"]["duration"] - 0.8 + 1e-9 for c in chosen)
+    monkeypatch.setattr(assemble, "items", lambda slot, filters, limit=80: [dict(r, duration=1.7) for r in rows])
+    assert assemble._pick_shots(theme, [2.5] * 6, False, None, random.Random(1), 0, {}, None)[0] == [], "under a second is no shot"
+
+
 def test_the_estimate_counts_reels_the_way_the_picker_caps_them(monkeypatch):
     """30 Nov 2026: "about N more reels possible" follows the picker's cap (approved, booked or posted reels of the last
     90 days), not every reel ever made. Three drafts of every clip leave the whole room; three posted reels use it up."""

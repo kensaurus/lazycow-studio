@@ -161,7 +161,7 @@ test("BL-133: Placed by GPS or Shot here is asked only when the project has a ho
 const line = (name) => { const at = script.indexOf(`\nconst ${name} = `); assert.ok(at >= 0, name); return script.slice(at + 1, script.indexOf(";\n", at) + 1); };
 function homeModel(mkStarterStories, wsView = { canSample: true, running: "main", list: [{ id: "main", main: true }] }, sp = /** @type {any} */ ({ v: { waiting: null, last: null } })) {
   // foot.look: the folder was looked at and holds nothing new (BL-144's card is then not drawn; test/first-run-2.test.mjs).
-  const env = { stageHtml: ({ more, art }) => `${more}${art}`, art: (c) => `<div class="st-art a-${c}"></div>`, trMapHtml: () => "", cvWaitsHtml: () => "", cvNextHtml: () => (sp.v?.last ? `<section class="hm-next"></section>` : ""), sp, tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
+  const env = { stageHtml: ({ more, art }) => `${more}${art}`, art: (c) => `<div class="st-art a-${c}"></div>`, woUsed: () => false, trMapHtml: () => "", cvWaitsHtml: () => "", cvNextHtml: () => (sp.v?.last ? `<section class="hm-next"></section>` : ""), sp, tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
     foot: { look: { at: Date.now(), new: 0, sources: [] } }, api: () => new Promise(() => {}), atHome: () => true, page: "home", renderHome: () => {}, srcName: (s) => s.label };
   const names = Object.keys(env);
   return new Function(...names, `${line("inSample")}\n${body("homeTrySampleHtml")}\n${body("homeInSampleHtml")}\n${body("addDropHtml")}\n${body("homeStoriesHtml")}\n${body("homeLookLoad")}\n${body("homeFoundHtml")}\n${body("homeOneHtml")}\nreturn { homeStoriesHtml, homeOneHtml, homeInSampleHtml };`)(...names.map((k) => env[k]));
@@ -212,8 +212,8 @@ test("BL-131: once footage is in, the setup cards are Settings' own, never cards
   const page = body("renderHomePage");
   assert.ok(!script.includes("function homeSetupHtml("), "no setup cards renderer left");
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
-  assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{fjHtml\(fj\)\}\$\{shHtml\(\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
-  assert.match(page, /: `\$\{head\}\$\{fjHtml\(fj\)\}\$\{shHtml\(\)\}\$\{fwTodayHtml\(needBox, nextBox\)\}`;/, "after it: the poster, the loop and the lists, at every width");
+  assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{woMakingHtml\(\)\}\$\{fjHtml\(fj\)\}\$\{shHtml\(\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
+  assert.match(page, /: `\$\{head\}\$\{woMakingHtml\(\)\}\$\{fjHtml\(fj\)\}\$\{shHtml\(\)\}\$\{fwTodayHtml\(needBox, nextBox\)\}`;/, "after it: the poster, the loop and the lists, at every width");
   // What needs you comes before the five steps on a phone: test/browser.test.mjs measures it.
   assert.match(script, /const setupSteps = \(\) => startSteps\(\)\.filter\(\(s\) => s\.set && /, "the number beside Settings counts steps of the same list");
 });
@@ -223,7 +223,7 @@ test("Home with footage and no reel: the ready stories, then the maker with ever
   const row = homeModel(() => [{ id: "cafe", title: "Cafe" }]).homeStoriesHtml();
   assert.match(row, /data-starter="cafe"/);
   assert.match(row, /<p><a href="#\/reels" data-openmaker="1">fj_c\.pick\.more ›<\/a><\/p>/, "more ideas open Make reels");
-  assert.match(body("renderHomePage"), /if \(first\) fjPickPics\(\);/, "their own clips stand beside the choice");
+  assert.match(body("renderHomePage"), /if \(first\) \{ fjPickPics\(\); mkFitLoad\(\); \}/, "their own clips stand beside the choice");
   assert.ok(!script.includes("function homeFirstHtml("), "one next step, not two boxes");
   for (const l of ["en", "ja"]) assert.ok(has(l, "hm.first.title"), l);
 });

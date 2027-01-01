@@ -13,7 +13,7 @@ import { freeName, sameName } from "../opening.mjs";
 /** @param {Record<string, any>} use */
 export function workspacesRoutes(use) {
   const { mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk, projectsSummary, cleanName,
-    setPending, pump, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf,
+    setPending, pump, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, dropMusic, diskGuard, folderArg, restartSelf,
     send, body } = use;
   const taken = (/** @type {{id: string, name: string}} */ x) => ({ error: `There is already a project called ${x.name}. Open it, or give this one another name.`, code: "name_taken", id: x.id, name: x.name, free: freeName(workspacesView().list, x.name) });
   const nameOf = (/** @type {string} */ id) => workspacesView().list.find((/** @type {any} */ x) => x.id === id)?.name || id;
@@ -114,6 +114,7 @@ export function workspacesRoutes(use) {
       if (b.cancel === true) { setPending(null); pump(); return send(res, 200, workspacesView()); }
       const w = readWorkspaces();
       if (b.id !== "main" && !w.list.some((y) => y.id === b.id)) return send(res, 404, { error: "no such project" });
+      dropMusic();
       const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
       if (busy.length && b.whenIdle === true) {
         setPending({ id: b.id, since: new Date().toISOString(), after: b.after === "all" ? "all" : "one" });

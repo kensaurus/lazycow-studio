@@ -149,7 +149,7 @@ test("Home's starters: mkStarterStories() is in the page, in the page's language
   const press = html.slice(html.lastIndexOf("(e) => {", at), html.indexOf("\n}, true);", at) + 2);
   const run = (page, reels, started) => {
     const log = [], a = { dataset: { starter: "cafe" }, closest: () => null };
-    const go = new Function("page", "overview", "log", "started", `let fjGo = 0, autoWaiting = 0; const overviewLoaded = true, renderHome = () => log.push("draw"), fjStop = () => log.push("make page");
+    const go = new Function("page", "overview", "log", "started", `let fjGo = 0, autoWaiting = 0; const window = { scrollTo() {} }, overviewLoaded = true, renderHome = () => log.push("draw"), fjStop = () => log.push("make page");
       const mkStarterGo = async (id) => { log.push(id); if (started) autoWaiting = 1; }; return ${press};`)(page, { reels }, log, started);
     go({ target: { closest: () => a }, preventDefault: () => log.push("stay"), stopPropagation: () => {} });
     return new Promise((ok) => setTimeout(() => ok(log), 0));

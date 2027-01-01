@@ -243,6 +243,32 @@ paths:
                   buildSeconds: { type: [number, "null"] }
                   buildSecondsSource: { type: [string, "null"] }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/stop:
+    post:
+      tags: [System]
+      operationId: stop
+      summary: Close the studio completely.
+      description: Ends the studio and everything it started. Refused while an upload, import or other non-render job runs. Renders are stopped and start again when the studio is opened. Booked posts that leave from this computer wait until then.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: It closes now.
+          content: { application/json: { schema: { type: object, properties: { stopping: { type: boolean } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/update:
+    post:
+      tags: [System]
+      operationId: updateStudio
+      summary: Open a window that updates a studio installed with Start Lazycow.
+      description: The same as `npx lazycow@latest update`, with the Node that the setup brought. Only from the computer the studio runs on, and only when /api/health says canUpdate.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The window opens.
+          content: { application/json: { schema: { type: object, properties: { updating: { type: boolean } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/restart:
     post:
       tags: [System]

@@ -10,7 +10,8 @@ const { createServer } = await import("node:http"), { freePort } = await import(
 // A port nobody has now: never the studio's own drop box port, nor one another program took (28 Dec 2026: 4391 was taken).
 const PORT = await freePort("0.0.0.0");
 process.env.STUDIO_DROP_PORT = String(PORT);
-const { cameraBytes, isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage } = await import("../server/dropbox.mjs");
+process.env.STUDIO_DROP_QUIET = "60";  // read what came after this many ms without an upload
+const { cameraBytes, isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage, inTheirs } = await import("../server/dropbox.mjs");
 const JPEG = "\xff\xd8\xff", MOVIE = "\0\0\0\x14ftypqt  ";  // how a real photo and a real video begin
 const bytes = (s) => Buffer.from(s, "latin1");
 
@@ -34,8 +35,17 @@ test("a phone sends a photo; a wrong link, a wrong type and a short upload are r
   const st = await openDrop({ hours: 1, inbox, onFiles: () => { told += 1; } });
   try {
     assert.equal(st.open, true);
-    const base = `http://127.0.0.1:${PORT}/d/${st.url.split("/d/")[1]}`;
-    const page = await fetch(base + "/");
+    // The very link of the QR code, and everything the page asks for, found the way a phone finds it: a test that put the
+    // slash there by hand passed while no phone could send anything (1 Jan 2027).
+    const at = new URL(new URL(st.url).pathname, `http://127.0.0.1:${PORT}`).href, base = new URL(".", at).href.replace(/\/$/, "");
+    const page = await fetch(at);
+    const html = await page.text(), app = await fetch(new URL(/<script src="([^"]+)"/.exec(html)?.[1] || "", page.url));
+    assert.equal(app.status, 200, "the page's own script");
+    assert.match(app.headers.get("content-type") || "", /javascript/);
+    const to = /"POST", "([^"?]+)\?name="/.exec(await app.text())?.[1] || "";
+    assert.equal(new URL(to, page.url).href, `${base}/up`, "where the page sends to");
+    const bare = await fetch(at.replace(/\/$/, ""));  // typed by hand without the slash
+    assert.equal(bare.status, 200); assert.equal(bare.url, at);
     assert.equal(page.status, 200);
     assert.match(page.headers.get("content-security-policy"), /script-src 'self'/);
     assert.equal((await fetch(`http://127.0.0.1:${PORT}/d/not-the-token/`)).status, 404);
@@ -49,10 +59,12 @@ test("a phone sends a photo; a wrong link, a wrong type and a short upload are r
     assert.deepEqual(readdirSync(join(inbox, day)).sort(), ["IMG_0001-1.JPG", "IMG_0001.JPG"]);
     assert.equal(readFileSync(join(inbox, day, "IMG_0001.JPG"), "latin1"), JPEG + "a photo");
     assert.equal(dropState().received, 2);
+    await new Promise((done) => setTimeout(done, 400));
+    assert.equal(told, 1, "read soon after the last file, once");
   } finally {
     closeDrop();
   }
-  assert.equal(told, 1, "the studio is told once when the drop box closes with new files");
+  assert.equal(told, 1, "closing tells the studio only about files it has not read yet");
   assert.equal(dropState().open, false);
 });
 
@@ -63,7 +75,7 @@ test("another studio has the port: the next one is used, and the link leads ther
     const [a, b] = await Promise.all([openDrop({ inbox, onFiles: () => {} }), openDrop({ inbox, onFiles: () => {} })]);
     assert.equal(a.url, b.url);
     assert.ok([10, 20, 30].includes(a.port - PORT), String(a.port));
-    assert.equal((await fetch(`http://127.0.0.1:${a.port}/d/${a.url.split("/d/")[1]}/`)).status, 200);
+    assert.equal((await fetch(`http://127.0.0.1:${a.port}/d/${a.url.split("/d/")[1]}`)).status, 200);
   } finally { closeDrop(); other.close(); }
 });
 
@@ -126,6 +138,13 @@ test("the drop box page names the open project, escaped, and never the ranch by 
   assert.match(dropPage("Kawa Inn"), /Kawa Inn's computer/);
   assert.match(dropPage("<img src=x>"), /&lt;img src=x&gt;/);
   assert.doesNotMatch(dropPage("<img src=x>"), /<img src=x>/);
+});
+
+test("the phone's page speaks the phone's language: Japanese on a Japanese phone, English on every other", () => {
+  const page = dropPage("");
+  assert.equal(inTheirs(page, "ja-JP,ja;q=0.9,en;q=0.8"), page);
+  for (const phone of ["en-GB,en;q=0.9", "th-TH,th;q=0.9", "en-US,ja;q=0.5", "", undefined]) assert.match(inTheirs(page, phone), /<html lang="en">[\s\S]*<title>Lazycow Studio · Send photos and videos<\/title>/);
+  assert.match(page, /html\[lang=ja\] \.en, html\[lang=en\] \.ja \{ display:none; \}/, "one language is shown, not both");
 });
 
 test("the drop box page asks for photos only of people who agreed, in Japanese and English (30 Nov 2026)", () => {

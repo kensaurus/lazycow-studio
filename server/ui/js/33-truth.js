@@ -16,7 +16,7 @@ Object.assign(I18N.en, {
   "t43_ever.outside": "{n} of it (footage tagging, word ideas) is not counted by the limit", "t43_ever.where": "What it went on",
   "t43_nav.schedule": "Schedule", "t43_nav.overview": "Overview",
   t43_since: "Since yesterday evening", t43_morefailed: "more jobs failed",
-  "t43_foot.none": "No unused footage left", "t43_foot.n": "Unused footage for {n} reels", "t43_foot.1": "Unused footage for 1 reel", "t43_foot.more": "{a}–{b} more by reusing clips", "t43_foot.tip": "{f} of {c} usable clips have never been in a reel. A clip may be used up to {m} times.",
+  "t43_foot.none": "No unused footage left", "t43_foot.clips": "{n} clips no video has used yet", "t43_foot.clip1": "1 clip no video has used yet", "t43_foot.n": "Unused footage for {n} reels", "t43_foot.1": "Unused footage for 1 reel", "t43_foot.more": "{a}–{b} more by reusing clips", "t43_foot.tip": "{f} of {c} usable clips have never been in a reel. A clip may be used up to {m} times.",
   t43_credits: "No web search credits left", "t43_credits.back": "They come back on {d}. Looking things up is off until then; answers you already have still open.", "t43_credits.soon": "Looking things up is off until the plan renews.",
   "vx.lapse": "Time-lapses", "vx.one.lapse": "Time-lapse", "vx.elsewhere": "Other uploads", "vx.one.elsewhere": "Other upload", "t43_bt.out": "made outside the studio",
 });
@@ -34,7 +34,7 @@ Object.assign(I18N.ja, {
   "t43_ever.outside": "うち{n}（素材のタグ付け、言葉の提案）は上限の対象外", "t43_ever.where": "内訳を見る",
   "t43_nav.schedule": "予定", "t43_nav.overview": "全体",
   t43_since: "昨日の夕方から", t43_morefailed: "件の失敗がほかにあります",
-  "t43_foot.none": "未使用の素材はありません", "t43_foot.n": "未使用の素材でリール{n}本分", "t43_foot.1": "未使用の素材でリール1本分", "t43_foot.more": "使い回せばあと{a}〜{b}本", "t43_foot.tip": "使える素材{c}本のうち、まだリールに使っていないのは{f}本。1つの素材は{m}回まで使えます。",
+  "t43_foot.none": "未使用の素材はありません", "t43_foot.clips": "まだ動画に使っていないクリップ：{n}本", "t43_foot.clip1": "まだ動画に使っていないクリップ：1本", "t43_foot.n": "未使用の素材でリール{n}本分", "t43_foot.1": "未使用の素材でリール1本分", "t43_foot.more": "使い回せばあと{a}〜{b}本", "t43_foot.tip": "使える素材{c}本のうち、まだリールに使っていないのは{f}本。1つの素材は{m}回まで使えます。",
   t43_credits: "ウェブ検索のクレジットがありません", "t43_credits.back": "{d}に戻ります。それまで検索はできませんが、取得済みの結果は見られます。", "t43_credits.soon": "プランが更新されるまで検索はできません。",
   "vx.lapse": "タイムラプス", "vx.one.lapse": "タイムラプス", "vx.elsewhere": "ほかの投稿", "vx.one.elsewhere": "ほかの投稿", "t43_bt.out": "スタジオ以外で作成",
 });
@@ -60,7 +60,9 @@ function creditsBack(iso) {
    while Reels said 0. From /api/footage/health. */
 function footLeftWords() {
   const h = foot.h; if (!h || h.loading || h.error || h.reelsLeft == null || !h.clips) return "";  // no clips at all is not "none left"
-  const n = h.reelsLeft; return tr(n === 0 ? "t43_foot.none" : n === 1 ? "t43_foot.1" : "t43_foot.n", { n });
+  const n = h.reelsLeft, some = autoFaces ? h.withPeople?.fresh ?? h.fresh : h.fresh;
+  if (n === 0 && some > 0) return tr(some === 1 ? "t43_foot.clip1" : "t43_foot.clips", { n: some });  // not enough for a whole new reel is not "none" (1 Jan 2027)
+  return tr(n === 0 ? "t43_foot.none" : n === 1 ? "t43_foot.1" : "t43_foot.n", { n });
 }
 /* The same for the Workflow map, where the block always says something: "…" while the count is on its way, "—" without one. */
 function footLeftNow() { return footLeftWords() || (!foot.h || foot.h.loading ? "…" : "—"); }

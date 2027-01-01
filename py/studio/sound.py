@@ -166,7 +166,9 @@ def fetch(kind: str, query: str, n: int = 6) -> list[dict]:
                 blob = resp.read()
             if len(blob) < 2000:
                 continue
-            dest.write_bytes(blob)
+            part = dest.with_name(dest.name + ".part")  # a fetch that is stopped never leaves half a track under its real name
+            part.write_bytes(blob)
+            part.replace(dest)
             real = _duration(dest)
             if real <= 0:
                 dest.unlink()

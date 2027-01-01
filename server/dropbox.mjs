@@ -65,7 +65,7 @@ export async function listenFree(s, port) {
 export function dropState() {
   if (!state) return { open: false };
   const { token, until, received, bytes, folders, lastAt, host, port } = state;
-  return { open: true, until: new Date(until).toISOString(), url: host ? `http://${host}:${port}/d/${token}` : null, host, port, received, bytes, folders: [...folders], lastAt };
+  return { open: true, until: new Date(until).toISOString(), url: host ? `http://${host}:${port}/d/${token}/` : null, host, port, received, bytes, folders: [...folders], lastAt };
 }
 
 /** Open the drop box for `hours` (1-12). inbox: the folder files go to. onFiles(): called once uploads go quiet.
@@ -83,7 +83,7 @@ export async function openDrop({ hours = 3, inbox, onFiles, place = "" }) {
   const port = await opening;
   s.on("error", () => closeDrop());
   server = s;
-  state = { port, token: randomBytes(9).toString("base64url"), until: Date.now() + h * 3600e3, received: 0, bytes: 0, folders: new Set(), lastAt: null, host, inbox, onFiles, quiet: null,
+  state = { port, token: randomBytes(9).toString("base64url"), until: Date.now() + h * 3600e3, received: 0, bytes: 0, active: 0, unread: 0, folders: new Set(), lastAt: null, host, inbox, onFiles, quiet: null,
     page: dropPage(place) };
   state.timer = setTimeout(closeDrop, h * 3600e3);
   return dropState();
@@ -91,7 +91,7 @@ export async function openDrop({ hours = 3, inbox, onFiles, place = "" }) {
 export function closeDrop() {
   if (!state) return dropState();
   clearTimeout(state.timer); clearTimeout(state.quiet);
-  const done = state.received ? state.onFiles : null;
+  const done = state.unread ? state.onFiles : null;  // what came in and was not read yet
   state = null;
   try { server?.close(); server?.closeAllConnections?.(); } catch { /* already closed */ }
   server = null;
@@ -109,7 +109,10 @@ async function handle(req, res) {
   const m = /^\/d\/([A-Za-z0-9_-]{6,40})(\/[a-z.]*)?$/.exec(url.pathname);
   if (!m || !sameToken(m[1], state.token)) return send(res, 404, "Not found. Ask for the current link or QR code.");
   const sub = m[2] || "";
-  if (req.method === "GET" && (sub === "" || sub === "/")) return send(res, 200, state.page, "text/html; charset=utf-8");
+  /* The page asks for app.js and sends to up beside itself, so its address must end with a slash. Without one both were
+     looked for one folder up: the page opened, and nothing could be sent (1 Jan 2027; the tests had added the slash). */
+  if (req.method === "GET" && sub === "") { res.writeHead(302, { ...HEAD, location: `/d/${m[1]}/` }); return res.end(); }
+  if (req.method === "GET" && sub === "/") return send(res, 200, inTheirs(state.page, req.headers["accept-language"]), "text/html; charset=utf-8");
   if (req.method === "GET" && sub === "/app.js") return send(res, 200, APP, "text/javascript; charset=utf-8");
   if (req.method === "POST" && sub === "/up") return upload(req, res, url);
   return send(res, 404, "Not found.");
@@ -183,19 +186,30 @@ export function saveUpload(req, res, { inbox, name: rawName, folder, onSaved, re
 
 async function upload(req, res, url) {
   const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-  const folderName = `${day}_${slugWho(url.searchParams.get("who") || "")}`;
+  const folderName = `${day}_${slugWho(url.searchParams.get("who") || "")}`, mine = state;
+  clearTimeout(mine.quiet); mine.active += 1;  // the phone sends one after the other: read when none is on its way
+  res.on("close", () => { mine.active -= 1; readSoon(mine); });
   saveUpload(req, res, { inbox: state.inbox, name: url.searchParams.get("name") || "", folder: folderName, reply: (code, msg) => send(res, code, code === 507 ? "This computer is nearly full. Tell the owner." : msg),
     onSaved: ({ bytes }) => {
       if (!state) return;
-      state.received += 1; state.bytes += bytes; state.folders.add(folderName); state.lastAt = new Date().toISOString();
-      // Catalog once things go quiet (a minute after the last file), not after every photo.
-      clearTimeout(state.quiet); const cb = state.onFiles; state.quiet = setTimeout(() => cb?.(), 60e3);
+      state.received += 1; state.unread += 1; state.bytes += bytes; state.folders.add(folderName); state.lastAt = new Date().toISOString();
+      readSoon(state);
     } });
+}
+/* Read what came once things go quiet, not after every photo. It was a minute after the last file: a person who had sent
+   two videos saw "0 clips" and sent them again (1 Jan 2027). */
+const QUIET = Number(process.env.STUDIO_DROP_QUIET) || 6000;
+function readSoon(/** @type {any} */ s) {
+  clearTimeout(s.quiet);
+  if (s !== state || !s.unread || s.active) return;
+  s.quiet = setTimeout(() => { s.unread = 0; s.onFiles?.(); }, QUIET);
 }
 
 const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 /* The page phones see: Japanese first, then English. Pick, send, see each file arrive. `place` is the open project's
    name (the owner's place or brand); without one the page says "this computer". */
+/** The page in the phone's own language: Japanese on a Japanese phone, English on every other (1 Jan 2027: it met everybody in Japanese). */
+export const inTheirs = (page, accept = "") => (/^\s*ja\b/i.test(accept) ? page : page.replace('<html lang="ja">', '<html lang="en">').replace("<title>Lazycow Studio · 写真と動画を送る", "<title>Lazycow Studio · Send photos and videos"));
 export function dropPage(place = "") {
   const p = escHtml(String(place).trim().slice(0, 40));
   return PAGE.replace("{PLACE_HEAD}", p ? ` · ${p}` : "")
@@ -210,28 +224,29 @@ const PAGE = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta n
 header { background:var(--ink); color:var(--fg); padding:14px 16px; font:700 13px/1.3 ui-monospace, Consolas, monospace; letter-spacing:.06em; }
 header b { color:var(--y); }
 main { padding:16px; max-width:560px; margin:0 auto; display:grid; gap:14px; }
-h1 { font-size:22px; margin:4px 0 0; } p { margin:0; } .en { color:#55584c; font-size:14px; }
+h1 { font-size:22px; margin:4px 0 0; } p { margin:0; } .soft { color:#55584c; font-size:14px; }
 label { display:grid; gap:4px; font-weight:600; } input[type=text] { font:inherit; padding:12px; border:1px solid var(--ink); border-radius:0; background:#fff; }
 .pick { display:block; text-align:center; padding:22px 12px; background:var(--ink); color:var(--fg); font-weight:800; font-size:18px; border:0; width:100%; }
 .pick small { display:block; font-weight:500; font-size:13px; color:#c6c5bc; margin-top:4px; }
 input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
-ul { list-style:none; padding:0; margin:0; display:grid; gap:6px; } li { border:1px solid var(--ink); padding:8px 10px; display:grid; gap:4px; background:#fff; }
+ul { list-style:none; padding:0; margin:0; display:grid; gap:6px; } html[lang=ja] .en, html[lang=en] .ja { display:none; } li { border:1px solid var(--ink); padding:8px 10px; display:grid; gap:4px; background:#fff; }
 li .n { font:600 13px/1.3 ui-monospace, Consolas, monospace; overflow-wrap:anywhere; } .bar { height:8px; background:#e6e4da; } .bar i { display:block; height:100%; width:0; background:var(--c); }
 li.ok .bar i { background:var(--g); } li.bad .bar i { background:var(--p); width:100%; } .st { font-size:13px; }
 .sum { font:700 14px/1.4 ui-monospace, Consolas, monospace; background:var(--ink); color:var(--fg); padding:10px 12px; } .sum b { color:var(--g); }
 </style></head><body>
 <header><b>LAZYCOW STUDIO</b>{PLACE_HEAD}</header>
 <main>
-  <h1>写真と動画を送ってください</h1>
-  <p>このWi-Fiから、スマホの写真・動画をそのまま{PLACE_JA}に送れます。アプリもアカウントも不要で、あなたの容量は使いません。</p>
-  <p class="en">Send your photos and videos straight to {PLACE_EN} over this Wi-Fi. No app, no account, and none of your storage is used.</p>
-  <label>お名前（任意） <span class="en">Your name (optional)</span><input type="text" id="who" maxlength="40" autocomplete="name"></label>
-  <label class="pick" for="files">写真・動画を選ぶ<small>Choose photos and videos · 何枚でも</small></label>
+  <h1><span class="ja">写真と動画を送ってください</span><span class="en">Send your photos and videos</span></h1>
+  <p class="ja">このWi-Fiから、スマホの写真・動画をそのまま{PLACE_JA}に送れます。アプリもアカウントも不要で、あなたの容量は使いません。</p>
+  <p class="en">They go straight to {PLACE_EN} over this Wi-Fi. No app, no account, and none of your storage is used.</p>
+  <label><span class="ja">お名前（任意）</span><span class="en">Your name (optional)</span><input type="text" id="who" maxlength="40" autocomplete="name"></label>
+  <label class="pick" for="files"><span class="ja">写真・動画を選ぶ<small>何枚でも</small></span><span class="en">Choose photos and videos<small>As many as you like</small></span></label>
   <input type="file" id="files" accept="image/*,video/*" multiple>
+  <p class="soft" id="stay" hidden><span class="ja">全部届くまで、この画面を開いたままにしてください。</span><span class="en">Keep this page open until every file says received.</span></p>
   <div class="sum" id="sum" hidden></div>
   <ul id="list"></ul>
-  <p class="en">送った写真・動画は、{USE_JA}に使わせていただくことがあります。 Sent photos and videos may be used in {USE_EN}.</p>
-  <p class="en" id="consent">写っている人の了承を得た写真・動画だけを送ってください。 Only send photos and videos of people who agreed to be in them.</p>
+  <p class="soft"><span class="ja">送った写真・動画は、{USE_JA}に使わせていただくことがあります。</span><span class="en">Sent photos and videos may be used in {USE_EN}.</span></p>
+  <p class="soft" id="consent"><span class="ja">写っている人の了承を得た写真・動画だけを送ってください。</span><span class="en">Only send photos and videos of people who agreed to be in them.</span></p>
 </main><script src="app.js"></script></body></html>`;
 
 const APP = `"use strict";
@@ -239,11 +254,14 @@ const list = document.getElementById("list"), sum = document.getElementById("sum
 try { who.value = localStorage.getItem("who") || ""; } catch (e) {}
 who.addEventListener("change", () => { try { localStorage.setItem("who", who.value); } catch (e) {} });
 let queue = [], busy = false, ok = 0, okBytes = 0;
+const WHY = { 404: "このリンクは古くなりました。パソコンの画面の四角を、もう一度読み取ってください。", 413: "大きすぎます（8 GBまで）。", 415: "この形式は使えません。写真はJPEG、動画はMP4かMOVで送ってください。", 507: "パソコンの空き容量が足りません。", 400: "途中で止まりました。もう一度選んでください。" };
+const T = (ja, en) => (document.documentElement.lang === "ja" ? ja : en);
 const mb = (n) => (n / 1048576).toFixed(n > 104857600 ? 0 : 1) + " MB";
 document.getElementById("files").addEventListener("change", (e) => {
+  document.getElementById("stay").hidden = false;
   for (const f of e.target.files) {
     const li = document.createElement("li");
-    li.innerHTML = '<span class="n"></span><span class="bar"><i></i></span><span class="st">待機中 · waiting</span>';
+    li.innerHTML = '<span class="n"></span><span class="bar"><i></i></span><span class="st">' + T("待機中", "waiting") + "</span>";
     li.querySelector(".n").textContent = f.name + " · " + mb(f.size);
     list.prepend(li); queue.push({ f, li });
   }
@@ -254,12 +272,12 @@ function next() {
   busy = true;
   const { f, li } = queue.shift(), x = new XMLHttpRequest(), bar = li.querySelector(".bar i"), st = li.querySelector(".st");
   x.open("POST", "up?name=" + encodeURIComponent(f.name) + "&who=" + encodeURIComponent(who.value.trim()));
-  x.upload.onprogress = (ev) => { if (ev.lengthComputable) { bar.style.width = (100 * ev.loaded / ev.total).toFixed(1) + "%"; st.textContent = "送信中 · sending " + Math.round(100 * ev.loaded / ev.total) + "%"; } };
+  x.upload.onprogress = (ev) => { if (ev.lengthComputable) { bar.style.width = (100 * ev.loaded / ev.total).toFixed(1) + "%"; st.textContent = T("送信中 ", "sending ") + Math.round(100 * ev.loaded / ev.total) + "%"; } };
   x.onload = () => {
-    if (x.status === 200) { li.className = "ok"; bar.style.width = "100%"; st.textContent = "届きました · received"; ok += 1; okBytes += f.size; sum.hidden = false; sum.innerHTML = "<b>" + ok + "</b> 件届きました · received (" + mb(okBytes) + ")。ありがとうございます!"; }
-    else { li.className = "bad"; st.textContent = x.responseText || ("error " + x.status); }
+    if (x.status === 200) { li.className = "ok"; bar.style.width = "100%"; st.textContent = T("届きました", "received"); ok += 1; okBytes += f.size; sum.hidden = false; sum.innerHTML = "<b>" + ok + "</b> " + T("件届きました（" + mb(okBytes) + "）。ありがとうございます！", "received (" + mb(okBytes) + "). Thank you!"); }
+    else { li.className = "bad"; st.textContent = T(WHY[x.status], x.responseText) || ("error " + x.status); }
     busy = false; next();
   };
-  x.onerror = () => { li.className = "bad"; st.textContent = "送れませんでした。Wi-Fiを確認して、もう一度選んでください。 Could not send: check the Wi-Fi and pick it again."; busy = false; next(); };
+  x.onerror = () => { li.className = "bad"; st.textContent = T("送れませんでした。Wi-Fiを確認して、もう一度選んでください。", "Could not send. Check the Wi-Fi and pick it again."); busy = false; next(); };
   x.send(f);
 }`;

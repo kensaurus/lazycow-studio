@@ -26,7 +26,7 @@ export function zipName(v) { return `Lazycow-Studio-${v}.zip`; }
 export function folderName(v) { return `Lazycow Studio ${v}`; }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  for (const must of ["scripts/bootstrap/disc/README.TXT", "Start Lazycow.cmd", "Start Lazycow.command", "scripts/bootstrap/window.ps1", "scripts/bootstrap/windows.ps1", "scripts/bootstrap/versions.json"]) {
+  for (const must of ["scripts/bootstrap/disc/README.TXT", "Start Lazycow.cmd", "Start Lazycow.command", "Start Lazycow.sh", "scripts/bootstrap/window.ps1", "scripts/bootstrap/windows.ps1", "scripts/bootstrap/versions.json"]) {
     execFileSync("git", ["-C", from, "cat-file", "-e", `HEAD:${must}`]);  // throws if the release would lack it
   }
   mkdirSync(out, { recursive: true });
