@@ -38,9 +38,10 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest?.("[data-starter]");
   if (!a || a.closest(".mk-stories")) return;
   // The first reel: Today stays and says it is being made. Make reels flashed past for a second and a half (1 Jan 2027).
-  if (page !== "home" || !overviewLoaded || overview.reels.some((r) => !r.house)) return mkStarterGo(a.dataset.starter);
+  const first = overviewLoaded && !overview.reels.some((r) => !r.house);
+  if (page !== "home" || !overviewLoaded || !(first || fjMore)) return mkStarterGo(a.dataset.starter);
   e.preventDefault(); e.stopPropagation();
-  fjGo = Date.now(); renderHome(true);
+  if (first) fjGo = Date.now(); fjMore = false; fjFew = null; renderHome(true); window.scrollTo(0, 0);
   mkStarterGo(a.dataset.starter).finally(() => { if (!autoWaiting) fjStop(); });  // nothing started: Make reels says why
 }, true);  // before the link's own press ([data-openmaker], 02-nav-tools.js) opens Make reels
 /* The gallery: one card per story, the whole card is the button. `first`: the project has no themes yet (the gallery
@@ -163,7 +164,7 @@ function mkFitLoad() {
   if (MK.fitSig === sig) return;
   MK.fitSig = sig;
   api(`/api/themes/fit${autoFaces ? "?faces=1" : ""}`).then((r) => { MK.fit = r?.fit || {}; MK.need = r?.need || 4; }, () => { MK.fit = null; })
-    .finally(() => { if (atHome() && page === "reels") renderHome(true); });
+    .finally(() => { if (atHome() && (page === "reels" || (page === "home" && !document.getElementById("home")?.contains(document.activeElement)))) renderHome(true); });
 }
 /** Clips that fit one theme now (the library's count when it holds fewer than a reel needs, or the count is unknown). */
 async function mkFitOf(key) {
@@ -180,7 +181,7 @@ const mkAnyId = () => (MK.stories || []).find((s) => s.any)?.id || null;
 const mkIsAny = (key) => (MK.stories || []).some((s) => s.any && (key === s.id || String(key).startsWith(s.id + "-")));
 function mkFew(key, n) {
   const lib = overview.library?.ranch ?? 0, any = mkIsAny(key);  // already an Any place story: only more footage helps
-  return { key, any: !any, why: lib < MK.need ? tr(lib ? "fr.lib" : "fr.lib0", { n: lib, need: MK.need }) : tr(any ? "fr.fewadd" : "fr.few", { t: themeTitle(key), n, need: MK.need }) };
+  return { key, n, any: !any, why: lib < MK.need ? tr(lib ? "fr.lib" : "fr.lib0", { n: lib, need: MK.need }) : tr(any ? "fr.fewadd" : "fr.few", { t: themeTitle(key), n, need: MK.need }) };
 }
 /** Why Make is greyed for these ticked themes, or null: fewer clips in the library than a reel needs, or every ticked
     theme counted short. A theme not counted yet never blocks. */
@@ -196,7 +197,7 @@ function mkMakeBlock(keys) {
 function mkWhyHtml(block) {
   const w = MK.fail || block, now = w ? null : overview.reels.find((r) => !r.house && busyJob(r));
   if (now) return `<p class="mk-now" role="status">${ico("clapper", "sm")}<b>${esc(tr("fr.now", { n: reelName(now.slug).replace(/[.。]$/, "") }))}</b> <a href="#/review">${esc(tr("nav.review"))} ›</a></p>`;  // pressed, and the key went back to "Pick a theme first" as if nothing had happened
-  if (!w) return "";
+  if (!w) return autoWaiting ? `<p class="mk-now" role="status"><span class="spin sm"></span><b>${esc(tr("wo.start"))}</b></p>` : "";
   if (w.any && !MK.stories) mkLoadStories();  // the stories are read with the gallery only; the page is drawn again once in
   return `<p class="mk-why warnline" id="mkWhy" ${MK.fail ? 'role="alert"' : ""}>${ico("alert", "sm")}<span>${esc(w.why)}</span>
     ${w.any && mkAnyId() ? `<button type="button" class="chip" data-mkany="1">${ico("pin", "sm")}${esc(tr("fr.useany"))}</button>` : ""}

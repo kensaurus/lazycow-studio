@@ -315,11 +315,11 @@ Numbers come about 3 days after a post. They mean little before about 15 measure
 
 ![Settings › Accounts: each network grouped by what is left to do, one button on each card](img/pages/accounts.gif)
 
-**Ready** (networks with nothing left to do) folds to one line with their logos while anything needs a step; click it for the cards. On a phone the map **How each network gets its post** starts folded under its title (how many networks are in use and booked); press the title to open it. Under the map, **Needs one step** is one row per network with one main button: **Open … in my Chrome**, **Connect**, or, for a sign-in that ends before posts booked after it, **Add app password** (its form opens in the row; **Sign in again instead** is the other way). Its badge then says **Connected · expires 1 Dec**. **Ready** is one small card per network: its account, how it posts and one line; **How to post here · Settings** folds the playbook, the on/off switch and **Disconnect**.
+**Ready** (networks with nothing left to do) folds to one line with their logos while anything needs a step; click it for the cards. On a phone the map **How each network gets its post** starts folded under its title (how many networks are in use and booked); press the title to open it. Under the map, **Needs a setup** is one row per network with one main button: **Open … in my Chrome**, **Connect**, or, for a sign-in that ends before posts booked after it, **Add app password** (its form opens in the row; **Sign in again instead** is the other way). Its badge then says **Connected · expires 1 Dec**. **Ready** is one small card per network: its account, how it posts and one line; **How to post here · Settings** folds the playbook, the on/off switch and **Disconnect**.
 
 The six networks most people post to (YouTube Shorts, TikTok, Instagram, Facebook, X and LinkedIn) come first, and a new project starts with those six on. Bluesky, which the studio posts to itself, is under **More networks**: it needs your Bluesky account and an app password, so you turn it on when you want it. Posting's **N need attention** counts the same sign-ins as What needs you. The others fold under **More networks (N)**, two to a row with their on/off switch; the fold opens by itself when one of them is on.
 
-**Connection check** at the top asks every network the project uses (the same ones the map counts as in use, even before anything is booked) and counts the same way as the groups below: a network still under **Needs one step** counts as **need one step below**, never as fine, so it reads for example "1 fine · 5 need one step below" beside "1 Ready · 5 Needs one step"; the same finding on several networks is one line naming them all.
+**Connection check** at the top asks every network the project uses (the same ones the map counts as in use, even before anything is booked) and counts the same way as the groups below: a network still under **Needs a setup** counts as **need one step below**, never as fine, so it reads for example "1 fine · 5 need one step below" beside "1 Ready · 5 Needs one step"; the same finding on several networks is one line naming them all.
 
 The Facebook card also says whether **Instagram Stories** are on: every reel booked on YouTube then goes out as a story (shown for 24 hours) at the same time. They use the Facebook connection; **Connect again with Instagram** asks for the two Instagram permissions.
 
@@ -404,7 +404,7 @@ The number on a tab says how much is in it. Yellow means something waits for you
 1. **Review**: play each reel, then press **Approve** or **Reject** (say why).
 2. **Review › Better versions**: compare any better cuts, and choose (see [Versions of a booked reel](#versions-of-a-booked-reel)).
 3. **Post › Week**: check the coming days. A red post failed. Open it to see why, fix the cause (usually a sign-in), and book it again.
-4. **Settings › Accounts**: anything under **Needs one step** has one button. Press it.
+4. **Settings › Accounts**: anything under **Needs a setup** has one button. Press it.
 
 If **Runs by itself** is off, also open **Post** once a week, press **Plan posts** (or **Fill … empty days**), look at the proposal and book it. TikTok accepts bookings only 10 days ahead.
 
@@ -1231,7 +1231,7 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Reels and videos | Reels header | Every reel, slow-shots reel, explainer and long video of the project; photo posts are counted on their own |
 | Reels made | Workflow | Reels with a finished render, set aside or not; drafts not yet rendered are not counted |
 | Approved | Reels chips, Workflow | Reels a person approved; the chip counts those still waiting to be booked, Workflow counts every one ever approved |
-| Networks in use | Settings, Accounts | The networks switched on in Settings › Accounts: the ones under Ready and Needs one step together. Stories belong to their network and are not counted again |
+| Networks in use | Settings, Accounts | The networks switched on in Settings › Accounts: the ones under Ready and Needs a setup together. Stories belong to their network and are not counted again |
 | Networks ready | Settings › Overview, Accounts | The networks in use with nothing left to do: the studio or your Chrome can post there, or you post by hand and the upload page is known. The same number as **Ready** on Accounts |
 | Keys saved | Settings › Overview, General | AI service keys saved on this computer, with those of services you added yourself. General also says out of how many |
 | Networks with a way out | Accounts map | The switched-on networks the studio can post to or reminds you about |

@@ -27,6 +27,9 @@ test("a reel handed to a phone is served under its secret link only, with its wo
     const page = await (await fetch(st.url)).text();
     assert.match(page, /星が見える。 #星空/);
     assert.match(page, /TikTok/);
+    assert.match(page, /execCommand\("copy"\)/, "copying works on a page without https");
+    assert.doesNotMatch(page, /clipboard\.writeText/);
+    assert.match(page, /press Share, then Save Video/);
     const got = await fetch(st.url + "file");
     assert.equal(got.status, 200);
     assert.match(got.headers.get("content-disposition"), /reel_tiktok\.mp4/);

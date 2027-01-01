@@ -53,13 +53,13 @@ function page(api) {
     let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "";
     let overview = { reels: [] }, overviewLoaded = false, overviewFailed = false, overviewError = "";
     let page = "posting", postTab = "schedule", postView = "days", postNet = "all", postQ = "", postPage = 0, postSeen = "all", postFocus = false, homeFilter = "all";
-    let planner = null, stp = null, lang = "en";
+    let planner = null, stp = null, lang = "en", autoView = null, autoLoading = false;
     const SEGMENTS = ["all"];
     function renderHome() {}
     function dayOf(iso) { return String(iso || "").slice(0, 10); }
     function bookedAhead() { return postsLog.filter((p) => ["planned", "scheduled", "queued"].includes(p.status) && p.network !== "all" && p.at); }
     function recentPosts() { return []; }
-    const CAL = null, RW = null, BY = {}, trayPool = () => [], rwRowHtml = () => "", byRowHtml = () => "", rwAfter = () => {};
+    const CAL = null, RW = null, BY = {}, woByHand = () => false, trayPool = () => [], rwRowHtml = () => "", byRowHtml = () => "", rwAfter = () => {};
     function stateCounts() { return { all: 0, topost: 0 }; }
     function postNetBar() { return ""; }
     function vxPostBar() { return ""; }

@@ -44,6 +44,22 @@
  },
  "answers": [
   {
+   "id": "fromphone",
+   "icon": "phone",
+   "to": [
+    "footage/sources"
+   ],
+   "words": "\\b(?:videos?|clips?|photos?|files?)\\b.{0,24}\\b(?:from|off|on) (?:my|the|a) (?:phone|iphone|android|mobile)\\b(?! (?:to|too) )|\\b(?:send|get|move|transfer|copy)\\b.{0,24}\\bfrom (?:my|the|a) (?:phone|iphone|android|mobile)\\b|\\b(?:qr|square|drop box|phone(?: page| link)?)\\b.{0,24}\\b(?:does(?: not|n['’]?t)|won['’]?t|will not|not|nothing|never)\\b.{0,12}\\b(?:open|load|work|connect\\w*)\\w*|(?:スマホ|携帯|iPhone|Android).{0,4}(?:から|の).{0,8}(?:動画|写真|素材).{0,8}(?:送|入れ|移|取り込|追加)|(?:QR|キューアール|スマホのページ)\\S{0,6}(?:開か|開け|つなが|読め|読み取れ)(?:ない|ません)",
+   "en": {
+    "q": "How do I get videos from my phone?",
+    "a": "Press From my phone and point its camera at the square. The page does not open? Phone and computer need the same Wi-Fi (no guest Wi-Fi), and if Windows asks about a network, press Allow."
+   },
+   "ja": {
+    "q": "スマホの動画はどう入れますか？",
+    "a": "「スマホから」を押し、QRコードにスマホのカメラを向けます。開かないときは、パソコンと同じWi-Fiか（ゲスト用は不可）を確認し、Windowsに通信を聞かれたら「許可」を押します。"
+   }
+  },
+  {
    "id": "add",
    "icon": "plus",
    "to": [
@@ -107,6 +123,23 @@
    "ja": {
     "q": "文字が速すぎて読めません",
     "a": "動画を開き、プロパティでその文を短くして、「保存して書き出し」を押します。言葉が少ないほど、読みきれます。"
+   }
+  },
+  {
+   "id": "calmer",
+   "icon": "clock",
+   "to": [
+    "review",
+    "reels"
+   ],
+   "words": "\\b(?:videos?|reels?|it|pictures?|clips?|cuts?|everything)\\b.{0,16}\\btoo (?:fast|quick|hectic|busy|slow)\\b|\\b(?:slower|calmer|slow (?:it|the video) down)\\b|(?:動画|映像|切り替わり|カット|テンポ)\\S{0,6}(?:速すぎ|早すぎ|速い|早い|遅い|忙しい)\\S*|ゆっくり(?:した|に|見)",
+   "en": {
+    "q": "The video is too fast",
+    "a": "In Review, press a picture beside the video: it can be swapped for another clip. For the next videos, choose a calmer kind under Make."
+   },
+   "ja": {
+    "q": "動画のテンポが速すぎます",
+    "a": "「確認」で動画の横の映像を押すと、別のクリップに入れ替えられます。次の動画は「作る」で、落ち着いた種類を選びます。"
    }
   },
   {
@@ -771,6 +804,22 @@
    "ja": {
     "q": "フォントは変えられますか？",
     "a": "動画ごとに変えられます。動画を編集画面で開き、「書体・色・動き」で選んで、「保存して書き出し」を押します。"
+   }
+  },
+  {
+   "id": "tomorrow",
+   "icon": "sun",
+   "to": [
+    "home"
+   ],
+   "words": "\\b(?:open|start|get back to|come back to|find|launch)\\b.{0,24}\\b(?:lazycow|the studio|this page|this)\\b.{0,16}\\b(?:again|tomorrow|later|next time|next day)\\b|\\b(?:tomorrow|next time|later)\\b.{0,24}\\b(?:open|come back|start)\\b|(?:もう一度|また|次に|明日|今度).{0,8}(?:開|起動|始め)(?!い)|(?:スタジオ|このページ)\\S{0,4}(?:開き方|起動)",
+   "en": {
+    "q": "How do I open the studio again tomorrow?",
+    "a": "Open Lazycow Studio on your desktop. Not there? Open Start Lazycow in the folder you unpacked. Everything is as you left it."
+   },
+   "ja": {
+    "q": "明日、もう一度開くにはどうしますか？",
+    "a": "デスクトップの「Lazycow Studio」を開きます。見つからなければ、展開したフォルダの「Start Lazycow」を開きます。続きから使えます。"
    }
   },
   {

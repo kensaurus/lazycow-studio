@@ -1,0 +1,44 @@
+# A real first install on a clean computer of each kind: unpack the download, open the start file, make the sample cafe's first video,
+# and open the studio again "the next day" (scripts/first-install.mjs). The unit tests (ci.yml) run from a checkout with everything
+# already there, so they cannot see a download that moved, a system library that is missing, or a start file that lost its mark.
+# When: a change to the setup, by hand, and every Monday (a download address can die without any change here).
+# Only in the public repository: its minutes are free there, and a private copy would pay for the Macs.
+name: First install
+
+on:
+  pull_request:
+    paths: ['scripts/bootstrap/**', 'Start Lazycow*', 'scripts/app.mjs', 'scripts/launch.mjs', 'scripts/browser.mjs', 'scripts/setup.mjs', 'scripts/first-install.mjs', 'py/requirements*.lock', 'package-lock.json', '.github/workflows/first-install.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '20 21 * * 0'   # Monday 06:20 in Japan
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-install-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    if: ${{ !github.event.repository.private }}
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-15, macos-26, ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Make the download
+        run: node scripts/release-zip.mjs --out dist
+      - name: Install it like a person, and make a video
+        run: node scripts/first-install.mjs --zip dist/Lazycow-Studio.zip --work "${{ runner.temp }}/first"
+        env:
+          CI: 'true'

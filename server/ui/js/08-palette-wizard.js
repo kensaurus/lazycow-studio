@@ -580,7 +580,7 @@ function paintUploads() {
       let row = list.querySelector(`[data-up="${u.id}"]`);
       if (!row) {
         row = document.createElement("div"); row.dataset.up = u.id;
-        row.innerHTML = `<span class="nm"></span><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></span><span class="st"></span>`;
+        row.innerHTML = `<span class="nm"></span><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></span><span class="up-st"></span>`;
         row.querySelector(".nm").textContent = u.name; row.querySelector(".bar").setAttribute("aria-label", u.name);
         list.append(row);
       }
@@ -588,8 +588,8 @@ function paintUploads() {
       const pct = Math.round(u.pct * 100);
       row.querySelector(".bar i").style.transform = `scaleX(${u.pct.toFixed(3)})`;
       row.querySelector(".bar").setAttribute("aria-valuenow", pct);
-      row.querySelector(".st").textContent = u.state === "done" ? "✓" : u.state === "error" ? u.err : u.state === "wait" ? "…" : pct + "%";
-      row.querySelector(".st").title = u.state === "error" ? u.err : "";
+      row.querySelector(".up-st").textContent = u.state === "done" ? "✓" : u.state === "error" ? u.err : u.state === "wait" ? "…" : pct + "%";
+      row.querySelector(".up-st").title = u.state === "error" ? u.err : "";
     }
     let note = host.querySelector(".upnote");
     if (!note) { note = document.createElement("p"); note.className = "upnote"; host.append(note); }

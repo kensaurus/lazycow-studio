@@ -775,7 +775,7 @@ setInterval(() => {
 /* "auto: a fire pit at night (match 0.2772)" → Picked for “a fire pit at night” · strong match.
    Weak is the same 0.20 line the card flags use (py/studio/service.py WEAK_MATCH). */
 // Notes worth a look before approving. Rows from an older studio carry no "look": every one counts, as before.
-function lookChecks(r) { return (r?.checks || []).filter((c) => c.look !== false); }
+function lookChecks(r) { return (r?.checks || []).filter((c) => c.look !== false && !woFine(r.slug, c)); }
 function roleText(role) {
   const m = /^auto:\s*(.+?)\s*\(match ([\d.]+)\)\s*$/i.exec(role || "");
   if (!m) return esc(role || "");

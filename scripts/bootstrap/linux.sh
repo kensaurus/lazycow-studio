@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lazycow Studio Setup for Linux (what `npx lazycow install` runs on Linux, or: bash scripts/bootstrap/linux.sh).
+# Lazycow Studio Setup for Linux (what "Start Lazycow.sh" and `npx lazycow install` run the first time).
 # Downloads one pinned copy of Node, uv (which brings Python 3.13) and, if you say yes, ffmpeg; checks each against the
 # SHA-256 in versions.json; keeps them in ~/.local/share/Lazycow. No sudo, no system packages, nothing on the system PATH.
 # x86_64 or arm64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or newer). Not musl (Alpine).
@@ -63,6 +63,12 @@ ask() {
   printf '%s' "${a:-$2}"
 }
 sha() { sha256sum "$1" | cut -d' ' -f1; }
+# Why a step that downloads stopped: a full disk says so itself only deep in the log.
+why() {
+  local gb; gb=$(df -Pk "$1" 2>/dev/null | awk 'NR==2 {print int($4 / 1048576)}')
+  if [ "${gb:-9}" -lt 2 ]; then printf 'The disk is nearly full (%s GB left). Free at least 6 GB, then run the setup again.' "$gb"
+  else printf 'Check the internet connection, then run the setup again. It carries on where it stopped.'; fi
+}
 size() { if [ -f "$1" ]; then wc -c < "$1" | tr -d ' '; else echo 0; fi; }
 # The download goes to a .part file named after its fingerprint, so a stopped one carries on where it was: after a dropped line
 # here, or when the setup is opened again. Four tries in a row that bring nothing end it. The finished file is checked; a piece that
@@ -74,7 +80,12 @@ fetch() {  # url sha name
   while :; do
     had=$(size "$part")
     if [ "$had" -gt 0 ]; then say "      continuing $3 from $((had / 1000000)) MB ..."; else say "      downloading $3 ..."; fi
-    code=$(curl -L --fail --connect-timeout 30 --speed-limit 1 --speed-time 60 -# -C - -w '%{http_code}' -o "$part" "$1"); err=$?
+    if command -v curl >/dev/null 2>&1; then
+      code=$(curl -L --fail --connect-timeout 30 --speed-limit 1 --speed-time 60 -# -C - -w '%{http_code}' -o "$part" "$1"); err=$?
+    else  # a new Ubuntu has wget and no curl. It ends well when there is nothing more to send; a server that cannot add to a piece gives an error.
+      code=200; wget -q -c -t 1 -T 60 -O "$part" "$1"; err=$?
+      [ "$err" != 0 ] && [ "$had" -gt 0 ] && [ "$(size "$part")" = "$had" ] && [ "$idle" -ge 2 ] && err=33
+    fi
     if { [ "$err" = 0 ] || [ "$code" = 416 ]; } && [ -f "$part" ]; then  # 416: there is nothing more to send
       mv -f "$part" "$out"
       if [ "$(sha "$out")" = "$2" ]; then ok "$3 (fingerprint checked)"; return; fi
@@ -110,7 +121,8 @@ case "$(uname -m)" in
   aarch64|arm64) ARCH=linux-arm64; LOCK=requirements-linux-arm64.lock ;;
   *) fail "This processor ($(uname -m)) is not supported." "Lazycow Studio runs on 64-bit Intel/AMD (x86_64) or 64-bit ARM (aarch64)." ;;
 esac
-for tool in curl tar gzip sha256sum awk sort; do
+command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || fail "Neither curl nor wget is here, and the setup downloads with one of them." "$(sh "$ROOT/scripts/bootstrap/doctor.sh" --how-to-get curl), then run the setup again."
+for tool in tar gzip sha256sum awk sort; do
   command -v "$tool" >/dev/null 2>&1 || fail "The command \"$tool\" is missing." "Install \"$tool\" with your system's package manager, then run the setup again."
 done
 GLIBC=$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')
@@ -148,6 +160,8 @@ if ! "$UV" --version 2>/dev/null | grep -q "$(val uv.version)"; then
   rm -rf "$LC/uv" "$LC/unpack"; mkdir -p "$LC/unpack"; tar -xzf "$LC/download/uv-$ARCH.tar.gz" -C "$LC/unpack"
   mv "$LC/unpack/$(val "uv.$ARCH.dir")" "$LC/uv"; rm -rf "$LC/unpack"
 fi
+# A work or school network (and some antivirus) signs the traffic itself: trust what this computer trusts, not only the built-in list.
+export UV_SYSTEM_CERTS=1 NODE_USE_SYSTEM_CA=1
 export UV_PYTHON_INSTALL_DIR="$LC/python" UV_CACHE_DIR="$LC/uv-cache" UV_NO_MODIFY_PATH=1 UV_PYTHON_PREFERENCE=only-managed
 PY="$DATA/venv/bin/python"
 if [ ! -x "$PY" ]; then
@@ -155,7 +169,7 @@ if [ ! -x "$PY" ]; then
   "$UV" venv "$DATA/venv" --python "$(val python)" >>"$LOG" 2>&1 || fail "Could not make the Python environment." "See the log."
 fi
 say "      installing the studio's Python packages (the search model alone is ~300 MB) ..."
-"$UV" pip sync --python "$PY" --torch-backend cpu --require-hashes "$ROOT/py/$LOCK" >>"$LOG" 2>&1 || fail "The Python packages did not install." "Check the internet connection and run it again; it resumes. The log says which package failed."
+"$UV" pip sync --python "$PY" --torch-backend cpu --require-hashes "$ROOT/py/$LOCK" >>"$LOG" 2>&1 || fail "The Python packages did not install." "$(why "$DATA")"
 ok "python $("$PY" --version | cut -d' ' -f2), packages checked against their hashes"
 
 step 5 "ffmpeg"
@@ -180,7 +194,7 @@ fi
 
 step 6 "The studio's packages (npm)"
 cd "$ROOT" || exit 1
-npm ci --omit=dev --no-audit --no-fund --loglevel=error >>"$LOG" 2>&1 || fail "npm could not install the studio's packages." "Check the internet connection and try again."
+npm ci --omit=dev --no-audit --no-fund --loglevel=error >>"$LOG" 2>&1 || fail "npm could not install the studio's packages." "$(why "$ROOT")"
 ok "packages installed"
 
 step 7 "Settings and the picture-quality model"

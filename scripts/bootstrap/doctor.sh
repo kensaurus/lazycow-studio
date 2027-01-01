@@ -13,10 +13,23 @@
 
 JSON=0
 DIR="$HOME"
+# The command that installs a missing program on this kind of Linux, to copy and paste.
+how() {
+  for m in "apt-get:sudo apt install" "dnf:sudo dnf install" "pacman:sudo pacman -S" "zypper:sudo zypper install"; do
+    command -v "${m%%:*}" >/dev/null 2>&1 && { printf 'Open a terminal and run: %s %s' "${m#*:}" "$1"; return; }
+  done
+  printf 'Install %s' "$1"
+}
+# The HTTP code of a start page, or 000. A new Ubuntu has wget and no curl.
+head_code() {
+  if command -v curl >/dev/null 2>&1; then curl -s -I -o /dev/null -m "$2" -w '%{http_code}' "$1" 2>/dev/null
+  else LC_ALL=C wget -S --spider -t 1 -T "$2" --max-redirect=0 "$1" 2>&1 | awk '$1 ~ /^HTTP\// { c = $2 } END { print c ? c : "000" }'; fi
+}
 while [ $# -gt 0 ]; do
   case "$1" in
     --json) JSON=1 ;;
     --dir) shift; DIR="${1:-$HOME}" ;;
+    --how-to-get) how "${2:-curl}"; exit 0 ;;
   esac
   shift
 done
@@ -124,14 +137,15 @@ ffmpeg.martin-riedl.de https://ffmpeg.martin-riedl.de/ 1 ffmpeg
 huggingface.co https://huggingface.co/ 0 the-footage-search-model
 raw.githubusercontent.com https://raw.githubusercontent.com/ 0 the-picture-quality-model
 api.openverse.org https://api.openverse.org/v1/ 0 free-music"
-if command -v curl >/dev/null 2>&1; then
+if command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1; then
   TMP=$(mktemp -d 2>/dev/null || mktemp -d -t lazycow)
   n=0
   # A here-document, not a pipe: the loop runs in this shell, so `wait` waits for every curl it started.
   while read -r host url need what; do
     n=$((n + 1))
-    ( code=$(curl -s -I -o /dev/null -m 5 -w '%{http_code}' "$url" 2>/dev/null)
-      case "$code" in 5??) sleep 1; code=$(curl -s -I -o /dev/null -m 5 -w '%{http_code}' "$url" 2>/dev/null) ;; esac
+    ( code=$(head_code "$url" 5)
+      # Once more, with patience: a slow line cannot take eleven questions at once in 5 s.
+      case "$code" in 5??|000|"") sleep 1; code=$(head_code "$url" 20) ;; esac
       printf '%s %s %s %s\n' "$host" "${code:-000}" "$need" "$what" > "$TMP/$n" ) &
   done <<EOF
 $HOSTS
@@ -157,7 +171,7 @@ EOF
   elif [ "$HARD" -gt 0 ]; then check net blocked "Downloads" "$DOWN" "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed, or set HTTPS_PROXY. If they answer with an error, try again in a few minutes."
   else check net slow "Downloads" "$DOWN" "The install works; the features named wait until these answer. Check a firewall or proxy."; fi
 else
-  check net blocked "Downloads" "curl is missing" "Install curl (the setup downloads with it), then run this again."
+  check net blocked "Downloads" "curl and wget are missing" "$(how curl), then run this again."
 fi
 
 case "$TOP" in 0) VERDICT=READY ;; 1) VERDICT=SLOW ;; *) VERDICT=BLOCKED ;; esac

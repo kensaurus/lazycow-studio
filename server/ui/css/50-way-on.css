@@ -1,0 +1,19 @@
+/* A way on where somebody got stuck (js/80-way-on.js). */
+.wo-out { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 14px; font-size: 14px; }
+.wo-out .tag { font-size: 13px; padding: 4px 8px; }
+.wo-now { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 0 0 12px; padding: 10px 14px; background: var(--panel); border-left: 4px solid var(--larch); color: var(--text); }
+.wo-can { display: grid; gap: 6px; justify-items: start; margin: 0 0 14px; } .wo-can p { margin: 0; }
+.wo-hand { background: var(--panel); color: var(--text); padding: 16px 18px; margin: 0 0 14px; }
+.wo-hand h2 { margin: 0 0 12px; } .wo-hand > p { margin: 12px 0 0; }
+.wo-hand ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.wo-hand li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; align-items: start; }
+.wo-hand img { width: 84px; aspect-ratio: 9 / 16; object-fit: cover; } .wo-hand li b { display: block; margin: 0 0 8px; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .wo-hand li .row > button { flex: 1 1 100%; } }
+.wo-look { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px; font-size: 15px; } .wo-look > span { flex: 1 1 24ch; }
+.wo-easy { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; background: var(--panel); color: var(--text); padding: 16px 18px; margin: 0 0 14px; border-left: 4px solid var(--larch); }
+.wo-easy > div { flex: 1 1 40ch; } .wo-easy h2 { margin: 0 0 4px; } .wo-easy p { margin: 0; max-width: 70ch; }
+.wo-fb { margin: 8px 0 14px; max-width: 70ch; }
+ol.idealist:is(.wo-fb, .ytown *) { list-style: none; counter-reset: wo; padding-left: 0; }
+ol.idealist:is(.wo-fb, .ytown *) > li { counter-increment: wo; position: relative; padding-left: 40px; }
+ol.idealist:is(.wo-fb, .ytown *) > li::before { content: counter(wo); position: absolute; left: 0; top: 10px; width: 26px; height: 26px; display: grid; place-items: center; background: var(--text); color: var(--panel); font: 700 14px/1 var(--ui); }
+.acr-panel .accform > p { grid-column: 1 / -1; max-width: 80ch; }

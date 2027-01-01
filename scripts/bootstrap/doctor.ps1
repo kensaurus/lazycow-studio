@@ -58,6 +58,7 @@ $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { 
 $archName = switch ($arch) { "AMD64" { "x64" } "ARM64" { "arm64" } default { "x86" } }
 if (-not [Environment]::Is64BitOperatingSystem) { Add-LcCheck "system" "blocked" "System" "$osName 32-bit" "Lazycow needs 64-bit Windows 10 or 11." }
 elseif ($build -lt 17134) { Add-LcCheck "system" "blocked" "System" "Windows build $build" "Update Windows to 10 version 1803 or newer (the setup needs its built-in curl)." }
+elseif ($archName -eq "arm64" -and $build -lt 22000) { Add-LcCheck "system" "blocked" "System" "$osName on ARM" "Windows 10 on ARM cannot run 64-bit programs for other processors. Update to Windows 11, which is free." }
 elseif ($archName -eq "arm64") { Add-LcCheck "system" "slow" "System" "$osName on ARM" "The setup's tools are x64 builds, so they run under Windows' emulation: everything works, more slowly." }
 else { Add-LcCheck "system" "ok" "System" "$osName, 64-bit" "" }
 
@@ -92,7 +93,7 @@ else { Add-LcCheck "disk" "ok" "Free space on $drive" "$freeText $needs" "" }
 
 # Download hosts: one HEAD each, all at once, 5 s. A start page may answer 403 or 404 and still serve the files, so any
 # answer counts but a server error (5xx, asked once more) or a proxy that wants a sign-in (407).
-$down = @(); $bad = @(); $hardDown = 0; $okCount = 0
+$down = @(); $bad = @(); $hardDown = 0; $okCount = 0; $slow = $null; $LcQuiet = 0
 try {
   Add-Type -AssemblyName System.Net.Http
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -105,9 +106,10 @@ try {
   try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks, 7000) } catch { }
   for ($k = 0; $k -lt $LcHosts.Count; $k++) {
     $code = if ($tasks[$k].Status -eq "RanToCompletion") { [int]$tasks[$k].Result.StatusCode } else { 0 }
-    if ($code -ge 500) {
+    if (($code -ge 500 -or $code -eq 0) -and $LcQuiet -lt 2) {  # once more, with patience: a slow line cannot take ten questions at once in 5 s
       Start-Sleep -Seconds 1
-      try { $code = [int]$client.SendAsync((New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Head, $LcHosts[$k][1]))).Result.StatusCode } catch { $code = 0 }
+      if (-not $slow) { $slow = New-Object System.Net.Http.HttpClient($handler); $slow.Timeout = [TimeSpan]::FromSeconds(20) }
+      try { $code = [int]$slow.SendAsync((New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Head, $LcHosts[$k][1]))).Result.StatusCode } catch { $code = 0; $LcQuiet++ }
     }
     if ($code -gt 0 -and $code -lt 500 -and $code -ne 407) { $okCount++; continue }
     if ($code -eq 0) { $down += ($LcHosts[$k][0] + " (" + $LcHosts[$k][2] + ")") }

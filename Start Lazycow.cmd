@@ -13,4 +13,10 @@ if exist "%LOCALAPPDATA%\Lazycow\node\node.exe" if exist "%~dp0.env" if exist "%
   "%LOCALAPPDATA%\Lazycow\node\node.exe" "%~dp0scripts\app.mjs"
   exit /b
 )
+rem A school or company can forbid scripts for the whole computer. The hidden window below would then vanish without a word.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\bootstrap\probe.ps1" >nul 2>&1
+if errorlevel 1 (
+  powershell -NoProfile -WindowStyle Hidden -Command "Add-Type -AssemblyName System.Windows.Forms; $t = if ((Get-UICulture).Name -like 'ja*') { '\u3053\u306e\u30d1\u30bd\u30b3\u30f3\u3067\u306f\u3001\u7ba1\u7406\u8005\u306e\u8a2d\u5b9a\u3067\u30bb\u30c3\u30c8\u30a2\u30c3\u30d7\u3092\u52d5\u304b\u305b\u307e\u305b\u3093\u3002\u7ba1\u7406\u8005\u306b\u76f8\u8ac7\u3059\u308b\u304b\u3001\u5225\u306e\u30d1\u30bd\u30b3\u30f3\u3092\u304a\u4f7f\u3044\u304f\u3060\u3055\u3044\u3002' } else { 'This computer does not allow the setup to run: its administrator has switched scripts off. Ask them, or use another computer.' }; [void][System.Windows.Forms.MessageBox]::Show([Text.RegularExpressions.Regex]::Unescape($t), 'Lazycow Studio')"
+  exit /b
+)
 start "" /min powershell -NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0scripts\bootstrap\window.ps1"

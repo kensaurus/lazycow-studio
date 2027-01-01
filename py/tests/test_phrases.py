@@ -157,6 +157,7 @@ def test_the_footage_count_is_kept_with_the_stamp_the_studio_really_makes(monkey
     (tmp_path / "a.json").write_text("{}", encoding="utf-8")
     monkeypatch.setattr(config, "PROJECTS", tmp_path)
     monkeypatch.setattr(service, "_FOOTAGE", {})
+    monkeypatch.setattr(service, "_library_counts", lambda: {"ranch": 4})
     of = service.handle({"cmd": "footage", "peek": True})["count"]
     service.handle({"cmd": "footage", "counted": {"reelsLeft": 7}, "of": of})
     assert service.handle({"cmd": "footage", "peek": True}) == {"reelsLeft": 7}
@@ -166,6 +167,7 @@ def test_the_footage_count_is_handed_in_and_kept_only_for_the_state_it_was_begun
     from studio import footage
 
     monkeypatch.setattr(service, "_FOOTAGE", {})
+    monkeypatch.setattr(service, "_library_counts", lambda: {"ranch": 4})
     state = [(3, 1766599873123456789)]
     monkeypatch.setattr(service, "_reels_stamp", lambda: state[0])
     monkeypatch.setattr(footage, "report", lambda: pytest.fail("the service counted itself: every page waits"))
@@ -175,6 +177,8 @@ def test_the_footage_count_is_handed_in_and_kept_only_for_the_state_it_was_begun
     assert service.handle({"cmd": "footage", "counted": {"reelsLeft": 7}, "of": of}) == {"reelsLeft": 7}
     assert peek() == {"reelsLeft": 7} == service.handle({"cmd": "footage"}), "kept"
     assert "count" in peek(fresh=True)
+    monkeypatch.setattr(service, "_library_counts", lambda: {"ranch": 7})
+    assert "count" in peek(), "clips came in: counted again"
     state[0] = (4, 200)  # a reel was made
     of = peek()["count"]
     service._themes_changed()  # and a theme saved while the count ran

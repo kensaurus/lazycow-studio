@@ -1067,8 +1067,9 @@ def handle(req: dict) -> object:
                 _FOOTAGE.update(data=req["counted"], at=_t.time(), stamp=was)
             return req["counted"]
         # Kept ten minutes, and counted again as soon as a reel is made or changed (BL-134: the estimate stayed put
-        # while reels were being made from the clips it counted).
-        stamp = " ".join(map(str, _reels_stamp()))  # text: it travels through JavaScript and back, and must come back unchanged
+        # while reels were being made from the clips it counted), or when clips come in (1 Jan 2027: three more arrived
+        # from a phone, and "left out" still spoke of the four before them).
+        stamp = " ".join(map(str, (*_reels_stamp(), json.dumps(_library_counts(), default=str))))  # text: it travels through JavaScript and back, and must come back unchanged
         if req.get("fresh") or not _FOOTAGE.get("data") or _t.time() - _FOOTAGE.get("at", 0) > 600 or _FOOTAGE.get("stamp") != stamp:
             if req.get("peek"):
                 return {"count": f"{stamp} {_FOOTAGE.get('themes', 0)}"}

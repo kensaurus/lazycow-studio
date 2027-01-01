@@ -281,6 +281,8 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_EXTRA_SOURCES` | More footage folders outside `STUDIO_SOURCE`, semicolon-separated. |
 | `STUDIO_LIVE_PAGE` | `1` = read the page's files on every load, for work on the page itself. Otherwise a running studio keeps the page it started with, and offers a restart when newer files are there. |
 | `STUDIO_WATCH_MINUTES` | Minutes between checks of every footage folder for new files (`0` = off). |
+| `STUDIO_DROP_QUIET` | How long a phone upload must be quiet before the new clips are counted, in milliseconds (empty = 6000). |
+| `LAZYCOW_PACKAGE` | The npm package *Update Lazycow* fetches (empty = `lazycow@latest`). Only for trying a version before it is out. |
 | `STUDIO_SPARES` | How many Pythons wait ready, so short questions are answered sooner (0 to 8, default 2; about 40 MB each; `0` = none). |
 | `STUDIO_READ_LIMIT_S` | Seconds the footage search may take over a look before it is started again (default 300). |
 | `STUDIO_WORK_LIMIT_S` | The same for work that writes (default 600). |

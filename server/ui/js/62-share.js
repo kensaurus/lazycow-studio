@@ -63,7 +63,8 @@ function opMarks(r) {
 
 /* ---- Show us your reel ---- */
 const SH_DONE = "lc.share.done", SH_ASK = "lc.share.ask";
-/** After a yes: the card is asked for once, on this browser, and never in the sample. */
+/** After a post of their own is written down: the card is asked for once, on this browser, and never in the sample. Asked
+    right after Approve it was the brightest thing on the page, before the video had gone anywhere (1 Jan 2027). */
 function shAsk() { if (!inSample() && !lsGet(SH_DONE, "")) lsSet(SH_ASK, "1"); }
 const shBody = () => tr("sh_c.body", { v: about?.version || "" }).trim();
 const shUrl = () => "https://github.com/kensaurus/lazycow-studio/discussions/new?" + new URLSearchParams({ category: "show-and-tell", title: tr("sh_c.title"), body: shBody() });

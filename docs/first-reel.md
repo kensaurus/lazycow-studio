@@ -6,7 +6,7 @@ From the download to one reel: a short, upright video for the phone. About ten m
 
 **Have ready:**
 
-- **A computer**: 64-bit Windows 10 or 11, or a Mac with Apple silicon (macOS 14 or newer). 6 GB of memory, 9 GB of free disk. The setup checks this for you ([what you need](reference.md#what-you-need)).
+- **A computer**: 64-bit Windows 10 or 11, a Mac with an Apple chip (M1 or newer, macOS 14 or newer), or 64-bit Linux. Not a phone, a tablet or a Chromebook. 6 GB of memory, 9 GB of free disk. The setup checks this for you ([what you need](reference.md#what-you-need)).
 - **Ten video clips**: Your own, in one folder, each about 5 seconds or longer. Not sure they will do? [Filming guide](filming-guide.md). None at all? There is a sample cafe in step 1.
 
 ## 1. Install it (2 minutes, then wait)
@@ -16,10 +16,13 @@ From the download to one reel: a short, upright video for the phone. About ten m
 1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it. Keep that folder: it is the program.
 2. Double-click **Start Lazycow**.
 3. Windows may say "Windows protected your PC", because it has not seen this file before. Press
-   **More info**, then **Run anyway**. The code is open, if you want to read it first.
-   On a Mac, the first time: open **System Settings › Privacy & Security** and press **Open Anyway**.
+   **More info**, then **Run anyway**. The code is open, if you want to read it first. No **Run anyway** there? This Windows opens only programs it already knows, often at a school or a company. Use another computer for now.
+   On a Mac: the first time, macOS stops it: press **Done** (not Move to Trash). Within an hour, open **System Settings › Privacy & Security**, scroll down and press **Open Anyway**. It asks for your Mac's password.
+   On Linux: right-click **Start Lazycow.sh**, then **Run as a Program**.
 4. Press **Set it up**. Setup downloads about 1.3 GB, asks nothing, and opens the studio. (Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question to take the suggestion.)
 5. A blank page asks what you do. Write one sentence, look at what it will set, and press **Set it up**. Or press **Skip** and do it later. [What to write](use-cases.md)
+
+**Next time:** open **Lazycow Studio** on your desktop. Not there? Open **Start Lazycow** in the folder you unpacked. Everything is as you left it.
 
 ![Settings › Overview: a card for each thing the studio needs, with what is set and what is left](img/pages/setup.gif)
 

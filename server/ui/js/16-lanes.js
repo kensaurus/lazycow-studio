@@ -615,8 +615,9 @@ function footFacts(it) {
    what to film next with which camera. The numbers come from /api/footage/health (counted in the studio). */
 document.addEventListener("click", (e) => { if (e.target.closest("[data-shootall]")) { foot.shootAll = !foot.shootAll; renderHome(true); } });
 function loadFootHealth() {
-  if (foot.h) return;
-  foot.h = { loading: true };
+  const lib = overview?.library?.ranch ?? 0;  // clips came in: counted again, and the old numbers stay until the new ones are here
+  if (foot.h && (foot.h.loading || foot.h.error || foot.hLib === lib)) return;
+  foot.hLib = lib; foot.h ||= { loading: true };
   api("/api/footage/health").then((h) => { foot.h = h; renderHome(true); }).catch((err) => { foot.h = { error: err.message }; renderHome(true); });
 }
 const moreReels = () => { const m = foot.h?.more; return m ? (m.low === m.high ? String(m.low) : `${m.low}–${m.high}`) : ""; };

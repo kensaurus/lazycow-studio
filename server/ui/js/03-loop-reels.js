@@ -300,7 +300,7 @@ function makerHtml() {
   // BL-145: fewer clips than one reel needs is said under Make (mkWhyHtml), with the button greyed; this line is for a
   // library that can make reels, just not many different ones.
   const tooLittle = overviewLoaded && lib >= MK.need && lib < 40;
-  mkFitLoad();
+  facesLoad(); mkFitLoad();
   const block = mkMakeBlock([...(autoThemes || [])].filter((k) => themes?.[k]));
   return `<div class="hero maker">
       <div style="flex:1;min-width:0">
@@ -321,7 +321,7 @@ function makerHtml() {
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
-        <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr(themes && !keys.length ? "make.pickstory" : "make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
+        <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr(themes && !keys.length ? "make.pickstory" : "make.pickfirst")}</button>
         <details class="mk-more"${mkMoreOpen ? " open" : ""}><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoMood !== "any" ? " · " + esc(tr(`td_cut.${autoMood}`)) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoAsks ? " · " + esc(tr("aq.make")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "auto" ? "on" : ""}"><input type="radio" name="autoCut" value="auto" ${autoCut === "auto" ? "checked" : ""}>${ico("layers", "sm")}${tr("make.cutauto")}</label>
@@ -563,7 +563,7 @@ function reelFacts(r) {
       ${r.rendered && !r.house ? vxNumHtml(r) : ""}
       ${s === "draft" ? `<div class="card-acts"><button class="go" data-render="${esc(r.slug)}" data-kind="make">${ico("clapper", "sm")}${tr("act.makeit")}</button>${r.theme && vxType(r) !== "explainer" ? `<button class="mini" data-remake="${esc(r.theme)}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>` : ""}<button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
       ${ready ? `<div class="card-acts">
-        <button class="go ${unreviewed ? "review" : ""}" data-go="${esc(r.slug)}" data-kind="${unreviewed ? "open" : "send"}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>
+        <button class="go ${unreviewed ? "review" : ""}" ${!unreviewed && uiLevel === "simple" && !suNets().signed ? "data-phhere" : "data-go"}="${esc(r.slug)}" data-kind="${unreviewed ? "open" : "send"}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>
         ${vxType(r) === "explainer" ? `<a class="btn mini" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<button class="mini" data-remake="${esc(r.theme || "")}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>
         <button class="mini" data-alt="${esc(r.slug)}" title="${esc(tr("act.openingtip"))}" data-kind="make">${ico("clapper", "sm")}${tr("act.opening")}</button>`}
         <button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}

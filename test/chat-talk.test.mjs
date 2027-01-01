@@ -69,7 +69,7 @@ test("go back, start over, and a mistake that is mended one question later", asy
 
 test("an answer to another question counts, and nobody is asked the same thing for ever", async () => {
   const s = studio(); await s.say("Vlogs"); await s.say("my garden"); let a = await s.say("insta and tiktok"); assert.deepEqual([a.set.networks, a.set["project.name"], a.asks], [["instagram", "tiktok"], undefined, "project.name"]);
-  await s.say("Green"); a = await s.say("blah"); assert.match(a.says, /closest one, or “Choose for me”/); assert.equal(a.asks, "goals.make"); await s.say("blah"); a = await s.say("blah"); assert.match(a.says, /took the suggestion for now/); assert.equal(a.set["goals.make"], 2); assert.equal(a.asks, "project.noPrices");
+  await s.say("Green"); a = await s.say("blah"); assert.match(a.says, /closest one, or take the one marked “Suggested”/); assert.equal(a.asks, "goals.make"); await s.say("blah"); a = await s.say("blah"); assert.match(a.says, /took the suggestion for now/); assert.equal(a.set["goals.make"], 2); assert.equal(a.asks, "project.noPrices");
   for (const t of ["idk", "whatever", "どちらでもいい", "👍"]) { const q = studio(); const b = await q.say(t); assert.ok(b.set["drafts.kinds"]?.length, t); }
   const h = studio(); await h.say("hello"); a = await h.say("A noodle place"); assert.equal(a.asks, "drafts.kinds", "a greeting does not use the question up");
 });

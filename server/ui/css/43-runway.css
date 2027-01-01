@@ -20,6 +20,7 @@
 /* Today: the same in one line. */
 .rw-line { display: inline-flex; align-items: center; gap: 12px; margin-top: 18px; color: inherit; font: 600 15px/1.35 var(--ui); text-decoration: none; max-width: 44ch; } .rw-line:is(:hover, :focus-visible) > span:last-child { text-decoration: underline; text-underline-offset: 3px; }
 .rw-mini { display: grid; grid-template-columns: repeat(4, 42px); gap: 6px; flex: none; } .rw-mini i.on { background: currentColor; }
+@media (min-width: 701px) and (max-width: 1100px) { .rw-line { max-width: none; } .rw-mini { grid-template-columns: repeat(2, auto); } .rw-mini > span:nth-child(n + 3) { display: none; } }
 @media (max-width: 700px) { .rw-line { margin-top: 12px; } .rw-mini { grid-template-columns: repeat(2, 42px); } .rw-mini > span:nth-child(n + 3) { display: none; } }
 
 /* The proposal. */
