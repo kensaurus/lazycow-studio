@@ -26,6 +26,7 @@ const JOB_JA = [[/^finished$/, "完了"],
   [/^grading the best moment of each clip$/, "各素材のいちばん良い瞬間を選んでいます"], [/^rendering words and picture at (\S+)$/, "$1で文字と映像を書き出しています"],
   [/^mixing music and sound effects$/, "音楽と効果音を合わせています"], [/^cutting a copy for every network$/, "SNSごとの版を作っています"],
   [/^mixing sound$/, "音を合わせています"], [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
+  [/^Footage dropped on the studio page is being catalogued\.$/, "追加した素材を読み込んでいます。"],
   [/^checking every footage folder for new files$/, "素材のフォルダに新しいファイルがないか見ています"], [/^adding (\d+) new files$/, "新しいファイル$1点を追加しています"],
   [/^looking at the new videos and photos$/, "新しい動画と写真を見ています"], [/^looking at (\d+) files an earlier look did not finish$/, "前回見終わらなかった$1点を見ています"],
   [/^downloading (\d+) picked items$/, "選んだ$1点を取り込んでいます"], [/^looking for new footage on Drive$/, "ドライブに新しい素材がないか見ています"],
@@ -261,6 +262,11 @@ const mins = (s) => s == null ? "" : s < 60 ? tr("eta.sec") : tr("eta.min", { n:
 const span = (s) => s == null ? "" : s < 60 ? tr("dur.sec") : s < 5400 ? tr("dur.min", { n: Math.round(s / 60) }) : tr("dur.h", { n: (s / 3600).toFixed(1) });  // how long something takes
 
 /* ---------- system: is the server up, current, and is this computer up to it? ---------- */
+/** What stops the work, in the words for it: a missing part or a full disk is no weak computer. */
+function sysBlockKey(h) {
+  const bad = (h?.checks || []).filter((c) => c.level === "blocked").map((c) => c.id);
+  return bad.some((id) => ["cpu", "ram"].includes(id)) ? "sys.blockedmsg" : bad.includes("disk") ? "sys.blockeddisk" : bad.length ? "sys.blockedpart" : "sys.blockedmsg";
+}
 const sys = {
   health: null, build: null, browser: null, down: false, msgs: new Map(),
   closed: new Set(),
@@ -299,7 +305,7 @@ const sys = {
      (a narrow window or a software GPU makes the editor clumsy; it does not slow a render). */
   msgKey() {
     const m = this.health?.verdict;
-    if (m === "blocked") return "sys.blockedmsg";
+    if (m === "blocked") return sysBlockKey(this.health);
     if (m === "slow") return "sys.slowmsg";
     return this.verdict() === "blocked" ? "sys.browserblocked" : "sys.browsermsg";
   },
@@ -333,6 +339,8 @@ const sys = {
     if (h.stale && h.restartPending) this.say("stale", "ok", tr("sys.restartlater"), "");
     else if (h.stale) this.say("stale", "warn", tr("sys.stale"), `<button data-sysrestart="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.restart")}</button>`);
     else this.clear("stale");
+    // A newer Lazycow used this project last: it waits (server/data-age.mjs). Red, so that closing the line does not hide it for good.
+    if (h.newerData) this.say("newer", "bad", tr("sys.newer", { v: esc(h.newerData), own: esc(h.version) }), !sysHere() ? "" : `${h.canUpdate ? `<button data-sysup="1" data-kind="bring">${ico("download", "sm")}${tr("sys.update")}</button>` : `<a class="btn" href="https://kensaur.us/lazycow/${lang === "ja" ? "ja/" : ""}" target="_blank" rel="noopener" data-kind="open">${tr("sys.newerget")}</a>`}<button data-sysolder="1" data-kind="bring">${tr("sys.newerstay")}</button>`);
     this.browser ??= await browserChecks();
     const v = this.verdict();
     let seen = ""; try { seen = localStorage.getItem("studio.sysSeen") || ""; } catch { /* private mode */ }
@@ -404,11 +412,22 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#aboutClose, [data-aboutx]") || e.target === $("#aboutModal")) { $("#aboutModal").classList.remove("on"); return; }
   const doc = e.target.closest("[data-doc]");
   if (doc) { showDoc(doc.dataset.doc); return; }
-  const upd = e.target.closest("#sysUpdate");
+  const upd = e.target.closest("#sysUpdate, [data-sysup]");
   if (upd) {
     upd.disabled = true;
     try { await post("/api/update", {}); toast(esc(tr("sys.updating")), 20000); } catch (err) { sysWhy(err); }
     upd.disabled = false; return;
+  }
+  const older = e.target.closest("[data-sysolder]");
+  if (older) {
+    if (!await askDrop(tr("sys.newerask", { v: esc(sys.health?.newerData || "") }), tr("sys.newerstay"))) return;
+    older.disabled = true; older.textContent = tr("sys.newerbusy");
+    try { await post("/api/newer-data/use", {}); } catch (err) { if (!err.offline) { older.disabled = false; older.textContent = tr("sys.newerstay"); return sysWhy(err); } }
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      try { const h = await (await fetch("/api/health", { cache: "no-store" })).json(); if (h.build && !h.newerData) { location.reload(); return; } } catch { /* still restarting */ }
+    }
+    return sys.say("stale", "bad", tr("sys.restartfail"), "");
   }
   if (e.target.closest("#sysStop")) {
     if (!await askDrop(tr("sys.stopask"), tr("sys.stop"))) return;
@@ -517,6 +536,7 @@ function paintStatus() {
   st.innerHTML = down ? `<b class="sbm"><i class="led down"></i>${esc(tr("sb.mode.down"))}</b><span>${esc(tr("sb.down"))}</span>`
     : busy.length ? `<b class="sbm"><i class="led busy"></i>${esc(tr("sb.mode.busy"))}</b><span>${esc(eta ? tr("sb.rendering", { n: busy.length, t: mins(eta) }) : tr(busy.length === 1 ? "grp.n1" : "grp.n", { n: busy.length }))}${run ? `<span class="sbx"> · ${esc(tr("sb.now", { s: reelName(run.slug) }))}</span>` : ""}</span>`
     : other.length ? `<b class="sbm"><i class="led busy"></i>${esc(tr("sb.mode.work"))}</b><span>${esc(otherTxt)}</span>`
+    : autoWaiting ? `<b class="sbm"><i class="led busy"></i>${esc(tr("sb.mode.work"))}</b><span>${esc(tr("wo.start"))}</span>`
     : `<b class="sbm"><i class="led"></i>${esc(tr("sb.mode.ready"))}</b><span class="sr">${esc(tr("sb.ready"))}</span>`;
   if (busy.length && otherTxt) st.lastElementChild?.insertAdjacentHTML("beforeend", `<span class="sbx"> · ${esc(otherTxt)}</span>`);
   const next = typeof upcomingPosts === "function" && postsLoaded ? upcomingPosts(1)[0] : null;
@@ -886,7 +906,7 @@ function flashAnchor(name, tries = 40) {
     if (r.top < -4 || r.top > innerHeight * 0.6) now.scrollIntoView(at(now));
   }, ms);
 }
-function showHome() { pause(); sys.clear("draft"); $("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); renderHome(); gdPaint(); setTitle(); }
+function showHome() { pause(); sys.clear("draft"); $("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); renderHome(); gdPaint(); paintNav(); setTitle(); }  // the place in the top bar too: Back from the editor left Make lit over Review (2 Jan 2027)
 async function loadReels(open) {
   await loadOverview();
   if (open && reel?.slug === open && !atHome()) await openReel(open);
@@ -957,7 +977,7 @@ function busyChip(j, what) {
 document.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-cancel]"); if (!c) return;
   e.preventDefault();  // the card under the button must not open
-  if (!(await askDrop(tr(c.dataset.ask || "job.stopask", { s: c.dataset.cancel }), tr("ask.stop")))) return;
+  if (!(await askDrop(tr(c.dataset.ask || "job.stopask", { s: c.dataset.cancel }), tr("ask.stop"), tr("ask.goon")))) return;
   c.disabled = true;
   try { await post("/api/job/cancel", { slug: c.dataset.cancel }); toast(`${ico("x", "sm")} ${esc(tr("job.stopping", { s: c.dataset.cancel }))}`); }
   catch (err) { c.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
@@ -1176,7 +1196,7 @@ function renderAudioTab() {
     ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">${tr("et.volume")}</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
       <div class="row"><span class="meta" style="width:70px">${tr("et.startat")}</span><input type="number" id="musStart" min="0" step="0.5" value="${esc(edit.music.start ?? "")}" placeholder="${esc(tr("et.auto"))}" style="width:90px"><span class="meta">${tr("et.sinto")}</span></div>` : ""}
     <div class="row"><button class="primary" id="applySound" ${soundDirty() ? "" : "disabled"} title="${esc(tr("et.apply.d"))}" data-kind="make">${ico("refresh", "sm")}${tr("et.apply")}</button>
-      <span class="meta">${tr(soundDirty() ? "et.sndnew" : "et.sndsame")}</span></div>
+      <span class="meta">${tr(soundDirty() ? "et.sndnew" : beingMade(edit.slug) ? "et.sndwait" : "et.sndsame")}</span></div>
     <h3>${ico("music")}${tr("et.music")} (${music.length})</h3>${music.map(row).join("") || `<p class="note">${tr("et.notracks")}</p>`}
     <div class="search">${ico("search")}<input id="audioQ" placeholder="${esc(tr("et.audq"))}"></div>
     <div class="row"><button id="findMusic" data-kind="bring">${ico("download", "sm")}${tr("et.findm")}</button><button id="findSfx" data-kind="bring">${ico("download", "sm")}${tr("et.findfx")}</button><span class="meta" id="findState"></span></div>

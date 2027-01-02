@@ -14,6 +14,8 @@ const help = (state = {}, problems = []) => createHelp({ pages: G.pages, problem
 test("a question finds its page, however it is asked, in English and in Japanese", async () => {
   const h = help();
   for (const [ask, page] of [
+    // Asked by beginners on 2 January 2027, answered wrongly or not at all.
+    ["How do I put the video on Facebook?", "posting"], ["how do i get this on instagram", "posting"], ["動画をFacebookに載せるには？", "posting"], ["インスタに出したい", "posting"], ["I added 7 videos but it says 0 clips. Why?", "footage/library"], ["Why are my clips left out?", "footage/library"], ["I added videos and they don't appear", "footage/library"], ["動画を入れたのに出てきません", "footage/library"],
     ["Where do I add videos?", "footage/sources"], ["how can i upload my clips", "footage/sources"], ["How do I import a folder from Google Drive?", "footage/sources"], ["How do I make a new video?", "reels"], ["where can I create a reel", "reels"],
     ["How do I change the music in my video?", "review"], ["the caption is wrong, how do I fix the words", "review"], ["Where do I approve?", "review"], ["How do I schedule a post?", "posting"], ["Where is the calendar?", "posting"], ["how do I cancel a post", "posting"],
     ["How do I sign in to TikTok?", "accounts"], ["How do I connect YouTube?", "accounts"], ["how do I post on Instagram", "accounts"], ["Where are my comments?", "comments"], ["How many views did I get?", "results"], ["How are my videos doing?", "results"], ["how do i change the language", "keys/general"], ["Is there a dark mode?", "keys/studio"],

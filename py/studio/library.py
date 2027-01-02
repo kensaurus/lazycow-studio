@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS library (
 def _migrate(con) -> None:
     con.executescript(SCHEMA)
     con.execute("CREATE TABLE IF NOT EXISTS vetoes (path TEXT PRIMARY KEY, note TEXT, at TEXT)")
+    con.execute("CREATE TABLE IF NOT EXISTS kept (path TEXT PRIMARY KEY, at TEXT)")
     cols = {r[1] for r in con.execute("PRAGMA table_info(library)")}
     if "person" not in cols:
         con.execute("ALTER TABLE library ADD COLUMN person REAL")
@@ -264,7 +265,7 @@ def event_of(path: Path) -> tuple[str, str | None]:
     date = None
     if m:
         date = f"{m.group(1)}-{m.group(2)}-{m.group(3) or '01'}"
-    return name, date
+    return (name if len(parts) > 1 else SOURCE.name), date  # a loose file belongs to its folder: each one stood alone, as a "folder" called IMG_3007.mp4
 
 
 def event_dir(path: Path) -> str:
@@ -613,6 +614,22 @@ def veto(asset_id: int, on: bool, note: str = "") -> dict:
     return {"id": asset_id, "vetoed": on}
 
 
+def keep(asset_id: int, on: bool = True) -> dict:
+    """A person's "use it anyway" for a clip the studio took for filler: snow, a wall, a field (2 Jan 2027: five of seven
+    clips of a snowy morning were refused, and nothing said which or let them in). Only that guess is overruled."""
+    with connect() as con:
+        _migrate(con)
+        row = con.execute("SELECT path FROM assets WHERE id = ?", (asset_id,)).fetchone()
+        if not row:
+            raise KeyError(asset_id)
+        if on:
+            con.execute("INSERT OR REPLACE INTO kept (path, at) VALUES (?, ?)", (row["path"], datetime.now().isoformat(timespec="seconds")))
+            con.execute("DELETE FROM vetoes WHERE path = ?", (row["path"],))
+        else:
+            con.execute("DELETE FROM kept WHERE path = ?", (row["path"],))
+    return {"id": asset_id, "kept": on, **({"vetoed": False} if on else {})}
+
+
 def set_aside_copies(paths: list[Path]) -> int:
     """The same picture came in a second time from another place (a phone's folder on Drive, then Google Photos, which hands
     over a smaller file, so the bytes differ): the later one is set aside, or a reel would take it for new footage. The same
@@ -850,6 +867,7 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
                FROM assets a JOIN library l ON l.asset_id = a.id WHERE l.emb IS NOT NULL"""
         )]
         vetoed = {r[0] for r in con.execute("SELECT path FROM vetoes")}
+        kept = {r[0] for r in con.execute("SELECT path FROM kept")}
         folder_gps, event_gps = {}, {}
         for r in con.execute("SELECT path, near_ranch FROM assets"):
             p = Path(r["path"])
@@ -898,7 +916,7 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
             "width": r["width"], "height": r["height"], "fps": r["fps"],
             "device": r["device"],
             "captured": taken(r["captured_at"], r["kind"]) or r["event_date"],
-            "event": r["event"],
+            "event": event_of(Path(r["path"]))[0] if r["event"] == Path(r["path"]).name else r["event"],
             "season": r["season"], "tod": r["tod"],
             "orientation": r["orientation"],
             "faces": r["faces"],
@@ -919,6 +937,7 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
         aes = aesthetic_score(emb)
         item["aesthetic"] = round(aes, 2) if aes is not None else None
         item["vetoed"] = r["path"] in vetoed
+        item["kept"] = r["path"] in kept
         out.append((item, emb))
     return out
 

@@ -17,11 +17,11 @@ Object.assign(I18N.en, {
   "sd.bkput": "Put back", "sd.bkask": "Put back the copy of {d}? Bookings, results, reel plans, words and settings become as they were then. Posts that went out since stay counted. What is there now is kept, so you can undo this. The studio restarts, which takes about a minute.",
   "sd.bkputting": "Putting the copy back. This page opens again by itself.", "sd.bkslow": "It is taking longer than usual. Reload this page in a minute.", "sd.bkwas": "Put back {t}", "sd.bkfail": "Not put back: {e}", "sd.bkundo": "Undo", "sd.bkundoask": "Go back to how it was before you put the copy back? The studio restarts.",
   "sd.ckh": "This computer already has a key for {n}", "sd.ckw": "Another program uses it. The studio leaves it alone until you say yes: its account pays, and small pictures from your clips go to that service.", "sd.ckuse": "Use it here too", "sd.ckon": "in use",
-  "sd.switches": "How the studio runs", "sd.startup": "Starts with the computer", "sd.nets": "Networks", "sd.keys": "AI keys", "sd.missing": "{n} missing",
+  "sd.switches": "How the studio runs", "sd.startup": "Starts with the computer", "sd.nets": "Networks", "sd.keys": "AI keys",
   "sd.post": "How a post looks", "sd.yourvideo": "Your next video", "sd.never": "Words it never says", "sd.noprice": "No prices", "sd.homeh": "Where footage counts as yours", "sd.km": "{n} km around", "sd.anyplace": "Any place counts",
   "sd.studio": "Studio", "sd.chrome": "Your Chrome", "sd.sites": "Sites it opens for you", "sd.in": "signed in", "sd.notin": "not signed in", "sd.cant": "cannot tell", "sd.key": "The key", "sd.keyon": "Saved. It links by itself.", "sd.lately": "What it did lately",
   "sd.gapp": "Google app", "sd.gacc": "Google account", "sd.gchan": "Channel", "sd.numbers": "Watch time can be read", "sd.nonumbers": "Watch time is not allowed yet", "sd.shared": "Shared with your other projects", "sd.more": "More channels", "sd.own": "Your own Google app, in 5 steps", "sd.switchacc": "Use another account",
-  "sd.opened": "Pages you open", "sd.move": "Movement", "sd.colour": "Colours", "sd.who": "Who calls",
+  "sd.opened": "What you use most", "sd.nokeys": "none needed", "sd.waitnet": "once a network is connected", "sd.netsnone": "{n} picked, none connected yet", "sd.usedof": "spent. It stops at {n}", "sd.move": "Movement", "sd.colour": "Colours", "sd.who": "Who calls",
 });
 Object.assign(I18N.ja, {
  "sd.out": "残高切れ", "sd.low": "残りわずか", "sd.ok": "使えます", "sd.wait": "確認中", "sd.saved": "キー保存済み", "sd.noread": "残高は非公開", "sd.noreadw": "このサービスは残高をスタジオに知らせません。請求ページで見られます。",
@@ -35,11 +35,11 @@ Object.assign(I18N.ja, {
   "sd.bkput": "戻す", "sd.bkask": "{d}のコピーに戻しますか？予約、結果、リールの構成、言葉、設定がその時の状態に戻ります。その後に公開された投稿は、公開済みのままです。今の状態も残すので、元に戻せます。スタジオが再起動し、1分ほどかかります。",
   "sd.bkputting": "コピーに戻しています。このページは自動で開き直します。", "sd.bkslow": "いつもより時間がかかっています。1分ほどしてから、ページを読み込み直してください。", "sd.bkwas": "{t}にコピーへ戻しました", "sd.bkfail": "戻せませんでした：{e}", "sd.bkundo": "元に戻す", "sd.bkundoask": "コピーに戻す前の状態にしますか？スタジオが再起動します。",
   "sd.ckh": "このパソコンには、{n}のキーがすでにあります", "sd.ckw": "ほかのソフトが使っているキーです。許可するまで、スタジオは使いません。使うと料金はそのアカウントにかかり、素材の小さな画像がそのサービスに送られます。", "sd.ckuse": "スタジオでも使う", "sd.ckon": "使用中",
-  "sd.switches": "スタジオの動かし方", "sd.startup": "パソコンと一緒に起動", "sd.nets": "SNS", "sd.keys": "AIのキー", "sd.missing": "あと{n}件",
+  "sd.switches": "スタジオの動かし方", "sd.startup": "パソコンと一緒に起動", "sd.nets": "SNS", "sd.keys": "AIのキー",
   "sd.post": "投稿の見え方", "sd.yourvideo": "次の動画", "sd.never": "使わない言葉", "sd.noprice": "価格は出さない", "sd.homeh": "自分の素材とみなす場所", "sd.km": "半径{n} km", "sd.anyplace": "どこで撮った素材も使う",
   "sd.studio": "スタジオ", "sd.chrome": "あなたのChrome", "sd.sites": "代わりに開くサイト", "sd.in": "サインイン済み", "sd.notin": "未サインイン", "sd.cant": "確認できません", "sd.key": "連携キー", "sd.keyon": "保存済み。自動でつながります。", "sd.lately": "最近の動き",
   "sd.gapp": "Googleアプリ", "sd.gacc": "Googleアカウント", "sd.gchan": "チャンネル", "sd.numbers": "視聴時間を読めます", "sd.nonumbers": "視聴時間はまだ許可されていません", "sd.shared": "ほかのプロジェクトと共有中", "sd.more": "ほかのチャンネル", "sd.own": "自分のGoogleアプリを作る5つの手順", "sd.switchacc": "別のアカウントを使う",
-  "sd.opened": "よく開くページ", "sd.move": "動き", "sd.colour": "色", "sd.who": "呼び出し元",
+  "sd.opened": "よく使うページ", "sd.nokeys": "なくても使えます", "sd.waitnet": "SNSをつなぐと始まります", "sd.netsnone": "{n}つを選択中。まだつながっていません", "sd.usedof": "使用。{n}で止まります", "sd.move": "動き", "sd.colour": "色", "sd.who": "呼び出し元",
 });
 
 /* ---------- the parts ---------- */
@@ -90,7 +90,7 @@ function everydayCard(x) {
   const zone = sdCard("st-zone", "clock", tr("sd.tz"), "", `${sdClock(tzNow || here)}<div class="st-in"><select data-uitz="1" aria-label="${esc(tr("uix.tz"))}">${tzOpts}</select><button type="button" data-uitzsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("uix.tzsave"))}</button></div>${tzNow ? "" : sdSign("wait", tr("uix.tznone"))}`);
   const clips = sdCard("st-foot", "layers", tr("uix.footage"), "", `<a class="st-mos" href="#/footage/library" aria-label="${esc(tr("uix.footage"))}">${pics === null ? `<span class="skel"></span>` : pics.length ? pics.slice(0, 6).map((p) => pcImg(p, 240)).join("") : `<span class="st-nopic">${ico("film")}</span>`}</a>
     <p class="st-num"><b>${overviewLoaded ? vzN(lib.total || lib.ranch || 0) : "–"}</b><span>${esc(tr("sd.files"))}</span></p>${go("#/footage/sources", tr("uix.footadd"))}`);
-  const posting = sdCard("st-auto", "cal", tr("uix.post"), plan ? sdSign(plan.on ? "good" : "none", tr(plan.on ? "uix.on" : "uix.off")) : "", `<div class="st-day" role="img" aria-label="${esc(!plan ? "–" : plan.on ? tr("uix.posthour", { h: hour }) : tr("uix.postoff"))}"><p><span>${esc(!plan ? "" : tr(plan.on ? "sd.at" : "sd.byhand"))}</span><b>${!plan ? "–" : plan.on ? hour : "–:–"}</b></p><ol aria-hidden="true">${Array.from({ length: 24 }, (_, h) => `<li class="${h < 6 || h >= 18 ? "n" : ""}${plan?.on && h === (plan.hour ?? 9) ? " at" : ""}">${h % 6 ? "" : `<small>${h}</small>`}</li>`).join("")}</ol></div>
+  const posting = sdCard("st-auto", "cal", tr("uix.post"), plan ? sdSign(plan.on && sdLinked() ? "good" : "none", tr(!plan.on ? "uix.off" : sdLinked() ? "uix.on" : "sd.waitnet")) : "", `<div class="st-day" role="img" aria-label="${esc(!plan ? "–" : plan.on ? tr("uix.posthour", { h: hour }) : tr("uix.postoff"))}"><p><span>${esc(!plan ? "" : tr(plan.on ? "sd.at" : "sd.byhand"))}</span><b>${!plan ? "–" : plan.on ? hour : "–:–"}</b></p><ol aria-hidden="true">${Array.from({ length: 24 }, (_, h) => `<li class="${h < 6 || h >= 18 ? "n" : ""}${plan?.on && h === (plan.hour ?? 9) ? " at" : ""}">${h % 6 ? "" : `<small>${h}</small>`}</li>`).join("")}</ol></div>
     <div class="st-foot2"><span class="st-logos">${nets.length ? nets.map((n) => netLogo(chOf(n), "sm")).join("") : sdSign("wait", tr("d_wf.nonets"))}</span>${go("#/posting", tr("uix.change"), `data-wnjump="auto"`)}</div>`);
   const sw = (attr, on, words) => `<label class="switch"><input type="checkbox" ${attr} ${on ? "checked" : ""}><span>${esc(words)}</span></label>`;
   const runs = sdCard("st-runs", "gear", tr("sd.switches"), "", `<ul class="st-sws">
@@ -99,9 +99,9 @@ function everydayCard(x) {
       ${GM.v ? sdSwitch("sun", tr("nav.pasture"), whyText(tr("gm.set")), sw(`data-gmon="1" aria-label="${esc(tr("nav.pasture"))}"`, GM.v.on, tr(GM.v.on ? "uix.on" : "uix.off")), GM.v.on) : ""}
       ${engineRow()}</ul>`);
   const capsOk = aiView && !aiView.unavailable, cap = x.caps.total ?? 20, used = x.spent.total ?? 0, tone = capsOk ? sdTone(used, cap) : "none";
-  const keys = sdCard("st-keys2", "shield", tr("sd.keys"), x.keysKnown ? sdSign(x.ready === x.keyCount ? "good" : "wait", x.ready === x.keyCount ? `${x.ready}/${x.keyCount}` : tr("sd.missing", { n: x.keyCount - x.ready })) : "", `<span class="st-tiles">${x.keysKnown ? x.all.map(([k, , t]) => sdTile(sdName(k, t), keySet(k) ? (keyRejected(k) ? "bad" : "on") : "off")).join("") : `<span class="skel"></span>`}</span>${go("#/keys/keys", tr("uix.change"))}`);
-  const limit = sdCard("st-lim", "wave", tr("uix.cap"), capsOk && tone !== "good" ? sdSign(tone, tr(tone === "bad" ? "sd.full" : "sd.near")) : "", `<p class="st-num"><b>${capsOk ? usd(Math.max(0, cap - used)) : "–"}</b><span>${capsOk ? `${esc(tr("sd.left"))} ${esc(tr("sd.leftof", { n: usd(cap) }))}` : ""}</span></p>${sdBar(capsOk ? 1 - used / cap : 0, tone)}${go("#/keys/caps", tr("uix.change"))}`);
-  const accs = sdCard("st-accs", "user", tr("sd.nets"), "", `<span class="st-logos">${nets.map((n) => netLogo(chOf(n), "sm")).join("")}</span><p class="st-say2">${esc(tr("uix.netsn", { n: nets.length }))}</p>${go("#/accounts", tr("uix.change"))}`);
+  const keys = sdCard("st-keys2", "shield", tr("sd.keys"), x.keysKnown ? sdSign(x.ready ? "good" : "none", x.ready ? `${x.ready}/${x.keyCount}` : tr("sd.nokeys")) : "", `<span class="st-tiles">${x.keysKnown ? x.all.map(([k, , t]) => sdTile(sdName(k, t), keySet(k) ? (keyRejected(k) ? "bad" : "on") : "off")).join("") : `<span class="skel"></span>`}</span>${go("#/keys/keys", tr("uix.change"))}`);
+  const limit = sdCard("st-lim", "wave", tr("uix.cap"), capsOk && tone !== "good" ? sdSign(tone, tr(tone === "bad" ? "sd.full" : "sd.near")) : "", `<p class="st-num"><b>${capsOk ? usd(used) : "–"}</b><span>${capsOk ? esc(tr("sd.usedof", { n: usd(cap) })) : ""}</span></p>${sdBar(capsOk ? used / cap : 0, tone)}${go("#/keys/caps", tr("uix.change"))}`);
+  const accs = sdCard("st-accs", "user", tr("sd.nets"), "", `<span class="st-logos">${nets.map((n) => netLogo(chOf(n), "sm")).join("")}</span><p class="st-say2">${esc(tr(sdLinked() ? "uix.netsn" : "sd.netsnone", { n: nets.length }))}</p>${go("#/accounts", tr("uix.change"))}`);
   return `<div class="st-gen" data-anchor="general">${language}${zone}${clips}${posting}${alertsCard()}${backupCard()}${runs}${keys}${limit}${accs}</div>`;
 }
 /** The render engine: one row of "How the studio runs", its folder and install under it. */
@@ -117,6 +117,8 @@ function engineRow() {
     ${hf.installed && v.engine !== "remotion" ? `<span class="st-in"><input type="text" data-enginetpl="1" value="${esc(v.template || "")}" placeholder="${esc(tr("uix.eng_starterph"))}" aria-label="${esc(tr("uix.eng_folder"))}"><button type="button" data-enginetplsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("uix.tzsave"))}</button>${whyText(tr("uix.eng_folderhint"))}</span>${hf.problem ? sdSign("bad", hf.problem) : ""}` : ""}</span>`;
   return sdSwitch("film", tr("uix.engine"), whyText(note), ctl, true);
 }
+/** Is any network signed in? "On" and "in use" said yes in a studio where nothing was connected (2 Jan 2027). Not known yet: yes. */
+const sdLinked = () => { const all = Object.values(connections || {}); return !all.length || !!yt.connected || all.some((c) => c?.connected); };
 /** Backups: a day is a square, and whether one disk holds both. */
 function backupCard() {
   loadBackup();
@@ -132,7 +134,7 @@ function backupCard() {
   const went = r && Date.now() - Date.parse(r.at) < 7 * 864e5 ? `<p class="st-older">${sdSign(r.ok ? "good" : "bad", r.ok ? tr("sd.bkwas", { t: whenText(r.at) }) : tr("sd.bkfail", { e: r.error || "" }))}${undo ? `<button type="button" data-bkback="${esc(undo.name)}" data-bkundo="1" data-kind="do">${ico("refresh", "sm")}${esc(tr("sd.bkundo"))}</button>` : ""}</p>` : "";
   const where = wait ? "" : `<div class="st-disk ${v.sameDisk ? "one" : "two"}"><svg viewBox="0 0 92 40" aria-hidden="true">${v.sameDisk ? `<rect x="2" y="6" width="58" height="28" rx="3"/><path d="M10 14h16v12H10zM34 14h16v12H34z" class="f"/>` : `<rect x="2" y="6" width="36" height="28" rx="3"/><path d="M10 14h16v12H10z" class="f"/><rect x="54" y="6" width="36" height="28" rx="3"/><path d="M62 14h16v12H62zM40 20h12" class="f"/>`}</svg>${sdSign(v.sameDisk ? "wait" : "good", tr(v.sameDisk ? "sd.bksame" : "sd.bksafe"))}${v.sameDisk ? whyText(tr("bk.same")) : ""}${press}</div>`;
   return sdCard("st-back", "download", tr("bk.h"), `${whyText(tr("bk.what"))}${wait ? "" : bad ? sdSign("bad", tr("bk.failed", { e: v.last.error || "" })) : !on ? sdSign("none", tr("uix.off")) : ""}<label class="switch"><input type="checkbox" data-bkon="1" ${on ? "checked" : ""} ${wait ? "disabled" : ""}><span>${esc(tr("bk.daily"))}</span></label>`,
-    v?.error ? sdSign("bad", v.error) : `${row}${more}${went}${where}<div class="st-in"><input type="text" id="bkFolder" value="${esc(backupDraft ?? v?.settings?.folder ?? "")}" placeholder="${esc(tr("bk.folderph"))}" aria-label="${esc(tr("bk.folder"))}"><button type="button" data-bksave="1" data-kind="do">${ico("check", "sm")}${esc(tr("bk.save"))}</button>
+    v?.error ? sdSign("bad", v.error) : `${row}${more}${went}${where}<div class="st-in"><input type="text" id="bkFolder" value="${esc(backupDraft ?? v?.settings?.folder ?? "")}" placeholder="${esc(v?.folder || tr("bk.folderph"))}" title="${esc(v?.folder || "")}" aria-label="${esc(tr("bk.folder"))}"><button type="button" data-bksave="1" data-kind="do">${ico("check", "sm")}${esc(tr("bk.save"))}</button>
       <button type="button" class="primary" data-bknow="1" ${backupBusy || wait ? "disabled" : ""} data-kind="do">${backupBusy ? `<span class="spin"></span> ${esc(tr("bk.busy"))}` : `${ico("download", "sm")}${esc(tr("bk.now"))}`}</button></div>`);
 }
 /** Alerts: the phone they arrive on. Set up opens the address and the switches over the whole width. */

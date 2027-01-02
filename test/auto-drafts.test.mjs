@@ -102,6 +102,7 @@ test("30 Nov 2026: autoDrafts stops on a full queue before anything is asked, us
   assert.ok(body.indexOf("queueFullWhy(") > 0 && body.indexOf("queueFullWhy(") < body.indexOf('cmd: "autopilot"'), "checked before a reel is asked for");
   assert.match(body, /held: \{ at: new Date\(\)\.toISOString\(\), why: full, days: cover\.days \}/, "the reason is kept");
   assert.match(body, /today = draftsToday\(\)/);
+  assert.match(body, /none \? Math\.min\(1, await draftsPerDay\(\)\)/, "the very first video comes alone (2 Jan 2027: a second one doubled the wait)");
   assert.doesNotMatch(body, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/, "not the UTC date");
   assert.match(server, /const draftsToday = \(\) => todayIn\(draftsTz\(\)\);/);
   const next = nextDraftsState({}, { today, made: [{ slug: "b-1" }], picked: 2, themeCount: 2, why: "t", at: "x",

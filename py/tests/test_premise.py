@@ -85,7 +85,7 @@ def test_what_the_footage_cannot_carry_falls_back_to_the_plain_part():
     bad = premise.check(project, p, has_sound=lambda src: src.endswith(".mp4"))
     assert [b.split(":")[0] for b in bad] == ["format", "sound"] and "50%" in bad[1]
     assert premise.fallback(p, bad) == premise.plain()
-    assert premise.check(project, {**p, "format": "countdown", "sound": "music"}) == ["format: a countdown needs two lines or more"]
+    assert premise.check(project, {**p, "format": "countdown", "sound": "music"}) == ["format: a countdown needs three lines or more"]
     assert premise.check({**project, "captureDay": "2026-12-01"}, {**premise.plain(), "format": "report"}) == []
     # a sped-up shot has no sound to keep
     fast = {"shots": [{"src": "a.mp4", "sec": 10, "treat": "fast"}]}

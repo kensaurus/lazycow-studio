@@ -196,6 +196,7 @@ export function editorRoutes(use) {
     }
     if (req.method === "POST" && url.pathname === "/api/veto") {
       const b = await body(req);
+      if (b.keep !== undefined) return send(res, 200, await ask({ cmd: "keep", id: Number(b.id), on: b.keep === true }));  // "use it anyway"
       return send(res, 200, await ask({ cmd: "veto", id: Number(b.id), on: b.on !== false, note: String(b.note || "").slice(0, 200) }));
     }
     if (req.method === "GET" && url.pathname === "/api/audio") {

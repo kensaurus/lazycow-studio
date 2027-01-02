@@ -87,7 +87,7 @@ function bxOpen() {
     box.addEventListener("close", () => {
       box.classList.remove("on"); BX.run++; BX.busy = false;
       // Adding stories draws the page again: the button that opened this window is a new one then.
-      setTimeout(() => { const at = document.activeElement; if (at === document.body || box.contains(at)) document.querySelector("#home [data-bxopen]")?.focus({ preventScroll: true }); }, 0);
+      setTimeout(() => { const at = document.activeElement; if (at === document.body || at?.id === "home" || box.contains(at)) document.querySelector("#home [data-bxopen]")?.focus({ preventScroll: true }); }, 0);
     });
     box.addEventListener("click", bxClick);
     box.addEventListener("change", bxChange);

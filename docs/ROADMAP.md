@@ -1,7 +1,7 @@
 # Roadmap: pain points and what comes next
 
 What hurts, what has been done about it and what is next, most important first. Checked against the code on 1 Jan 2027
-(0.74.0). [CHANGELOG.md](../CHANGELOG.md) has every change by version.
+(0.75.0). [CHANGELOG.md](../CHANGELOG.md) has every change by version.
 
 ## Next, ranked
 

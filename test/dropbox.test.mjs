@@ -170,3 +170,20 @@ test("a file that only calls itself a video is refused: a playlist can make the 
   for (const real of [JPEG, MOVIE, "II*\0", "MM\0*", "II\x55\0", "FUJIFILMCCD-RAW", "\x1a\x45\xdf\xa3", "RIFF\0\0\0\0AVI ", `G${"x".repeat(187)}G`, `\0\0\0\0G${"x".repeat(191)}G`, "\0\0\x01\xba", "\x06\x0e\x2b\x34\x02\x05",
     "\x89PNG\r\n\x1a\n\0", "RIFF\0\0\0\0WEBP", "\0\0\0\x18stypmsdh", "\0\0\0\x18uuid", "\xff\xd8\xff\xe0\0\x10JFIF<mpd ffconcat"]) assert.equal(cameraBytes(bytes(real)), true, JSON.stringify(real.slice(0, 12)));
 });
+
+test("the same file added again is not saved twice, whatever its name; another one of the same size is", async () => {
+  const inbox = mkdtempSync(join(tmpdir(), "same-")), port = await freePort();
+  let saved = 0;
+  const srv = createServer((req, res) => saveUpload(req, res, { inbox, name: new URL(req.url, "http://x").searchParams.get("name"), folder: new URL(req.url, "http://x").searchParams.get("day"), onSaved: () => { saved += 1; } }));
+  await new Promise((r) => srv.listen(port, "127.0.0.1", r));
+  const send = async (name, day, body) => (await fetch(`http://127.0.0.1:${port}/?name=${name}&day=${day}`, { method: "POST", body: bytes(body) })).json();
+  try {
+    assert.equal((await send("pizza.jpg", "d1", JPEG + "pizza")).same, undefined);
+    assert.deepEqual(await send("pizza.jpg", "d2", JPEG + "pizza"), { ok: true, same: true, name: "pizza.jpg", bytes: 8 });
+    assert.equal((await send("copy.jpg", "d1", JPEG + "pizza")).same, true);
+    assert.equal((await send("other.jpg", "d1", JPEG + "pasta")).same, undefined);
+    assert.equal(saved, 2);
+    assert.deepEqual(readdirSync(join(inbox, "d1")).sort(), ["other.jpg", "pizza.jpg"]);
+    assert.deepEqual(readdirSync(join(inbox, "d2")), []);
+  } finally { srv.close(); }
+});

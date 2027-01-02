@@ -12,6 +12,7 @@ Object.assign(I18N.en, {
   "er.nofile": "A file is missing{f}: it was moved, renamed or deleted. Put it back, then try again.",
   "er.tool": "A program the studio needs is missing. Close the studio and double-click Start Lazycow: it installs what is missing.",
   "er.net": "The studio could not reach the other service. Check the internet connection, then try again.",
+  "er.few": "Only {n} of your clips fit this video, and it needs 4. Footage shows which clips are left out, and lets them in.", "er.fewlong": "Only {n} of your clips are {s} seconds or longer and fit this video. Film a few slow, steady shots, or pick the short kind.",
   "er.broke": "That did not work, and the studio does not know why. Try again. If it happens twice, restart the studio.",
 });
 Object.assign(I18N.ja, {
@@ -24,6 +25,7 @@ Object.assign(I18N.ja, {
   "er.nofile": "ファイル{f}が見つかりません（移動・名前の変更・削除）。元に戻してから、もう一度お試しください。",
   "er.tool": "スタジオに必要なプログラムが見つかりません。スタジオを閉じて「Start Lazycow」をダブルクリックすると、足りないものが入ります。",
   "er.net": "相手のサービスにつながりませんでした。インターネット接続を確認して、もう一度お試しください。",
+  "er.few": "この動画に合うクリップは{n}本で、4本必要です。使っていないクリップは「素材」で見られ、そこから使うこともできます。", "er.fewlong": "この動画に合う{s}秒以上のクリップは{n}本だけです。ゆっくり動かさずに撮った長めのクリップを足すか、短い動画を選んでください。",
   "er.broke": "うまくいきませんでした。原因は分かっていません。もう一度お試しください。2回続いたら、スタジオを再起動してください。",
 });
 /* What a field is called on the page, where its own name says too little. */
@@ -44,6 +46,8 @@ function plainError(msg, status = 0) {
   if (/\b(EBUSY|EPERM|EACCES)\b|\[Errno 13\]|\[WinError (5|32|33)\]/.test(m)) return tr("er.locked", { f });
   if (/\bENOENT\b|\[Errno 2\]|\[WinError [23]\]/.test(m)) return tr("er.nofile", { f });
   if (/\b(ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT)\b|^(TypeError: )?fetch failed|<?urlopen error|getaddrinfo|Max retries exceeded|\[WinError 100\d\d\]/.test(m)) return tr("er.net");
+  const few = /^(?:RuntimeError: )?only (\d+) (?:usable assets? for this theme|clips of ([\d.]+) s or longer suit this theme)/.exec(m);
+  if (few) return tr(few[2] ? "er.fewlong" : "er.few", { n: few[1], s: few[2] });
   m = m.replace(/^KeyError: (['"])(\S+ \S+ .+)\1$/, "$2");  // Python puts a sentence given to KeyError in quotes
   if (!m || /^(HTTP )?\d{3}$/.test(m) || /^\s*<(!doctype|html)/i.test(m) || /Traceback \(most recent|Cannot read propert|is not a function|is not defined|\b(Key|Type|Index|Name|Attribute|Reference|Syntax)Error\b|^(Expecting value|Extra data|Unexpected token|Unexpected end of JSON)\b/.test(m)) return tr("er.broke");
   if (/^no such route\b/.test(m)) return tr("sys.oldserver");

@@ -146,7 +146,7 @@ function gmPlanPanel() {
   if (p && !GM.edit) {
     return `<div class="gm-ticket st-${p.state}"><small>${esc(tr(`gm.p.${p.state}`))}</small><b>${esc(gmDay(p.day))}, ${esc(p.time)}</b><span>${esc(p.what || tr("gm.p.any"))}</span></div>
       <div class="gm-acts">${p.state === "ahead" || p.state === "today" ? `<a class="btn" href="/api/game/plan.ics?lang=${lang}" download data-kind="send">${ico("cal", "sm")}${esc(tr("gm.ics"))}</a><a class="btn" href="#/keys/general" data-kind="open">${ico("bell", "sm")}${esc(tr("gm.alert"))}</a>` : ""}
-      <button type="button" class="btn" data-gmedit="1" data-kind="do">${ico("edit", "sm")}${esc(tr(p.state === "passed" || p.state === "done" ? "gm.again" : "gm.change"))}</button><button type="button" class="btn" data-gmnoplan="1" data-kind="drop">${ico("x", "sm")}${esc(tr("gm.away"))}</button></div>`;
+      <button type="button" class="btn" data-gmedit="1" data-kind="do">${ico("type", "sm")}${esc(tr(p.state === "passed" || p.state === "done" ? "gm.again" : "gm.change"))}</button><button type="button" class="btn" data-gmnoplan="1" data-kind="drop">${ico("x", "sm")}${esc(tr("gm.away"))}</button></div>`;
   }
   const at = p && p.day >= today ? p : { day: next[1], time: p?.time || "10:00", what: p?.what || "" };
   GM.day ||= at.day; GM.time ||= at.time; GM.what ??= at.what;

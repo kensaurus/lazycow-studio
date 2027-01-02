@@ -42,7 +42,7 @@ function sbPanel(slug, v) {
   const line = x.lines[0]?.ja;
   // The words first (26 Dec 2026): the first thing a person wants to change, and it was only possible in the editor.
   const words = line ? `<form class="sbsay" data-sbsay="1"><label for="sbWords">${esc(tr("sb.words"))}</label><textarea id="sbWords" rows="2" maxlength="80" data-lyfocus="sbw">${esc(sbTyped ?? line)}</textarea>
-    <button type="submit" class="primary" ${sbBusy ? "disabled" : ""} data-kind="make">${ico("check", "sm")}${esc(tr("sb.say"))}</button></form>` : "";
+    <button type="submit" class="primary" ${sbBusy ? "disabled" : ""} data-kind="make">${ico("check", "sm")}${esc(tr("sb.say"))}</button><span class="meta">${esc(tr("sb.saycost"))}</span></form>` : "";
   const look = lookWords(slug, sbOpen.shot - 1);  // why Review asks for a look at this clip, in words (80-way-on.js)
   return `<div class="sbpanel">${look ? `<p class="wo-look">${ico("alert", "sm")}<span>${esc(look)}</span><button type="button" data-wofine="${sbOpen.shot - 1}" data-slug="${esc(slug)}" data-kind="do">${ico("check", "sm")}${esc(tr("wo.fine"))}</button></p>` : ""}${words}<div class="row-tight"><b>${esc(tr("sb.others", { n: x.shot }))}</b><button type="button" class="mini" data-sbclose="1" data-kind="open">${esc(tr("sb.keep"))}</button></div>
     ${x.missing ? `<p class="meta">${esc(tr("sb.missing"))}</p>` : ""}${x.wrong ? `<p class="meta">${esc(tr("sb.wrong", { w: x.wrong }))}</p>` : ""}${body}${why("sb.after")}</div>`;

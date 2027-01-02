@@ -250,7 +250,7 @@ function cvBuild() {
     <div class="cv-end"></div><div class="cv-foot meta"></div></section>
     <section class="cv-page" aria-label="${esc(tr("cv.page"))}">${cvField()}<ul class="cv-places">${cvPlacesHtml()}</ul><p class="cv-n" role="status"></p><div class="cv-cow" aria-hidden="true">${pxCow()}</div><div class="cv-fin" role="status"></div></section></dialog>`);
   const box = cvBox();
-  box.addEventListener("close", () => { clearInterval(cv.tick); clearTimeout(cv.walk); box.remove(); spPaint(); if (cv.over || cv.turn) return; cvKeep(false); if (atHome() && page === "home") renderHome(true); });
+  box.addEventListener("close", () => { if (box.dataset.gone) return; clearInterval(cv.tick); clearTimeout(cv.walk); box.remove(); spPaint(); if (cv.over || cv.turn) return; cvKeep(false); if (atHome() && page === "home") renderHome(true); });
 }
 /** A page that is read again in the middle of the chat comes back to the chat; a tab that the browser brings back days later does not. */
 const cvKeep = (on) => { try { on ? sessionStorage.setItem("lc.cv.open", `${cv.help ? "help" : "1"}:${Date.now()}`) : sessionStorage.removeItem("lc.cv.open"); } catch { /* private window */ } };
@@ -323,13 +323,15 @@ function cvNextHtml() {
 /** A project with nothing in it starts with the chat, once; it can be left at once and is always on Settings. It opens when
     the studio is ready to talk, and not at all where nothing may be changed. Getting ready takes a moment: whoever has gone to
     another page by then, or has added videos, is not interrupted (1 Jan 2027: it covered the Footage page). */
+let cvBusyHand = false;  // somebody has begun by themselves: the chat opened over Today under their finger (2 Jan 2027)
+for (const k of ["pointerdown", "keydown"]) addEventListener(k, () => { cvBusyHand = true; }, { capture: true, once: true, passive: true });
 function cvFirst() {
   const key = `lc.cv.first.${wsView?.running || ""}`;
   if (cv.first || !wsView?.running || inSample() || lsGet(key, "")) return;
   cv.first = true;
   (async () => { await spLoad(); if (sp.v.gone || sp.v.last) return;
     const v = await post("/api/setup", { action: "open", lang }).catch(() => null);
-    if (!(atHome() && page === "home" && document.querySelector("#home .hm-one"))) { cv.first = false; return; }  // next time Today is empty
+    if (!(atHome() && page === "home" && document.querySelector("#home .hm-one")) || cvBusyHand) { cv.first = false; return; }  // next time Today is empty
     if (v && !v.chat.helps && !document.querySelector("dialog[open]")) { lsSet(key, "1"); cvOpen("", v); } })();
 }
 /** On Today while a plan waits: what it is and how far, so that nobody loses it. */
@@ -364,9 +366,11 @@ document.addEventListener("click", (e) => {
   if ("cvclose" in d || "cvleave" in d) return cvBox().close();
   if ("cvask" in d) return void cvAsk(d.cvask);
   if ("cvtell" in d) return void cvTell(d.cvtell);
-  if ("cvlang" in d) { cv.turn = true; cvBox().close(); setLang(lang === "ja" ? "en" : "ja"); return void cvOpen("", null, cv.help); }
+  if ("cvlang" in d) { const old = cvBox(); cv.turn = true; old.dataset.gone = "1"; old.close(); old.remove(); clearInterval(cv.tick); clearTimeout(cv.walk); setLang(lang === "ja" ? "en" : "ja"); return void cvOpen("", null, cv.help); }
   if ("cvpicked" in d) return void cvTell([...(cv.picks.size ? cv.picks : (cvPlan()?.questions?.[0] || cv.hello)?.best || [])].join(", "));
-  if ("cvpick" in d) { if (!(cvPlan()?.questions?.[0] || cv.hello)?.many) return void cvTell(d.cvpick); cv.picks[cv.picks.has(d.cvpick) ? "delete" : "add"](d.cvpick); if (cvVideo(d.cvpick) && cv.picks.size > 3) cv.picks.delete([...cv.picks][0]); cvPaint(); return cvGhost(cv.picks.has(d.cvpick) ? d.cvpick : ""); }
+  if ("cvpick" in d) { const q = cvPlan()?.questions?.[0] || cv.hello; if (!q?.many) return void cvTell(d.cvpick);
+    if (d.slot && !cv.picks.size) for (const x of q.best || []) cv.picks.add(x);  // "Take out" on a suggested one leaves the others: it kept the one that was pressed
+    cv.picks[cv.picks.has(d.cvpick) ? "delete" : "add"](d.cvpick); if (cvVideo(d.cvpick) && cv.picks.size > 3) cv.picks.delete([...cv.picks][0]); cvPaint(); return cvGhost(cv.picks.has(d.cvpick) ? d.cvpick : ""); }
   if ("cvlook" in d) { cv.look = d.cvlook === "1"; return cvPaint(); }
   if ("cvoff" in d) { sp.off[sp.off.has(d.cvoff) ? "delete" : "add"](d.cvoff); return cvPaint(); }
   if ("cvhere" in d) return void cvHere();

@@ -58,7 +58,7 @@ import { vlogsRoutes } from "./routes/vlogs.mjs";
 import { productRoutes } from "./routes/product.mjs";
 import { youtubeRoutes } from "./routes/youtube.mjs";
 import { connectionsRoutes } from "./routes/connections.mjs";
-import { firstBooking, inOrder, placeOf } from "./render-line.mjs";
+import { firstBooking, inOrder, placeOf, withHeld } from "./render-line.mjs";
 import { manifestReader } from "./manifests.mjs";
 import { postsRoutes } from "./routes/posts.mjs";
 import { chromeRoutes } from "./routes/chrome.mjs";
@@ -98,6 +98,8 @@ import { limitMs, pythonService } from "./service.mjs";
 import { ownDir, STORE } from "./own.mjs";
 import { dailyShorts } from "./daily.mjs";
 import { askPutBack, damaged, fromBackup, lastPutBack, putBackAtStart, saysDamaged } from "./put-back.mjs";
+import { acceptOlder, newerData, stampData } from "./data-age.mjs";
+import { openPlace, placesOf } from "./places.mjs";
 import { dueGate, dueNow, fileStamp, MOST_STARTS, passingFailure, resumable, shorterLog, silentFor, waitLonger, writeWhole } from "./recovery.mjs";
 import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
@@ -124,7 +126,8 @@ const STORY_FORMATS = (() => { try { return JSON.parse(readFileSync(join(ROOT, "
 // STUDIO_QUIET=1: a studio for looking only (tests, a second copy on the same data): no posting, booking, swaps,
 // checks, Chrome link, resumed renders or drafts from new footage start by themselves (the footage engine does: what a
 // person adds is still catalogued). What a person presses still works.
-const QUIET = process.env.STUDIO_QUIET === "1";
+const LOOK_ONLY = process.env.STUDIO_QUIET === "1";
+let QUIET = LOOK_ONLY;  // also while the project waits because a newer Lazycow used it last (server/data-age.mjs)
 const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.env.STUDIO_PORT) : 4317;
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
@@ -232,7 +235,7 @@ const OWN_BROWSERS = ownBrowsers((k) => pick(k, ""));  // a network served from 
 // The browser helper drives your own Chrome through the Playwright extension (docs/helper.md); the token skips its one click.
 configureHelper({ browser: pick("STUDIO_HELPER_BROWSER", ""), token: pick("PLAYWRIGHT_MCP_EXTENSION_TOKEN", ""), own: OWN_BROWSERS });
 setLinkWanted(() => (channelsView().channels || []).some((c) => c.chrome && !c.off));
-if (!QUIET) setTimeout(() => autoReconnect(0), 3000);  // a saved Chrome link key: link to Chrome at start, no click (when a network needs it)
+if (!QUIET) setTimeout(() => QUIET || autoReconnect(0), 3000);  // a saved Chrome link key: link to Chrome at start, no click (when a network needs it)
 // Whose studio this is (footage, words, accounts): shown beside the logo. Any short name.
 const WORKSPACE = String(pick("STUDIO_WORKSPACE", "")).replace(/[<>\u0000-\u001f]/g, "").slice(0, 40);
 // ffmpeg by the one rule (server/health.mjs resolveTool, same as py/studio/config.py): STUDIO_FFMPEG, else the tools
@@ -279,7 +282,11 @@ const TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".jpg": "image/j
 const ENV = { ...process.env, PYTHONPATH: join(ROOT, "py"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
 for (const [key, value] of Object.entries(FILE_ENV)) if (key.startsWith("STUDIO_") && !process.env[key]) ENV[key] = value;
 // A backup somebody asked to put back: now, before anything of the project is read (server/put-back.mjs).
-if (!QUIET) putBackAtStart({ data: DATA, py: PY, cwd: ROOT, env: ENV, project: ACTIVE_WS?.id || "main" });
+if (!LOOK_ONLY) putBackAtStart({ data: DATA, py: PY, cwd: ROOT, env: ENV, project: ACTIVE_WS?.id || "main" });
+// Last used with a newer Lazycow: nothing starts by itself until the person updates or goes on with this one (server/data-age.mjs).
+const NEWER_DATA = newerData(DATA, ownVersion());
+if (NEWER_DATA) { QUIET = true; console.error(`This project was last used with Lazycow ${NEWER_DATA}. This is ${ownVersion()}: nothing is posted, booked or made by itself.`); }
+else if (!LOOK_ONLY) stampData(DATA, ownVersion());
 const PYTHON = pythonRunner({ py: PY, cwd: ROOT, env: ENV, kill: killTree, spares: spareCount(ENV.STUDIO_SPARES, QUIET ? 0 : 2) });  // ENV is read at each call: saving a key changes it
 
 /** The long videos of this project: the plan (parts, days, chapters) and, per part, what was built and any job. */
@@ -412,7 +419,7 @@ function workspacesView() {
   }
   const pend = pendingSwitch ? openingView(pendingSwitch, [...jobs.values()], out.find((x) => x.id === pendingSwitch.id)?.name || pendingSwitch.id, { pct: jobPct, eta: jobEta }) : null;
   const active = PINNED || w.active;  // a pinned studio shows its own project as the open one
-  return { active: out.some((x) => x.id === active) ? active : "main", running: ACTIVE_WS?.id || "main", home: HOME_DIR, list: out, pending: pend, pinned: PINNED, canSample: !PINNED && !QUIET,
+  return { active: out.some((x) => x.id === active) ? active : "main", running: ACTIVE_WS?.id || "main", home: HOME_DIR, list: out, pending: pend, pinned: PINNED, canSample: !PINNED && !LOOK_ONLY,
     elsewhere: { ...otherStudios } };
 }
 /* ---------- All projects at once (owner, 14 Nov: "really bad uiux and user journey to keep pressing between different
@@ -1469,11 +1476,14 @@ const QUEUE_FILE = join(RENDERS, "queue.json");
 let lineHeld = "";  // why the line stands still although videos wait: the disk is too full (pump)
 let booked = new Map();  // the first day each reel is needed (render-line.mjs), read again when bookings may have changed
 let queueFrozen = false, lineIsBack = QUIET;  // until the line of before the start was read back, nothing is written over it
+/** A newer Lazycow's waiting videos: left where they are, and written back with every change (they were wiped by "Close Lazycow" and by the update, 2 Jan 2027). null: there is a line that cannot be read, so nothing is written. */
+let heldLine = /** @type {any[] | null} */ ([]);
+if (NEWER_DATA) try { const was = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); heldLine = Array.isArray(was) ? was : null; } catch (e) { if (e.code !== "ENOENT") heldLine = null; }
 function saveQueue() {
-  if (queueFrozen || !lineIsBack) return;
+  if (queueFrozen || !lineIsBack || LOOK_ONLY || !heldLine) return;  // a look-only copy never reads the line, so it never writes it
   const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => QUEUE_KINDS.includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}), ...(j.starts ? { starts: j.starts } : {}), ...(j.tries ? { tries: j.tries } : {}),
     queued: j.queued, ...(j.front ? { front: j.front } : {}), ...(j === running || j.resumed ? { resumed: true } : {}) }));
-  try { writeWhole(QUEUE_FILE, JSON.stringify(list)); } catch { /* resuming is a convenience */ }
+  try { writeWhole(QUEUE_FILE, JSON.stringify(withHeld(list, heldLine))); } catch { /* resuming is a convenience */ }
 }
 /** A restart somebody asked for: the render it interrupts did nothing wrong, so this start does not count. */
 function keepQueue() { if (running?.starts) running.starts--; saveQueue(); queueFrozen = true; }
@@ -1802,7 +1812,9 @@ async function draftsCoverage() {
 }
 async function autoDrafts(why) {
   if (QUIET) return;  // STUDIO_QUIET: a look-only studio catalogues what a person adds, but never makes reels by itself
-  const perDay = why === SAMPLE_WHY ? 1 : await draftsPerDay(), today = draftsToday();
+  // Nothing made yet: one video, not two. The second only doubled the wait for the first (2 Jan 2027).
+  const none = !(await reviewRows().catch(() => [null])).some((r) => r && !r.house);
+  const perDay = why === SAMPLE_WHY ? 1 : none ? Math.min(1, await draftsPerDay()) : await draftsPerDay(), today = draftsToday();
   const state = { themeAt: 0, ...draftsState() };
   const room = draftsRoom({ quiet: QUIET, perDay, state, today });
   if (room <= 0) return;
@@ -1860,7 +1872,8 @@ async function tickPosts() {
     if (dueNow(rows, retryAfter, now)) sendDue("post-due", DATA, ENV);
     // Once an hour: an Instagram Story beside every reel booked on YouTube (py/studio/publish.py stories_from_schedule;
     // the owner, 16 Nov). It queues nothing until Instagram is reachable through the Facebook connection.
-    if (now - tickPosts.stories > 3600e3 && jobs.get("post-stories")?.status !== "running") {
+    // Not a word of it where no reel is booked on YouTube: a guesthouse without Instagram read "Booking Instagram Stories: done" (2 Jan 2027).
+    if (rows.some((r) => /^(youtube|instagram)/.test(String(r.network))) && now - tickPosts.stories > 3600e3 && jobs.get("post-stories")?.status !== "running") {
       tickPosts.stories = now;
       startTask("post-stories", "post", ["publish", "--stories"], null, ENV, (r) => !!r && !r.queued && !r.dropped);  // not connected, or none due: "nothing to do", not "finished"
     }
@@ -1893,11 +1906,16 @@ function tickOtherPosts() {
   if (QUIET) return;
   const open = ACTIVE_WS?.id || "main";
   const all = [{ id: "main", ws: null }, ...readWorkspaces().list.map((w) => ({ id: w.id, ws: w }))];
+  for (const p of PROBLEMS.open()) if (String(p.id).startsWith("newer:") && !all.some((o) => o.id !== open && `newer:${o.id}` === p.id)) PROBLEMS.clear(p.id);  // opened since, or taken off the list
   for (const o of all) {
     if (o.id === open || !/^[a-z0-9-]{1,60}$/.test(o.id) || jobs.get(`post-due-${o.id}`)?.status === "running") continue;
     if (o.ws && !existsSync(join(String(o.ws.env?.STUDIO_DATA || ""), "catalog"))) continue;  // a project with no data yet
-    const env = projectEnv(o.ws);
-    sendDue(`post-due-${o.id}`, String(env.STUDIO_DATA || join(ROOT, "data")), env);
+    const env = projectEnv(o.ws), data = String(env.STUDIO_DATA || join(ROOT, "data")), newer = newerData(data, ownVersion());
+    // A newer Lazycow used that project last: its posts are not sent from data this one half understands. Opening it offers the choice.
+    if (newer) { const name = workspacesView().list.find((x) => x.id === o.id)?.name || o.id; PROBLEMS.record({ id: `newer:${o.id}`, level: "red", dismissable: true, title: `${name}: nothing is posted from it, because a newer Lazycow (${newer}) used it last`, detail: `This one is ${ownVersion()}. Update Lazycow, or open ${name} and choose "Use this older one".`, fix: { label: "See the projects", href: "#/projects" },
+      ja: { title: `${name}：新しい Lazycow（${newer}）で使われていたため、ここからの投稿を止めています`, detail: `いまの版は ${ownVersion()} です。Lazycow を更新するか、「${name}」を開いて「この古い版で続ける」を選んでください。`, fix: "プロジェクトを見る" } }); continue; }
+    PROBLEMS.clear(`newer:${o.id}`);
+    sendDue(`post-due-${o.id}`, data, env);
   }
 }
 setInterval(tickOtherPosts, 5 * 60_000).unref();
@@ -2668,6 +2686,16 @@ function stagesOf(kind) {
   }
   return out;
 }
+/** The upright picture is whole at a third of the way: a first look at it, while the other shapes and the music are made
+    (2 Jan 2027, a busy computer: 5 minutes, not 25). Nothing is approved or posted from it. "" until it is there. */
+function firstLook(job) {
+  if (job.kind !== "build" || job.status !== "running" || job.stage < 3) return "";
+  if (job.look === undefined) {
+    const p = join(RENDERS, `story-${job.slug}`, `${job.slug}_9x16_clean.mp4`);
+    try { job.look = statSync(p).mtimeMs >= (job.started || 0) ? p : ""; } catch { job.look = ""; }
+  }
+  return job.look;
+}
 function jobView(job) {
   if (!job) return { status: "none" };
   const pos = job.status === "queued" ? queue.indexOf(job) + 1 : 0;
@@ -2680,7 +2708,7 @@ function jobView(job) {
     cancellable: (QUEUE_KINDS.includes(job.kind) || job.slug === "stills") && ["queued", "running"].includes(job.status),
     ...(job.stageAt && from ? { stageAt: Object.fromEntries(Object.entries(job.stageAt).map(([k, t]) => [k, Math.max(0, Math.round((t - from) / 1000))])) } : {}),
     ...(["build", "remix"].includes(job.kind) ? { typical: typicalSeconds(job.kind), stageTypical: stageTypical(job.kind) } : {}),
-    ...(job.causeOf ? { cause: job.causeOf } : {}) };
+    ...(firstLook(job) ? { look: job.look } : {}), ...(job.causeOf ? { cause: job.causeOf } : {}) };
 }
 
 /* ---------- proxies for preview ---------- */
@@ -2724,15 +2752,17 @@ function reelGb() {
   reelGbCache = { at: Date.now(), value };
   return value;
 }
+/** The version in package.json; "" when it cannot be read. */
+function ownVersion() { try { return String(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version || ""); } catch { return ""; } }
 function healthView() {
   encoders ??= probeEncoders(FFMPEG);
   const facts = systemFacts({ dataDir: DATA, mediaDir: MEDIA, python: PY, ffmpeg: FFMPEG, helper: helper.state.at, helperError: helper.state.error, helperRestarts: helper.state.restarts, encoders, reelGb: reelGb(), history });
   const current = buildId(SERVED), pageNow = buildId(pageFiles(ROOT));
-  let version = "";
-  try { version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version; } catch { /* optional */ }
+  const version = ownVersion();
   return {
     ok: true, build: BUILD, current, stale: current !== BUILD || (!LIVE_PAGE && pageNow !== PAGE_BUILD), pageBuild: LIVE_PAGE ? pageNow : PAGE_BUILD, version, started: new Date(STARTED).toISOString(), restartPending,
     project: ACTIVE_WS?.id || "main",  // a page left open while another window switched project reloads
+    newerData: NEWER_DATA,  // the newer Lazycow this project was last used with: nothing runs by itself
     canUpdate: canUpdate(ROOT),  // "Update Lazycow" is offered only where the double-click setup put the studio
     pinned: PINNED,  // a studio started for one project (STUDIO_PROJECT): the main studio offers "Open its studio" for it
     queue: { running: running ? running.slug : null, queued: queue.length },
@@ -3011,7 +3041,7 @@ const projectFiles = projectRoutes({ home: HOME_DIR, result: PYTHON.result, envO
   path: folderArg, busy: (id) => (id === (ACTIVE_WS?.id || "main") ? [...jobs.values()].filter((j) => ["product", "explainer", "build", "remix"].includes(j.kind)) : []) });
 /** Put a backup back: a note for the next start, then the restart. Only when nothing is at work, which would be cut off. */
 async function putBack(name) {
-  if (QUIET) return { code: 409, error: "This is a second studio, for looking only. Put the copy back in the main one." };
+  if (LOOK_ONLY) return { code: 409, error: "This is a second studio, for looking only. Put the copy back in the main one." };
   const s = await backupPy("status");
   const copy = [...(s.backups || []), ...(s.before || [])].find((b) => b.name === name);
   if (!copy) return { code: 404, error: "That copy is not in the backup folder any more." };
@@ -3142,7 +3172,8 @@ const ROUTES = [
     body, questionGone, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, manifestOf, reviewRows, send, allowed, body, shareLink }),
-  workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump, createWorkspace,
+  workspacesRoutes({ mainStudio, QUIET: LOOK_ONLY, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump,
+    stopForNow: (/** @type {any[]} */ busy) => { keepQueue(); for (const j of busy) { j.cancelled = true; killTree(j.child); } }, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, dropMusic, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, askWorker, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload, diskGuard }),
   pullsRoutes({ ask, send, body }),
@@ -3164,7 +3195,7 @@ const ROUTES = [
   agentRoutes({ log: AGENTS, command: agentConnect, send }),
   assistantRoutes({ assistant: ASSISTANT, body, send, guard: diskGuard }),
   setupRoutes({ setup: SETUP, body, send, chat: SETUP_CHAT,
-    guard: () => { if (QUIET) throw new SetupError("This is a second studio, for looking only. Settings are changed in the main one.", "conflict", 409); } }),
+    guard: () => { if (NEWER_DATA) throw new SetupError("A newer Lazycow used this project last. First choose in the red notice: update Lazycow, or use this older one.", "newer_data", 409); if (QUIET) throw new SetupError("This is a second studio, for looking only. Settings are changed in the main one.", "conflict", 409); } }),
 ];
 /* Scripts run only from the studio's own page, each marked with a number made for that one answer: text from a project
    file, a comment or a web page that got into the page as HTML cannot run (security review 24 Dec 2026). Pictures and
@@ -3315,6 +3346,33 @@ async function answer(req, res) {
       if (at) return send(res, 409, { error: `${at.label || at.slug} is still being made. Update when it is ready.`, code: "busy" });
       openUpdate();
       return send(res, 200, { updating: true });
+    }
+    /* Go on with this older Lazycow on a project a newer one used (server/data-age.mjs): a backup first, then a restart that runs as usual. */
+    if (req.method === "POST" && url.pathname === "/api/newer-data/use") {
+      if (!NEWER_DATA) return send(res, 409, { error: "This project was not used with a newer Lazycow.", code: "not_newer" });
+      const from = req.headers["sec-fetch-site"] || "a program";
+      if (from !== "same-origin") return send(res, 403, { error: "Going on with an older Lazycow can lose what the newer one added: a person presses it, on the page.", code: "person_only" });
+      // What a person started here (an upload, a video) is never cut off: before the backup, and again after it, which can take minutes.
+      const atWork = () => { const j = [...jobs.values()].find((x) => (x.status === "queued" || x.status === "running") && x.slug !== "helper-perf"); return j ? { error: `${j.label || j.slug} is still at work. Press it again when that is finished.`, code: "busy" } : null; };
+      if (atWork()) return send(res, 409, atWork());
+      const kept = await backupPy("now");
+      if (atWork()) return send(res, 409, atWork());
+      if (kept.error) return send(res, 409, { error: `Nothing was changed, because the backup before it failed: ${kept.error}`, code: "backup" });
+      acceptOlder(DATA, ownVersion());
+      send(res, 200, { restarting: true, from: BUILD });
+      return restartSelf();
+    }
+    /* Where this studio's files lie, and everything there is to delete (server/places.mjs). Opening a folder is for a person at this computer. */
+    if (url.pathname === "/api/places" || url.pathname === "/api/places/open") {
+      const at = placesOf({ root: ROOT, data: DATA, renders: RENDERS, footage: MEDIA, store: !!STORE, lists: HOME_DIR, projects: workspacesView().list.map((w) => ({ name: w.name, data: wsEnv(w.id).STUDIO_DATA })) });
+      if (req.method === "GET" && url.pathname === "/api/places") return send(res, 200, { ...at, here: !req.door });
+      if (req.method === "POST" && url.pathname === "/api/places/open") {
+        if (req.door || req.headers["sec-fetch-site"] !== "same-origin") return send(res, 403, { error: "A folder opens from the page, on the computer Lazycow runs on.", code: "here_only" });
+        const want = (await body(req)).id, one = at.folders.find((f) => f.id === want && f.there);
+        if (!one) return send(res, 404, { error: "There is no such folder yet.", code: "not_found" });
+        const bad = await openPlace(one.path);
+        return bad ? send(res, 409, { error: `The folder could not be opened here. It is at ${one.path}`, code: "no_window" }) : send(res, 200, { opened: one.path });
+      }
     }
     /* Close the studio completely (1 Jan 2027). It runs without a window, so a person who closed every window could not update, move or
        delete it: "Close the studio first", with nothing to close. Work that must not be cut off is named and refused, as for a restart. */

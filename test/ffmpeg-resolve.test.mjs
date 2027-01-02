@@ -5,8 +5,9 @@
  * USAGE: npm test. No real ffmpeg: the file system, PATH and `ffmpeg -version` are injected.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { ffmpegFix, judgeSystem, MIN_FFMPEG, parseFfmpegVersion, resolveTool, versionTooOld, whichSync } from "../server/health.mjs";
+import { ffmpegStatus, ffmpegFix, judgeSystem, MIN_FFMPEG, parseFfmpegVersion, resolveTool, versionTooOld, whichSync } from "../server/health.mjs";
 
 const OUT = {
   gyan9: "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers\nlibavcodec     63.  4.100 / 63.  4.100",
@@ -146,4 +147,15 @@ test("an old ffmpeg is refused wherever it is: set in STUDIO_FFMPEG or in the to
   // A build of one's own may print no version that can be read: it was chosen on purpose, so it is used.
   const own = machine({ files: ["/env/ffmpeg"], versions: { "/env/ffmpeg": "ffmpeg version custom" } });
   assert.equal(resolveTool("ffmpeg", { ...base, env: { STUDIO_FFMPEG: "/env/ffmpeg" }, exists: own.exists, run: own.run }).usable, true);
+});
+
+test("a computer too busy to answer has its ffmpeg all the same (2 Jan 2027: it said missing, and that the computer was too weak)", () => {
+  const busy = () => null, here = process.execPath;  // any file that is there
+  const s = ffmpegStatus(here, { run: busy });
+  assert.deepEqual([s.found, s.tooOld], [true, false]);
+  const r = resolveTool("ffmpeg", { toolsDir: "", env: {}, platform: "linux", exists: () => true, which: () => "/usr/bin/ffmpeg", run: busy });
+  assert.deepEqual([r.found, r.tooOld, r.usable], [true, false, true]);
+  const core = readFileSync(new URL("../server/ui/js/00-core.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const key = new Function(`${core.match(/function sysBlockKey[\s\S]*?\n\}/)[0]} return sysBlockKey;`)(), say = (...ids) => key({ checks: ids.map((id) => ({ id, level: "blocked" })) });
+  assert.deepEqual([say("ffmpeg"), say("disk"), say("ram", "disk"), say()], ["sys.blockedpart", "sys.blockeddisk", "sys.blockedmsg", "sys.blockedmsg"], "a missing part is no weak computer");
 });

@@ -847,7 +847,8 @@ def _own_post_text(reel: dict, channel: str) -> str:
         return "【下書きなし】この動画の中国語の文はまだありません。ネイティブの方に書いてもらってください。\n"
     if channel in ("instagram", "facebook", "tiktok"):
         # Links in these captions do not open: the profile link or Book button carries it.
-        return lines(words, " ".join(tags[:5]))
+        # The name belongs there: "A warm fire is ready. #stay" on a guesthouse's Facebook said nowhere whose fire (2 Jan 2027).
+        return lines(words, b["name"] if b["name"] and b["name"].lower() not in words.lower() else "", " ".join(tags[:5]))
     if channel == "threads":
         return lines(ja, en, *(["――― 最初の返信に貼るリンク / first reply ―――\n" + link] if link else []))
     if channel in ("line-voom", "line-oa", "gbp"):

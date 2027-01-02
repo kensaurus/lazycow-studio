@@ -125,9 +125,20 @@ def test_what_is_left_out_is_counted_by_its_reason():
     rows = [_row(i) for i in range(3)] + [_row(10, junk=0.45), _row(11, dur=1.5), _row(12, faces=2), _row(13, top=["people"], used=1),
                                          _row(14, place="away (trip)"), _row(15, faces=1, dur=1.0)]
     got = footage.left_out(rows)
+    who = got.pop("who")
     assert got == {"out": {"filler": 1, "short": 2, "people": 2, "place": 1}, "withPeople": {"usable": 5, "fresh": 4}}
+    assert [w["why"] for w in who] == ["filler", "short", "short", "people", "people", "place"]  # what a press brings back first
+    assert who[0]["file"] == "c10.mp4"
     for r in rows:
         assert bool(assemble.why_not(r)) == (not assemble.can_use(r))
+
+
+def test_a_clip_somebody_says_to_use_is_no_filler():
+    """2 Jan 2027: five of seven clips of a snowy morning were refused, and nothing let them in."""
+    snow = _row(1, junk=0.9)
+    assert assemble.out_code(snow) == "filler" and assemble.out_code({**snow, "kept": True}) == ""
+    assert assemble.out_code({**snow, "kept": True, "vetoed": True}) == "aside"  # never still means never
+    assert assemble.out_code({**snow, "kept": True, "faces": 1}) == "people"  # only the guess is overruled
 
 
 def test_short_clips_make_a_reel_when_nothing_longer_is_there(monkeypatch):

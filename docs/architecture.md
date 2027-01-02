@@ -394,6 +394,7 @@ By default, after setup, nothing but what you turn on.
 | Ideas (research) | Search words and page addresses | Firecrawl |
 | Posting | The approved reel, its text and its time | The networks you connected; Chrome-helper sites through your own browser |
 | Results | Requests for your posts' numbers | The networks you connected |
+| A map, or a place name | The map squares or the area to show, never a file | OpenStreetMap, GeoNames |
 
 Not sent: your footage for tagging or search, your keys (they stay in `.env`, never in an error or a log), and anything from a network you did not connect. The reviewer's and the picture requests to OpenRouter carry the app name (`X-Title: Lazycow Studio`). The server listens on `127.0.0.1` only; set `STUDIO_API_TOKEN` on a shared computer.
 

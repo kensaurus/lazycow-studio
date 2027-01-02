@@ -264,8 +264,8 @@ def check(project: dict, p: dict, has_sound=clip_has_sound) -> list[str]:
             bad.append(f"format: a day needs shots from three times of day; this footage gave {len(marks)}")
     if p.get("format") == "report" and not project.get("captureDay"):
         bad.append("format: a field report needs every shot from one capture day")
-    if p.get("format") == "countdown" and sum(1 for b in project.get("beats") or [] if b.get("kind") == "line") < 2:
-        bad.append("format: a countdown needs two lines or more")
+    if p.get("format") == "countdown" and sum(1 for b in project.get("beats") or [] if b.get("kind") == "line") < 3:
+        bad.append("format: a countdown needs three lines or more")  # "2/2" and "1/2" over two plain lines asked a beginner what was counted (2 Jan 2027)
     if p.get("sound") in ("ambient", "under"):
         share = sound_share(project, has_sound)
         if share < SOUND_SHARE:

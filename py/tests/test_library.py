@@ -93,3 +93,10 @@ def test_a_day_or_a_part_of_a_file_name_finds_those_files(monkeypatch):
     assert found("0412") == [2, 3]
     assert found("20251002-la") == [3]
     assert library._named("campfire") is None, "a word is what the picture shows"
+
+
+def test_loose_files_belong_to_their_folder():
+    """Seven videos straight in the footage folder were seven "folders", each called after its file (2 Jan 2027)."""
+    assert event_of(SOURCE / "IMG_3007.mp4") == (SOURCE.name, None)
+    assert event_of(SOURCE / "20270102_snow.mp4") == (SOURCE.name, "2027-01-02")
+    assert event_of(SOURCE / "snow" / "IMG_1.mp4")[0] == "snow"

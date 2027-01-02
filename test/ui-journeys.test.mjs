@@ -258,9 +258,9 @@ test("every settings section is one press away: General's in its list, the AI on
   const read = (f) => readFileSync(new URL(`../server/ui/js/${f}`, import.meta.url), "utf8");
   const secs = [...read("11-settings-accounts.js").match(/const KEYS_SECS = \[[\s\S]*?\]\];/)[0].matchAll(/\["(\w+)", "[\w-]+", "[\w.]+", "(\w+)"\]/g)];
   const of = (g) => secs.filter((s) => s[2] === g).map((s) => s[1]);
-  assert.equal(secs.length, 13);
+  assert.equal(secs.length, 14);
   assert.deepEqual(of("ai").sort(), JSON.parse(read("51-journey.js").match(/const AI_SECS = (\[[^\]]+\])/)[1]).sort());
-  assert.deepEqual(of("agent"), ["connect"]); assert.equal(of("everyday").length, 7);
+  assert.deepEqual(of("agent"), ["connect"]); assert.equal(of("everyday").length, 8);
   assert.doesNotMatch(read("11-settings-accounts.js"), /ks-adv/);
 });
 

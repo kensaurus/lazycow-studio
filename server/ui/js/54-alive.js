@@ -37,7 +37,7 @@ function askOpen(text, opt = {}) {
   d.className = "ask"; d.dataset.tone = kind; d.tabIndex = -1; d.setAttribute("aria-labelledby", "askT");
   d.innerHTML = `<form method="dialog">${roomFace("ask-cow")}<h2 id="askT">${esc(head)}</h2>${rest.trim() ? `<p>${esc(rest.trim())}</p>` : ""}
     ${field ? `<textarea rows="2" aria-labelledby="askT"></textarea>` : ""}
-    <div class="ask-row"><button value="no" data-kind="quiet" ${soft ? "autofocus" : ""}>${esc(tr("ask.no"))}</button><button value="yes" class="primary" data-kind="${esc(kind)}" ${soft || field ? "" : "autofocus"}>${esc(yes)}</button></div></form>`;
+    <div class="ask-row"><button value="no" data-kind="quiet" ${soft ? "autofocus" : ""}>${esc(opt.no || tr("ask.no"))}</button><button value="yes" class="primary" data-kind="${esc(kind)}" ${soft || field ? "" : "autofocus"}>${esc(yes)}</button></div></form>`;
   document.body.appendChild(d); asking = d; d.askedAt = at;
   return new Promise((done) => {
     // Outside is outside the box itself (its padding is inside), from the press to the release; the second half of a double click is neither yes nor no.
@@ -56,7 +56,7 @@ function askOpen(text, opt = {}) {
 }
 const askYes = async (text, opt) => (await askOpen(text, opt)) === true;
 /** The same for something that goes away: Cancel has the focus. `yes`: the words of the red key. */
-const askDrop = (text, yes) => askYes(text, { kind: "drop", yes });
+const askDrop = (text, yes, no) => askYes(text, { kind: "drop", yes, no });
 const askText = (text) => askOpen(text, { field: true });
 
 /* ---- A press leaves a mark: a patch of the cow, in the colour of what was pressed ---- */
@@ -138,10 +138,10 @@ function aliveCount() {
 }
 
 Object.assign(I18N.en, {
-  "ask.yes": "Yes", "ask.no": "Cancel", "ask.stop": "Stop", "ask.del": "Delete", "ask.go": "Leave", "ask.reload": "Reload", "ask.leave": "Leave without saving? Your edits are kept as a draft.", "ins.liveurl": "Where is it live? Paste the link, or leave this empty.",
+  "ask.yes": "Yes", "ask.no": "Cancel", "ask.stop": "Stop", "ask.goon": "Keep going", "ask.del": "Delete", "ask.go": "Leave", "ask.reload": "Reload", "ask.leave": "Leave without saving? Your edits are kept as a draft.", "ins.liveurl": "Where is it live? Paste the link, or leave this empty.",
 });
 Object.assign(I18N.ja, {
-  "ask.yes": "はい", "ask.no": "やめる", "ask.stop": "止める", "ask.del": "削除", "ask.go": "離れる", "ask.reload": "読み込み直す", "ask.leave": "保存せずに離れますか？編集は下書きとして残ります。", "ins.liveurl": "公開された場所のリンクは？空のままでもかまいません。",
+  "ask.yes": "はい", "ask.no": "やめる", "ask.stop": "止める", "ask.goon": "続ける", "ask.del": "削除", "ask.go": "離れる", "ask.reload": "読み込み直す", "ask.leave": "保存せずに離れますか？編集は下書きとして残ります。", "ins.liveurl": "公開された場所のリンクは？空のままでもかまいません。",
 });
 
 /* ---- The cutting room (css/23-cutting-room.css): the clip under the playhead is lit ---- */

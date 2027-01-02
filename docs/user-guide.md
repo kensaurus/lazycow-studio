@@ -28,7 +28,7 @@ Good to know:
 - **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**. No **Run anyway** there? This Windows opens only programs it already knows, often at a school or a company. Use another computer for now.
 - **Mac**: The first time, macOS stops it: press **Done** (not Move to Trash). Within an hour, open **System Settings › Privacy & Security**, scroll down and press **Open Anyway**. It asks for your Mac's password.
 
-Press **Set it up**. It works for 10 to 30 minutes, the first time only, and asks nothing. You can use your computer meanwhile. On a Mac, a window full of writing opens. That is normal. If it asks something, press the return key.
+Press **Set it up**. It works for 10 to 30 minutes, the first time only. You can use your computer meanwhile. On a Mac, a window full of writing opens. That is normal. If it asks something, press the return key.
 
 After that, **Lazycow Studio** is on your desktop (on Windows it is a cow). It opens in the program you use for websites, but it runs on your own computer. Keep the folder you unpacked: it is the program.
 

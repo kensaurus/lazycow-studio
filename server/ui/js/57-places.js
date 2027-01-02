@@ -184,7 +184,7 @@ function artFootage(tab) {
   if (tab === "map") return art("map", [[34, 8, 46], [26, 52, 10], [22, 42, 62], [17, 78, 50], [14, 14, 12], [12, 80, 10]].map(([w, x, y], i) => `<i style="--s:${w};--x:${x};--y:${y};--i:${i}">${artPic(i)}</i>`).join(""));
   if (tab === "seen") return art("seen", artTiles(6, (i) => (i % 3 ? "" : `<em>${ico("eye")}</em>`)));
   if (tab === "health") return art("run", `<b>30</b><p>${Array.from({ length: 30 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</p><div>${artTiles(5)}</div>`);
-  return art("sheet", artTiles(12, (i) => `<em>0:${String(4 + (i * 7) % 24).padStart(2, "0")}</em>`));
+  return art("sheet", artTiles(12));  // no lengths on drawings: with "0:11" on them they passed for somebody else's clips (2 Jan 2027)
 }
 /** Footage with none in it. App videos and explainers are made without any, and that is said. */
 function footEmptyHtml(tab) {

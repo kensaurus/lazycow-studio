@@ -1,7 +1,7 @@
 /* ---------- edit model ---------- */
 /* et.*: the editor's fixed buttons (data-t and data-tt in server/editor.html); ins.*: its panels */
 Object.assign(I18N.en, {
-  "et.nname": "Name (lowercase, dashes)", "et.nsince": "Prefer footage taken since (optional)", "et.nfaces": "Allow people's faces (needs consent before approval)", "et.ncancel": "Cancel", "et.ngo": "Make the draft",
+  "et.nname": "File name (a to z, numbers and - only)", "et.nsince": "Prefer footage taken since (optional)", "et.nfaces": "Allow people's faces (needs consent before approval)", "et.ncancel": "Cancel", "et.ngo": "Make the draft",
   "et.in": "In reel", "et.ex": "Exports", "et.ai": "AI", "et.rendered": "Rendered", "et.cover": "Use as cover",
   "et.props": "Properties", "et.unsaved": "Unsaved edits", "et.revert": "Revert", "et.render": "Save & render", "et.time": "Time",
   "et.issues": "Issues", "et.text": "Text", "et.video": "Video", "et.music": "Music", "et.sfx": "Effects",
@@ -14,7 +14,7 @@ Object.assign(I18N.en, {
   "ins.edit": "Edit preview (unsaved)", "ins.rendered": "Rendered", "ins.safe": "Safe zone", "ins.textarea": "Text area",
 });
 Object.assign(I18N.ja, {
-  "et.nname": "名前（英小文字とハイフン）", "et.nsince": "この日以降に撮った素材を優先（任意）", "et.nfaces": "人の顔が映った素材も使う（承認前に同意が必要）", "et.ncancel": "やめる", "et.ngo": "下書きを作る",
+  "et.nname": "ファイルの名前（半角の英字と - ）", "et.nsince": "この日以降に撮った素材を優先（任意）", "et.nfaces": "人の顔が映った素材も使う（承認前に同意が必要）", "et.ncancel": "やめる", "et.ngo": "下書きを作る",
   "et.in": "リール内", "et.ex": "書き出し", "et.ai": "AI", "et.rendered": "書き出し済み", "et.cover": "表紙にする",
   "et.props": "プロパティ", "et.unsaved": "未保存の編集", "et.revert": "元に戻す", "et.render": "保存して書き出し", "et.time": "時間",
   "et.issues": "要確認", "et.text": "文字", "et.video": "映像", "et.music": "音楽", "et.sfx": "効果音",
@@ -27,7 +27,7 @@ Object.assign(I18N.ja, {
   "ins.edit": "編集プレビュー（未保存）", "ins.rendered": "書き出し済み", "ins.safe": "安全範囲", "ins.textarea": "文字の範囲",
 });
 Object.assign(I18N.en, {
-  "ins.proxy": "Small preview copy. A long drone file takes a moment the first time.", "ins.add": "Add at playhead", "ins.vetotip": "Reels the studio makes never pick this clip. You can still add it by hand.", "ins.vetoed": "Hidden from auto-picks", "ins.veto": "Never auto-pick",
+  "ins.proxy": "Small preview copy. A long drone file takes a moment the first time.", "ins.add": "Add at playhead", "ins.vetotip": "Reels the studio makes never pick this clip. You can still add it by hand.", "ins.vetoed": "Hidden from auto-picks", "ins.veto": "Don't use this clip",
   "ins.event": "Event", "ins.camera": "Camera", "ins.taken": "Taken", "ins.place": "Place", "ins.source": "Source", "ins.faces": "Faces", "ins.light": "Season and light", "ins.used": "Used in", "ins.unknown": "unknown", "ins.none": "none found",
   "ins.near": "at your place (GPS)", "ins.away": "away (GPS)", "ins.nogps": "no location in the file", "ins.unused": "not used yet", "ins.tags": "What is in it",
   "ins.vetooff": "{f} will not be auto-picked again", "ins.vetoon": "{f} can be auto-picked again", "ins.clip": "Clip {n}", "ins.grade": "Left: as shot. Right: with the reel's colours.", "ins.file": "File", "ins.folder": "Folder", "ins.hdr": "HDR, brought to normal range", "ins.gps": "Location", "ins.gpsv": "{f} · folder: {d}",
@@ -43,7 +43,7 @@ Object.assign(I18N.en, {
   "ins.copied": "Post text copied", "ins.reminder": "Reminder set: {n} {t}", "ins.marked": "Marked posted", "ins.snapon": "Snapping on", "ins.snapoff": "Snapping off",
 });
 Object.assign(I18N.ja, {
-  "ins.proxy": "小さいプレビュー用の動画です。長いドローン動画は、初回だけ少し時間がかかります。", "ins.add": "再生位置に追加", "ins.vetotip": "スタジオが作るリールでは、このクリップを選びません。手では追加できます。", "ins.vetoed": "自動では選びません", "ins.veto": "自動で選ばない",
+  "ins.proxy": "小さいプレビュー用の動画です。長いドローン動画は、初回だけ少し時間がかかります。", "ins.add": "再生位置に追加", "ins.vetotip": "スタジオが作るリールでは、このクリップを選びません。手では追加できます。", "ins.vetoed": "自動では選びません", "ins.veto": "このクリップを使わない",
   "ins.event": "イベント", "ins.camera": "カメラ", "ins.taken": "撮影日", "ins.place": "場所", "ins.source": "元の動画", "ins.faces": "顔", "ins.light": "季節と光", "ins.used": "使ったリール", "ins.unknown": "不明", "ins.none": "なし",
   "ins.near": "ご自分の場所（GPS）", "ins.away": "別の場所（GPS）", "ins.nogps": "ファイルに位置情報なし", "ins.unused": "まだ未使用", "ins.tags": "映っているもの",
   "ins.vetooff": "{f}は、これから自動では選びません", "ins.vetoon": "{f}を、また自動で選べるようにしました", "ins.clip": "クリップ{n}", "ins.grade": "左：撮影したまま　右：リールの色", "ins.file": "ファイル", "ins.folder": "フォルダー", "ins.hdr": "HDRを通常の明るさに変換", "ins.gps": "位置情報", "ins.gpsv": "{f}・フォルダー：{d}",
@@ -80,7 +80,7 @@ Object.assign(I18N.en, {
   "et.alsochanged": "You also changed clips or words: use Save & render (it includes the sound).", "et.colormatch": "Shots are matched in colour. Save & render to apply.",
   "et.wstill": "Words stay still while the voice reads. Save & render to apply.", "et.wlight": "Words light up as the voice reads them. Save & render to apply.",
   "et.fshow": "Faces show. Save & render to redraw.", "et.fblur": "Faces will be blurred. Save & render to apply.", "et.fxon": "Effects on", "et.fxoff": "Effects off", "et.ambon": "Place sound on", "et.amboff": "Place sound off", "et.amb.d": "The clips' own quiet sound goes on under the whole reel, so the sound jumps less at each cut", "et.automusic": "Auto music",
-  "et.sndnew": "changed: apply to hear it in the player", "et.sndsame": "the player has this sound", "et.already": "{f} is already in this reel, each file is used once",
+  "et.sndnew": "changed: apply to hear it in the player", "et.sndsame": "the player has this sound", "et.sndwait": "the sound is being put in: a moment", "et.already": "{f} is already in this reel, each file is used once",
   "et.added": "Added {f}. The best 1.5 s is picked when you render.", "et.r.twice": "a file is used twice", "et.r.photos": "too many photos ({n}/{m})",
   "et.r.length": "length {t} s (keep {lo}–{hi} s)", "et.r.long": "a shot over {n} s", "et.r.hook": "no hook in the first 0.5 s",
   "et.tiletip": "Drag onto the timeline, or double-click to add at the playhead", "et.faces": "{n} face(s): needs consent", "et.photo": "photo",
@@ -89,8 +89,8 @@ Object.assign(I18N.en, {
   "et.from": "from {s} s", "et.fromauto": "from {s} s (auto)", "et.best": "best part picked at render", "et.check": "Check this clip", "et.nolayers": "No picture-in-picture or overlays on this reel",
   "et.mixtip": "The rendered mix: clip sound + music + effects", "et.choosem": "No music · click to choose", "et.autop": "auto pick", "et.ytup": "Uploading {s} to YouTube…",
   "et.unlisted": "unlisted", "et.c.first": "Covers come from the rendered video. Save & render first, or Revert.", "et.c.cut": "Cutting covers at {s} s…",
-  "et.c.set": "Cover set at {s} s for {n} networks", "et.fix": "Fix first", "et.pick": "Pick a theme and a name (lowercase, dashes)", "et.assemble": "Assembling {s} from the library…",
-  "et.why": "What is wrong with it? (kept with the reel)", "et.approved": "Approved. Its files are being copied to {f}", "et.alldone": "Nothing left to review",
+  "et.c.set": "Cover set at {s} s for {n} networks", "et.fix": "Fix first", "et.pick": "Press one of the pictures above first. The name may have a to z, numbers and - only.", "et.assemble": "Assembling {s} from the library…",
+  "et.why": "What is wrong with it? The video stays under Make: nothing is deleted.", "et.approved": "Approved. Its files are being copied to {f}", "et.alldone": "Nothing left to review", "et.nokept": "Rejected. It stays under Make: “Look again” brings it back.",
   "et.savefirst": "Save & render (or Apply sound) before approving", "et.wait": "The new version is still being made. Watch it when it is ready, then approve it.", "et.lufs": "LUFS (target about -14)", "et.trimmed": "Trimmed", "et.moved": "Moved", "et.mixing": "Mixing sound",
   "et.rendering": "Rendering", "et.uploading": "Uploading", "et.mixed": "{s} has its new sound", "et.done": "{s} rendered", "et.did.reject": "Rejected", "et.did.consent": "Consent saved", "et.nosave": "Could not save",
   "et.nodismiss": "Could not dismiss",
@@ -112,14 +112,14 @@ Object.assign(I18N.ja, {
   "et.apply": "音を反映", "et.notracks": "まだ曲がありません。下で探せます。", "et.audq": "CC0の曲を英語で探す：calm piano、folk guitar…", "et.findm": "曲を探す", "et.findfx": "効果音を探す", "et.chosen": "曲を選びました。「音を反映」で聴けます。",
   "et.searching": "Openverseを検索中（CC0のみ）…", "et.got": "「{q}」で新しく{n}件", "et.alsochanged": "クリップや文字も変わっています。「保存して書き出し」を使ってください（音も入ります）。", "et.colormatch": "カットの色をそろえます。「保存して書き出し」で反映します。",
   "et.wstill": "読み上げ中も文字は動きません。「保存して書き出し」で反映します。", "et.wlight": "読み上げに合わせて文字が光ります。「保存して書き出し」で反映します。", "et.fshow": "顔をそのまま出します。「保存して書き出し」で描き直します。", "et.fblur": "顔をぼかします。「保存して書き出し」で反映します。",
-  "et.fxon": "効果音あり", "et.fxoff": "効果音なし", "et.ambon": "現場の音あり", "et.amboff": "現場の音なし", "et.amb.d": "映像に入っている静かな音を、リール全体の下に小さく流します。場面が変わるときに、音が途切れにくくなります", "et.automusic": "音楽は自動", "et.sndnew": "変更あり：反映すると聴けます", "et.sndsame": "この音で再生中", "et.already": "{f} はもう入っています（同じファイルは一度だけ）",
+  "et.fxon": "効果音あり", "et.fxoff": "効果音なし", "et.ambon": "現場の音あり", "et.amboff": "現場の音なし", "et.amb.d": "映像に入っている静かな音を、リール全体の下に小さく流します。場面が変わるときに、音が途切れにくくなります", "et.automusic": "音楽は自動", "et.sndnew": "変更あり：反映すると聴けます", "et.sndsame": "この音で再生中", "et.sndwait": "音を入れています。少しお待ちください", "et.already": "{f} はもう入っています（同じファイルは一度だけ）",
   "et.added": "{f} を入れました。いちばん良い1.5秒は書き出しのときに選びます。", "et.r.twice": "同じファイルを2回使っています", "et.r.photos": "写真が多すぎます（{n}/{m}）", "et.r.length": "長さ{t}秒（{lo}〜{hi}秒に）", "et.r.long": "{n}秒を超えるカットがあります",
   "et.r.hook": "最初の0.5秒に見出しがありません", "et.tiletip": "タイムラインへドラッグ、またはダブルクリックで再生位置に追加", "et.faces": "{n}人写っています：同意が必要", "et.photo": "写真", "et.search": "言葉で探す：夕焼け、料理、人、畑の空撮…", "et.anyseason": "どの季節も",
   "et.event": "イベント（フォルダ）", "et.anyevent": "どのイベントも", "et.shown": "表示中", "et.once": "1回使用", "et.more": "2回以上", "et.nomatch": "当てはまるものがありません。", "et.clips": "{n}クリップ。クリックで移動、並べ替えはタイムラインでドラッグ。",
   "et.onscreen": "{s}秒表示", "et.from": "{s}秒から", "et.fromauto": "{s}秒から（自動）", "et.best": "いちばん良い部分を書き出しのときに選びます", "et.check": "このクリップを確認", "et.nolayers": "重ねた映像はありません",
   "et.mixtip": "書き出した音：クリップの音＋音楽＋効果音", "et.choosem": "音楽なし・クリックで選ぶ", "et.autop": "自動で選択", "et.ytup": "{s} をYouTubeへアップロード中…", "et.unlisted": "限定公開",
   "et.c.first": "表紙は書き出した動画から作ります。先に「保存して書き出し」か「元に戻す」を押してください。", "et.c.cut": "{s}秒の画面で表紙を作っています…", "et.c.set": "{n}個のSNSの表紙を{s}秒の画面にしました", "et.fix": "先に直してください",
-  "et.pick": "テーマと名前（英小文字とハイフン）を選んでください", "et.assemble": "素材から {s} を組み立てています…", "et.why": "どこを直しますか？（リールと一緒に残ります）", "et.approved": "承認しました。ファイルを {f} へコピーしています", "et.alldone": "確認待ちはもうありません",
+  "et.pick": "まず上の絵を1つ押してください。名前は半角の英数字と - だけです（例：coffee-1）", "et.assemble": "素材から {s} を組み立てています…", "et.why": "どこを直しますか？ 動画は「作る」に残り、消えません。", "et.approved": "承認しました。ファイルを {f} へコピーしています", "et.alldone": "確認待ちはもうありません", "et.nokept": "差し戻しました。「作る」に残っています。「もう一度見る」で戻せます。",
   "et.savefirst": "承認の前に「保存して書き出し」か「音を反映」を押してください", "et.wait": "新しい版をつくっています。できあがったら見て、それから承認してください。", "et.lufs": "LUFS（目安は-14）", "et.trimmed": "長さを変えました", "et.moved": "動かしました", "et.mixing": "音を作っています", "et.rendering": "書き出し中", "et.uploading": "アップロード中",
   "et.mixed": "{s} の音を付け直しました", "et.done": "{s} の書き出しが終わりました", "et.did.reject": "差し戻しました", "et.did.consent": "同意を保存しました", "et.nosave": "保存できませんでした", "et.nodismiss": "閉じられませんでした",
  
@@ -826,7 +826,7 @@ async function renderInspector() {
     return;
   }
   const st = reel.stats, v = reel.verify;
-  el.innerHTML = `<div class="mw-ptitle" title="${esc(edit.slug)}"><b>${esc(edit.title_ja)}</b>${isDirty() ? `<span class="dirty">${ico("edit", "sm")}${tr("ux2.pr.unsaved")}</span>` : ""}${whyText(`${edit.slug}. ${isDirty() ? "" : tr("ux2.pr.asrendered") + (lang === "ja" ? "。" : ". ")}${tr("ux2.pr.click")}`)}</div>
+  el.innerHTML = `<div class="mw-ptitle" title="${esc(edit.slug)}"><b>${esc(edit.title_ja)}</b>${isDirty() ? `<span class="dirty">${ico("type", "sm")}${tr("ux2.pr.unsaved")}</span>` : ""}${whyText(`${edit.slug}. ${isDirty() ? "" : tr("ux2.pr.asrendered") + (lang === "ja" ? "。" : ". ")}${tr("ux2.pr.click")}`)}</div>
     ${tdWhyChip(edit.slug)}${tdAutoTag(overview?.reels?.find((r) => r.slug === edit.slug))}
     ${reelJourney(edit.slug)}
     ${reelHowHtml(edit.slug)}
@@ -1192,16 +1192,18 @@ $("#newReel").onclick = async () => {
   let themes;
   try { themes = await api("/api/themes"); } catch (err) { return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   $("#themeList").innerHTML = Object.entries(themes).map(([k, v]) => `<button type="button" data-theme="${esc(k)}" data-kind="quiet" title="${esc(v.title)}">${mwThemeCover(k) ? vzImg(mwThemeCover(k)) : mkPaper(thName(v) || k)}<b>${esc(String(thName(v) || v.title || k).split("\n")[0])}</b></button>`).join("");
-  $("#newModal").classList.add("on");
+  $("#newSay").textContent = ""; $("#newModal").classList.add("on");
 };
 $("#newCancel").onclick = () => $("#newModal").classList.remove("on");
+window.addEventListener("hashchange", () => $("#newModal").classList.remove("on"));  // Back: the window belonged to the page before
 $("#newGo").onclick = async () => {
   const theme = document.querySelector("button[data-theme].on")?.dataset.theme; const slug = $("#newSlug").value.trim();
-  if (!theme || !/^[a-z0-9-]+$/.test(slug)) return toast(tr("et.pick"));
+  const say = $("#newSay"); say.textContent = theme && /^[a-z0-9-]+$/.test(slug) ? "" : tr("et.pick");  // beside the button: in the far corner for two seconds, the button seemed dead (2 Jan 2027)
+  if (say.textContent) { if (theme) $("#newSlug").focus(); return; }
   $("#newModal").classList.remove("on");
   toast(`${ico("clapper", "sm")} ${tr("et.assemble", { s: esc(slug) })}`, 4000);
   try { await post("/api/assemble", { theme, slug, faces: $("#newFaces").checked, since: $("#newSince").value || null }); homeFilter = "making"; await loadOverview(); go(""); }
-  catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 5000); }
+  catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 12000); }
 };
 /* 8 Dec 2026: after "Consent OK" the status went on saying "say they agreed" while the whole reel list loaded again
    (13 s measured), and Approve showed nothing while it copied. The pressed buttons now wait, and consent reads only
@@ -1230,14 +1232,21 @@ async function actNow(name) {
     loadOverview().catch(() => {});  // the list catches up behind the editor
     return;
   }
+  // Decided: a song tried and left does not ask "leave without saving?". After a no, words typed and not saved stay as a draft.
+  if (isDirty()) letGo(); else { saved = JSON.stringify(edit); clearDraft(edit.slug); }
   await inTime(loadOverview());
   if (/^#\/reel\/([a-z0-9-]+)/.exec(location.hash)?.[1] !== bare) return;  // they went on to another reel or page: leave them there
   const q = needsReview().filter((r) => r.slug !== bare);
-  if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} ${tr("et.alldone")}`, 3000); go(""); }
+  if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} ${esc(tr(name === "reject" ? "et.nokept" : "et.alldone"))}`, name === "reject" ? 9000 : 3000); location.hash = "#/"; }  // Today says what comes next (how to post it); the list of reels did not
 }
 /** A new version is being made: a yes now would be for a film that is about to go. */
 const beingMade = (slug) => ["running", "queued"].includes(overview.reels.find((r) => r.slug === slug)?.job?.status);
-$("#approve").onclick = () => (isDirty() ? toast(tr("et.savefirst")) : beingMade(reel?.slug) ? toast(`${ico("hourglass", "sm")} ${esc(tr("et.wait"))}`, 6000) : act("approve"));
+/** Approve with a change that is not in the video yet: says so, and shows the button that puts it in. */
+function saveFirst() {
+  const snd = $("#applySound"), at = snd && !snd.disabled && snd.offsetParent ? snd : $("#render"); toast(`${ico("alert", "sm")} ${esc(tr("et.savefirst"))}`, 9000);
+  at.scrollIntoView({ block: "center" }); at.focus(); at.classList.add("hint"); setTimeout(() => at.classList.remove("hint"), 4000);
+}
+$("#approve").onclick = () => (isDirty() ? saveFirst() : beingMade(reel?.slug) ? toast(`${ico("hourglass", "sm")} ${esc(tr("et.wait"))}`, 6000) : act("approve"));
 $("#consent").onclick = () => act("consent");
 $("#reject").onclick = () => act("reject");
 $("#qPrev").onclick = () => stepQueue(-1);

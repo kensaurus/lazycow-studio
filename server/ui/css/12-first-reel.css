@@ -14,6 +14,7 @@
 .fj-say .row { margin-top: 18px; gap: 10px; }
 .fj-bar { height: 12px; max-width: 34em; margin: 14px 0 10px; border: 1px solid var(--ink); background: var(--panel); }
 .fj-bar i { display: block; height: 100%; background: var(--ink); transition: width .6s ease-out; }
+.fj-look video { display: block; max-width: 100%; max-height: min(64vh, 720px); margin: 0 auto; background: #000; }
 @media (prefers-reduced-motion: reduce) { .fj-bar i { transition: none; } }
 @media (max-width: 700px) {
   .fj-steps li { flex-direction: column; gap: 4px; padding: 10px 4px; font-size: 12px; text-align: center; }

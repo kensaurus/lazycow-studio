@@ -106,3 +106,25 @@ test("a second project of the same name is refused, with the one that is there a
     assert.notEqual((await post("/api/brand", { name: "slow rails", link: "https://example.com" })).status, 409, "its own name is no clash: the rest of the form still saves");
   }
 });
+
+test("leaving the sample for your own videos does not wait for the sample's video: it goes back in its line (2 Jan 2027)", async () => {
+  const { workspacesRoutes } = await import("../server/routes/workspaces.mjs");
+  const ask = async (/** @type {any[]} */ running, /** @type {any} */ asked, sample = true) => {
+    const seen = { stopped: 0, pending: /** @type {any} */ (null), restarted: 0, code: 0, active: "sample", before: -1 }, w = { active: "sample", list: [{ id: "sample", name: "Sample" }] };
+    const handle = workspacesRoutes(/** @type {any} */ ({ jobs: new Map(running.map((j) => [j.slug, j])), body: async () => asked, send: (/** @type {any} */ _r, /** @type {number} */ code) => { seen.code = code; },
+      ACTIVE_WS: { id: "sample", sample }, readWorkspaces: () => w, writeWorkspaces: () => { seen.active = w.active; seen.before = seen.stopped; }, setPending: (/** @type {any} */ v) => { seen.pending = v; }, stopForNow: () => { seen.stopped++; }, pump: () => {}, dropMusic: () => {},
+      workspacesView: () => ({ pending: { busy: 1, what: "" } }), restartSelf: () => { seen.restarted++; }, HOME_DIR: join(tmpdir(), "no-such-folder-lc") }));
+    await handle({ method: "POST" }, {}, new URL("http://x/api/workspaces/switch"));
+    return seen;
+  };
+  const render = { slug: "cafe", status: "running", kind: "build" }, booking = { slug: "post-due", status: "running", kind: "post" };
+  const now = await ask([render], { id: "main", whenIdle: true, after: "now" });
+  assert.deepEqual([now.stopped, now.restarted, now.pending, now.active, now.code], [1, 1, null, "main", 200]);
+  assert.equal(now.before, 0, "the project list is written before the render is stopped");
+  const own = await ask([render], { id: "main", whenIdle: true, after: "now" }, false);
+  assert.deepEqual([own.stopped, own.restarted, own.code], [0, 0, 202], "only the sample is left at once: a render of a booked video is waited for");
+  const held = await ask([render, booking], { id: "main", whenIdle: true, after: "now" });
+  assert.deepEqual([held.stopped, held.restarted, held.code], [0, 0, 202], "a post that is going out is never cut off");
+  const usual = await ask([render], { id: "main", whenIdle: true });
+  assert.deepEqual([usual.stopped, usual.restarted, usual.pending.after], [0, 0, "one"], "every other switch waits as before");
+});

@@ -412,7 +412,7 @@ def out_code(p: dict, allow_faces: bool = False, picked: bool = False) -> str:
         return "place"
     if not allow_faces and (p.get("faces") or (p.get("person") or 0) >= PERSON_MAX or "people" in (p.get("top") or [])):
         return "people"
-    if not picked and (p.get("junk") or 0) >= JUNK_MAX:
+    if not picked and not p.get("kept") and (p.get("junk") or 0) >= JUNK_MAX:
         return "filler"
     if p.get("kind") == "video":
         return "" if (p.get("duration") or 0) >= (0.5 if picked else MIN_CLIP) else "short"
@@ -648,9 +648,12 @@ def vary_copy(project: dict, theme: dict, rng: random.Random) -> dict:
         post["en"] = post["en"].strip()
         own = [t for t in theme["tags"] if t not in b["tags"]]
         tags = b["tags"] + rng.sample(own, k=min(3, len(own)))
-    # Text layout: the theme's own about a third of the time, else the layout this theme used least lately.
-    recent = [p.get("style") for p in sorted(all_projects(), key=lambda p: p.get("made_at") or "")[-12:]]
-    if rng.random() < 0.35:
+    # Text layout: the theme's own for its first reel (the one its page showed: "This is how it opens") and about a third
+    # of the time after it, else the layout used least lately.
+    made = all_projects()
+    first_of_theme = bool(project.get("theme")) and not any(p.get("theme") == project["theme"] and p.get("slug") != project.get("slug") for p in made)
+    recent = [p.get("style") for p in sorted(made, key=lambda p: p.get("made_at") or "")[-12:]]
+    if first_of_theme or rng.random() < 0.35:
         style = theme.get("style", "column")
     else:
         style = min(STYLES, key=lambda s: (recent.count(s), rng.random()))

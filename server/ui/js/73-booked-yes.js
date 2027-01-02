@@ -52,8 +52,8 @@ function byAct(x) {
   if (need === "words") return `<p>${esc(tr("by.words"))}</p>${go("by.openwords")}`;
   const off = BY.busy ? "disabled" : "", old = x.posts.some((p) => p.what === "old"), yes = tr(old ? "by.yes" : "by.yesonly");
   if (need === "consent" && BY.ask === x.slug) return `<p role="status">${esc(tr("by.ask"))}</p>
-    <button type="button" class="primary" data-byagreed="1" data-kind="do" ${off}>${ico("check", "sm")}${esc(tr("by.agreed"))}</button><a class="btn" href="#/reel/${esc(x.slug)}" data-kind="open">${esc(tr("by.notagreed"))}</a>`;
-  return `<button type="button" class="primary" data-byyes="1" data-kind="do" ${off}>${ico(BY.busy ? "hourglass" : "check", "sm")}${esc(BY.busy ? tr("by.busy") : yes)}</button>`;
+    <button type="button" class="primary" data-byagreed="${esc(x.slug)}" data-kind="do" ${off}>${ico("check", "sm")}${esc(tr("by.agreed"))}</button><a class="btn" href="#/reel/${esc(x.slug)}" data-kind="open">${esc(tr("by.notagreed"))}</a>`;
+  return `<button type="button" class="primary" data-byyes="${esc(x.slug)}" data-kind="do" ${off}>${ico(BY.busy ? "hourglass" : "check", "sm")}${esc(BY.busy ? tr("by.busy") : yes)}</button>`;
 }
 function byHtml() {
   const x = byNow(); if (!BY.list?.length) return "";

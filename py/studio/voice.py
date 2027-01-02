@@ -25,6 +25,7 @@ from pathlib import Path
 from studio import lesson, natural_voice, reading, voice_models
 from studio.config import DATA, TOOLS, ffmpeg_bin, ffprobe_bin
 from studio.lock import only
+from studio.media import SOUND_FORMATS
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PS = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).parent / "win" / "say.ps1")]
@@ -140,7 +141,7 @@ def _clean(src: Path, dest: Path, full: bool = False, speed: float = 1.0) -> boo
     tempo = f"atempo={speed:.2f}," if abs(speed - 1) > 0.01 else ""
     chain = f"aresample=48000,{trim},areverse,{trim},areverse,highpass=f=80,{body}{tempo}loudnorm=I=-18:TP=-2:LRA=7,aresample=48000"
     part = dest.with_name(f"{dest.stem}.{os.getpid()}.part.wav")  # a line with no sound in it never takes the place of a good one
-    r = subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-protocol_whitelist", "file", "-i", str(src), "-map", "0:a:0", "-af", chain, "-ac", "1", str(part)], capture_output=True, timeout=60)
+    r = subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-protocol_whitelist", "file", *SOUND_FORMATS, "-i", str(src), "-map", "0:a:0", "-af", chain, "-ac", "1", str(part)], capture_output=True, timeout=60)
     ok = r.returncode == 0 and seconds(part) > 0.15
     if ok:
         part.replace(dest)

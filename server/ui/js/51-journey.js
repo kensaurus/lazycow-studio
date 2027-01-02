@@ -137,7 +137,7 @@ Object.assign(I18N.en, {
   "jn_v.1": "Choose how many parts", "jn_v.2": "The studio picks the shots, chapters and music", "jn_v.3": "You watch it, then approve", "jn_v.a1": "Paste a link to your app", "jn_v.a2": "The studio writes the scenes and words",
   "jn_l.lookup": "Look things up", "jn_l.each": "each used {p}×", "jn_l.lines": "{n} lines", "jn_l.all": "Read all", "jn_l.anystage": "Any stage", "jn_p.squares": "Each square is one network. Press it to open that network's file and text.",
   "ws_x.mn.n": "{n} mentions in {d} days", "ws_x.mn.n1": "1 mention in {d} days",
-  "jn_m.allthemes": "Show all {n} stories", "jn_f.all": "All {n} scenes", "jn_f.drawn": "Drawing", "jn_f.next": "Film this next: {t}", "jn_a.stories": "{n} booked · {s} Stories", "jn_a.igon": "Stories go out through your Facebook Page.",
+  "jn_m.allthemes": "Show all {n} stories", "jn_f.all": "All {n} scenes", "jn_f.drawn": "Drawing", "jn_f.next": "Film this next: {t}", "jn_a.stories": "{n} booked · {s} Stories", "jn_a.igshort": "Stories: Facebook", "jn_a.igon": "Stories go out through your Facebook Page.",
   "jn_a.ighow": "For Stories, connect your Facebook Page: the Instagram account linked to it gets them.", "jn_r.fix": "Fix it",
   "jn_m.making": "{n} being made now", "jn_m.booked": "{n} posts booked",
   "jn_p.h": "Your videos, step by step", "jn_p.back": "What did well in step 5 shapes the next videos in step 2.",
@@ -156,7 +156,7 @@ Object.assign(I18N.ja, {
   "jn_v.1": "何本に分けるか選ぶ", "jn_v.2": "場面・章・音楽はスタジオが選ぶ", "jn_v.3": "見てから承認する", "jn_v.a1": "アプリのリンクを貼る", "jn_v.a2": "場面と言葉はスタジオが作る",
   "jn_l.lookup": "調べる", "jn_l.each": "1文を{p}回使用", "jn_l.lines": "{n}文", "jn_l.all": "全文を読む", "jn_l.anystage": "すべての段階", "jn_p.squares": "1マスが1つのSNSです。押すと、そのSNS用のファイルと文を開きます。",
   "ws_x.mn.n": "{d}日間で{n}件の言及", "ws_x.mn.n1": "{d}日間で1件の言及",
-  "jn_m.allthemes": "{n}の物語をすべて表示", "jn_f.all": "場面{n}つをすべて見る", "jn_f.drawn": "イラスト", "jn_f.next": "次に撮るもの：{t}", "jn_a.stories": "予約{n}件・ストーリーズ{s}件", "jn_a.igon": "ストーリーズはFacebookページから投稿されます。",
+  "jn_m.allthemes": "{n}の物語をすべて表示", "jn_f.all": "場面{n}つをすべて見る", "jn_f.drawn": "イラスト", "jn_f.next": "次に撮るもの：{t}", "jn_a.stories": "予約{n}件・ストーリーズ{s}件", "jn_a.igshort": "ストーリーズ：Facebook", "jn_a.igon": "ストーリーズはFacebookページから投稿されます。",
   "jn_a.ighow": "ストーリーズを使うには、Facebookページをつなぎます。ページに連携したInstagramに投稿されます。", "jn_r.fix": "直す",
   "jn_m.making": "{n}本を制作中", "jn_m.booked": "予約 {n}件",
   "jn_p.h": "動画の流れ", "jn_p.back": "ステップ5で反応がよかったものが、次のステップ2に生かされます。",
@@ -177,7 +177,7 @@ const JN_WORDS = {
 };
 const JN_FOOT = [["health", "camera", "fs.health", "fresh footage film next shoot ideas"], ["sources", "plus", "ly_f.src", "sources folders import drop box phone google drive"], ["library", "layers", "ly_f.lib", "clips films search"],
   ["days", "cal", "hp_v.tab", "calendar dates"], ["map", "grid", "fm_m.tab", "what you filmed subjects"], ["seen", "eye", "sn_v.tab", "seen again repeated twice"]];
-const JN_SETS = { general: "everyday runs by itself level", studio: "look dark light motion", brand: "voice tone hashtags", chrome: "extension", google: "youtube", about: "version",
+const JN_SETS = { general: "everyday runs by itself level", studio: "look dark light motion", brand: "voice tone hashtags", chrome: "extension", google: "youtube", files: "where folder saved privacy data remove uninstall delete close support contact help licence rights", about: "version",
   keys: "api keys fal gemini openai pexels", caps: "budget spend cost money", blocks: "ai blocks helpers", llm: "ollama lm studio local model", fallback: "automatic switching provider down" };
 function jnPlaces() {
   return [...JN_FOOT.map(([k, icon, key, kw]) => ["jf:" + k, icon, key, tr("nav.footage"), `#/footage/${k}`, `${k} ${kw}`]),

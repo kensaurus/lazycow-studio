@@ -8,12 +8,12 @@
  */
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { freeName, sameName } from "../opening.mjs";
+import { freeName, KEPT, sameName } from "../opening.mjs";
 
 /** @param {Record<string, any>} use */
 export function workspacesRoutes(use) {
   const { mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk, projectsSummary, cleanName,
-    setPending, pump, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, dropMusic, diskGuard, folderArg, restartSelf,
+    setPending, stopForNow, pump, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, dropMusic, diskGuard, folderArg, restartSelf,
     send, body } = use;
   const taken = (/** @type {{id: string, name: string}} */ x) => ({ error: `There is already a project called ${x.name}. Open it, or give this one another name.`, code: "name_taken", id: x.id, name: x.name, free: freeName(workspacesView().list, x.name) });
   const nameOf = (/** @type {string} */ id) => workspacesView().list.find((/** @type {any} */ x) => x.id === id)?.name || id;
@@ -116,17 +116,21 @@ export function workspacesRoutes(use) {
       if (b.id !== "main" && !w.list.some((y) => y.id === b.id)) return send(res, 404, { error: "no such project" });
       dropMusic();
       const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
-      if (busy.length && b.whenIdle === true) {
+      // "now": a render that starts again by itself is put back in its line, and the project opens at once (the sample's "Use my own
+      // videos": half an hour of waiting for somebody else's coffee, 2 Jan 2027). Anything else that runs is waited for, as always.
+      const now = busy.length > 0 && b.after === "now" && ACTIVE_WS?.sample && busy.every((j) => KEPT.includes(String(j.kind)));
+      if (!now && busy.length && b.whenIdle === true) {
         setPending({ id: b.id, since: new Date().toISOString(), after: b.after === "all" ? "all" : "one" });
         pump();  // "all" after "one": the line moves again
         const v = workspacesView();
         return send(res, 202, { waiting: v.pending.busy, first: v.pending.what, ...v });
       }
-      if (busy.length) return send(res, 409, { error: `${busy.length} job${busy.length === 1 ? " is" : "s are"} still running (${busy[0].slug}: ${busy[0].label}). Switch when they finish, or stop them first.`, busy: busy.length });
+      if (busy.length && !now) return send(res, 409, { error: `${busy.length} job${busy.length === 1 ? " is" : "s are"} still running (${busy[0].slug}: ${busy[0].label}). Switch when they finish, or stop them first.`, busy: busy.length });
       setPending(null);
       const fromName = w.list.find((y) => y.id === w.active)?.name || (w.active === "main" || !w.active ? "the main project" : w.active);
       w.active = b.id;
       writeWorkspaces(w);
+      if (now) stopForNow(busy);  // after the file is written: a write that fails leaves the video and its line alone
       // Said on the other side of the restart (startup reads it): which project, when, and that bookings carry on.
       try { writeFileSync(join(HOME_DIR, "switched.json"), JSON.stringify({ from: fromName, to: b.id, at: new Date().toISOString() })); } catch { /* informational */ }
       send(res, 200, { switching: b.id });

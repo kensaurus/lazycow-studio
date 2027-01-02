@@ -588,7 +588,7 @@ function paintUploads() {
       const pct = Math.round(u.pct * 100);
       row.querySelector(".bar i").style.transform = `scaleX(${u.pct.toFixed(3)})`;
       row.querySelector(".bar").setAttribute("aria-valuenow", pct);
-      row.querySelector(".up-st").textContent = u.state === "done" ? "✓" : u.state === "error" ? u.err : u.state === "wait" ? "…" : pct + "%";
+      row.querySelector(".up-st").textContent = u.same ? tr("ah.had") : u.state === "done" ? "✓" : u.state === "error" ? u.err : u.state === "wait" ? "…" : pct + "%";
       row.querySelector(".up-st").title = u.state === "error" ? u.err : "";
     }
     let note = host.querySelector(".upnote");
@@ -612,17 +612,17 @@ async function uploadFiles(files) {
       const x = new XMLHttpRequest();
       x.open("POST", "/api/footage/upload?name=" + encodeURIComponent(u.name));
       x.upload.onprogress = (ev) => { if (ev.lengthComputable) { u.pct = ev.loaded / ev.total; paintUploads(); } };
-      x.onload = () => { if (x.status === 200) { u.state = "done"; u.pct = 1; } else { u.state = "error"; let said = ""; try { said = JSON.parse(x.responseText).error; } catch { /* no JSON */ } u.err = plainError(said, x.status); } paintUploads(); done(); };
+      x.onload = () => { if (x.status === 200) { u.state = "done"; u.pct = 1; try { u.same = JSON.parse(x.responseText).same === true; } catch { /* no JSON */ } } else { u.state = "error"; let said = ""; try { said = JSON.parse(x.responseText).error; } catch { /* no JSON */ } u.err = plainError(said, x.status); } paintUploads(); done(); };
       x.onerror = () => { u.state = "error"; u.err = tr("dz.failed"); paintUploads(); done(); };
       x.send(u.file);
     });
   }
   if (uploads.some((u) => u.state === "wait" || u.state === "up")) return;  // another drop is still going: it reports for both
-  const n = uploads.filter((u) => u.state === "done").length, bad = uploads.filter((u) => u.state === "error").length;
-  const msg = [n ? tr("ah.updone", { n }) : "", bad ? tr("ah.upfail", { n: bad }) : ""].filter(Boolean).join(" ");
+  const n = uploads.filter((u) => u.state === "done" && !u.same).length, had = uploads.filter((u) => u.same).length, bad = uploads.filter((u) => u.state === "error").length;
+  const msg = [n ? tr("ah.updone", { n }) : "", had ? tr("ah.uphad", { n: had }) : "", bad ? tr("ah.upfail", { n: bad }) : ""].filter(Boolean).join(" ");
   upNote = `${ico(bad ? "alert" : "check", "sm")} ${esc(msg)}`;
   upLive(msg);
-  if (n) toast(`${ico("check", "sm")} ${esc(tr("dz.done", { n }))}`, 7000);
+  if (n || had) toast(`${ico("check", "sm")} ${esc([n ? tr("dz.done", { n }) : "", had ? tr("ah.uphad", { n: had }) : ""].filter(Boolean).join(" "))}`, 7000);
   paintUploads();
   if (first && n) { fjAdd = Date.now(); try { foot.job = await post("/api/sources/watch", {}); } catch { /* it starts by itself in a moment */ } if (atHome() && page === "home") renderHome(true); }
   // The catalog runs about 20 s after the last file; the map's counts are read again once it has had time.

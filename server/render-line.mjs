@@ -39,6 +39,12 @@ export function firstBooking(posts, now = Date.now()) {
   return out;
 }
 
+/** The line to write while the one from before the start is not taken up (server/data-age.mjs): the old entries stay, behind what a
+    person started now. A video started again is no longer an old entry. @param {any[]} mine @param {any[]} held changed in place */
+export function withHeld(mine, held) {
+  for (let i = held.length - 1; i >= 0; i--) if (mine.some((m) => m.slug === held[i]?.slug && m.kind === held[i]?.kind)) held.splice(i, 1);
+  return [...mine, ...held];
+}
 /** @template {Waiting} J @param {J[]} line in the order it stands now @param {Map<string, Booking>} booked @returns {J[]} a new list */
 export function inOrder(line, booked) {
   const needed = (/** @type {J} */ j) => booked.get(reelOf(j))?.t ?? (Number(j.queued) || 0) + UNBOOKED_MS;

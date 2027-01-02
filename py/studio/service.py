@@ -512,7 +512,7 @@ def shot_checks(reel: dict, rows: dict | None = None, rendered_faces: dict | Non
         if r:
             if ((r.get("faces") or 0) > 0 or r.get("person", 0) > 0.3) and not flags:
                 flags.append("someone may be in frame")
-            if r.get("junk", 0) > 0.25:
+            if r.get("junk", 0) > 0.25 and not r.get("kept"):
                 flags.append("may be a filler shot")
                 look = True
             seen = [x for x in r.get("usedIn") or [] if x != reel.get("slug") and (status.get(x) or {}).get("status") in OUT_STATUS]
@@ -1300,7 +1300,13 @@ def handle(req: dict) -> object:
     if cmd == "veto":
         from studio.library import veto
 
+        _themes_changed()  # the count of usable clips is not the same any more
         return veto(int(req["id"]), bool(req.get("on", True)), str(req.get("note", "")))
+    if cmd == "keep":
+        from studio.library import keep
+
+        _themes_changed()
+        return keep(int(req["id"]), bool(req.get("on", True)))
     if cmd == "alternate":
         from studio.assemble import alternate_opening
 

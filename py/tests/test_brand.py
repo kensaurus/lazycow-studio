@@ -200,6 +200,9 @@ def test_titles_hashtags_end_card_and_posts_carry_the_projects_name_not_the_ranc
             # 30 Nov 2026: each reel's link names the reel, so its visits can be counted
             assert f"?utm_source={ch}&utm_medium=social&utm_campaign=lunch-1111" in text, ch
     assert len(reels._post_text(reel, "bluesky")) <= 301
+    for ch in ("facebook", "instagram", "tiktok"):  # no link opens there, so the name says whose video it is, once
+        assert reels._post_text(reel, ch).count("Cafe Kumo") == 1, ch
+    assert reels._post_text({**reel, "posts": {**varied["posts"], "ja": "Cafe Kumoのランチ。", "en": ""}}, "facebook").count("Cafe Kumo") == 1
     assert reels.file_prefix() == "cafe-kumo"
 
 
@@ -263,3 +266,19 @@ def test_one_line_about_the_project_is_kept_short_and_on_one_line(neutral):
     assert brand.brand()["about"] == "A small cafe above the clouds.", "saving another field keeps it"
     assert len(brand.save_brand({"about": "x" * 500})["about"]) == brand.ABOUT_MAX
     assert brand.save_brand({"about": ""})["about"] == ""
+
+
+def test_a_themes_first_reel_keeps_the_layout_its_page_showed(monkeypatch):
+    """"This is how it opens" showed the words in the middle; the reel had them small at the left (a beginner, 2 Jan 2027)."""
+    import random
+
+    from studio import assemble, projects
+
+    theme = {"tags": ["#lunch"], "title_ja": "お昼", "style": "centre"}
+    beats = [{"kind": "hook", "ja": "お昼です。", "en": "Lunch."}, {"kind": "line", "ja": "どうぞ。", "en": "Come in."}]
+    made = [{"slug": "other-1", "theme": "other", "style": "centre", "made_at": "2027-01-01"}]
+    monkeypatch.setattr(projects, "all_projects", lambda: made)
+    styles = lambda: {assemble.vary_copy({"slug": "a", "theme": "lunch", "beats": beats}, theme, random.Random(n))["style"] for n in range(12)}  # noqa: E731
+    assert styles() == {"centre"}
+    made.append({"slug": "lunch-1", "theme": "lunch", "style": "centre", "made_at": "2027-01-01"})
+    assert len(styles()) > 1  # later ones take turns

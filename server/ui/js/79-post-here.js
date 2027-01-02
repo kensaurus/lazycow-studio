@@ -4,7 +4,7 @@
    data-dhand). This window stands beside "Send to my phone": pick an app, one press saves the video, copies the words and opens
    the app's own upload page, then "I posted it". Nothing is connected and the studio sends nothing.
    phNext() also keeps the card on Today for the next approved reels, while nothing is connected. Styles css/49-post-here.css. */
-var PHR = { slug: "", net: "", ch: null, err: "", went: false, run: 0 };
+var PHR = { slug: "", net: "", ch: null, err: "", went: false, run: 0, ed: {} };  // ed: the words as the person changed them in this window
 Object.assign(I18N.en, {
   "phr.btn": "Post from this computer", "phr.t": "Where do you want to post it?", "phr.on": "Post it on {n}", "phr.sub": "Use your own account, as you always do. Nothing has to be connected.",
   "phr.wait": "Getting the video ready for {n}…", "phr.go": "Open {n}", "phr.go2": "Open {n} again", "phr.gosub": "This also saves the video on this computer and copies the words.",
@@ -51,7 +51,7 @@ function phHtml() {
   const v = PHR.ch?.videos?.[0];
   if (!v) return `<p role="status"><span class="spin sm"></span> ${esc(tr("phr.wait", { n }))}</p>${other}`;
   const w = phWords(PHR.ch.post), src = file(PHR.ch.dir + "\\" + v.file), up = escUrl(chanOf(PHR.net).upload);
-  const box = (id, label, text, rows) => (text ? `<div class="phr-w"><label for="phr-${id}">${esc(label)}</label>${rows === 1 ? `<input id="phr-${id}" readonly value="${esc(text)}">` : `<textarea id="phr-${id}" readonly rows="${rows}">${esc(text)}</textarea>`}<button type="button" data-phcopy="${id}" data-kind="do">${ico("copy", "sm")}${esc(tr("phr.copy"))}</button></div>` : "");
+  const box = (id, label, text, rows) => (text ? `<div class="phr-w"><label for="phr-${id}">${esc(label)}</label>${rows === 1 ? `<input id="phr-${id}" data-phed="${id}" value="${esc(PHR.ed[id] ?? text)}">` : `<textarea id="phr-${id}" data-phed="${id}" rows="${rows}">${esc(PHR.ed[id] ?? text)}</textarea>`}<button type="button" data-phcopy="${id}" data-kind="do">${ico("copy", "sm")}${esc(tr("phr.copy"))}</button></div>` : "");
   return `<div class="phr"><video src="${src}" controls muted playsinline preload="metadata"></video><ol>
     <li class="${PHR.went ? "done" : ""}"><b>${esc(tr("phr.s1", { n }))}</b><a class="btn ${PHR.went ? "" : "primary big"}" href="${up}" target="_blank" rel="noopener" data-phgo="1" data-kind="open">${netLogo(chOf(PHR.net))}${esc(tr(PHR.went ? "phr.go2" : "phr.go", { n }))} ↗</a>${PHR.went ? "" : `<p class="meta">${esc(tr("phr.gosub"))}</p>`}</li>
     <li><b>${esc(tr("phr.s2"))}</b><p class="meta"><span class="phr-f" lang="en">${esc(v.file)}</span> <a href="${src}" download="${esc(v.file)}" data-kind="do">${esc(tr("phr.save"))}</a></p></li>
@@ -65,7 +65,7 @@ function phPaint() {
 }
 /** One app: its file and words, made ready first when they are not. An answer for an app left since is dropped. */
 async function phPick(net) {
-  const run = ++PHR.run; Object.assign(PHR, { net, ch: null, err: "", went: false }); phPaint();
+  const run = ++PHR.run; Object.assign(PHR, { net, ch: null, err: "", went: false, ed: {} }); phPaint();
   if (!net) return;
   const look = async () => drawerFiles(await api("/api/reel?slug=" + encodeURIComponent(PHR.slug)), chOf(net));
   try {
@@ -77,6 +77,7 @@ async function phPick(net) {
   phPaint();
   document.querySelector("#fpBox [data-phgo]")?.focus();
 }
+document.addEventListener("input", (e) => { const k = e.target.dataset?.phed; if (k) PHR.ed[k] = e.target.value; });
 document.addEventListener("click", async (e) => {
   const open = e.target.closest?.("[data-phhere]"), net = e.target.closest?.("[data-phnet]"), go = e.target.closest?.("[data-phgo]"), copy = e.target.closest?.("[data-phcopy]");
   if (open) { PHR.slug = open.dataset.phhere; fpOpen(tr("phr.t"), "out phr-box"); return void phPick(""); }
@@ -84,7 +85,7 @@ document.addEventListener("click", async (e) => {
   if (go) {  // the link opens the page by itself: no script does, so no blocker stops it
     const v = PHR.ch.videos[0], a = document.createElement("a"), w = phWords(PHR.ch.post);
     if (!PHR.went) { a.href = file(PHR.ch.dir + "\\" + v.file); a.download = v.file; document.body.appendChild(a); a.click(); a.remove(); }
-    navigator.clipboard?.writeText(w.title || w.text).catch(() => {});  // the words stand below with a key of their own
+    navigator.clipboard?.writeText(w.title ? PHR.ed.title ?? w.title : PHR.ed.text ?? w.text).catch(() => {});  // the words stand below with a key of their own
     PHR.went = true; setTimeout(phPaint, 0);
     return;
   }
