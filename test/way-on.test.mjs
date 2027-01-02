@@ -14,10 +14,10 @@ const fn = (name, from) => { const at = from.indexOf(`function ${name}(`); asser
 function load(over = {}) {
   const went = [], ctx = vm.createContext({
     I18N: { en: {}, ja: {} }, document: { addEventListener() {} }, window: { addEventListener() {}, scrollTo() {} }, location: { hash: "#/home", set to(v) { this.hash = v; } }, lang: "en", autoFaces: false,
-    tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: String, ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s`, lsGet: (_k, d) => d ?? "", lsSet() {}, wsView: { running: "main" },
+    tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: String, ico: (i) => `<svg ${i}>`, vzN: String, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s`, lsGet: (_k, d) => d ?? "", lsSet() {}, wsView: { running: "main" },
     themes: {}, MK: { need: 4, fit: {} }, foot: {}, overview: { reels: [] }, postsLog: [], autoWaiting: 0, autoThemes: null, page: "home", renderHome: () => went.push("home"), busyJob: () => false,
     reelName: (s) => `R:${s}`, isSkipped: () => false, needsReview: () => [], consentAll: () => false, rvWhere: () => ({ ready: [] }), bookedAhead: () => [], addDropHtml: () => "<DROP>", mkIsAny: (k) => k === "any", mkAnyId: () => "any", ...over });
-  vm.runInContext(`let fjGo = 0;\n${read("80-way-on.js")}\n${fn("fjStop", read("37-first-reel.js"))}\nfunction fjWhy() {}\n;globalThis.T = { woTry, woHandHtml, woByHand, woCanHtml, woPosted, woMakingHtml, woUsed, fjStop, facesLoad, few: () => fjFew, more: () => fjMore, go: (v) => { fjGo = v; } };`, ctx);
+  vm.runInContext(`let fjGo = 0;\n${read("80-way-on.js")}\n${fn("fjStop", read("37-first-reel.js"))}\n${fn("mwUsable", read("87-footage.js"))}\nfunction fjWhy() {}\n;globalThis.T = { woTry, woHandHtml, woByHand, woCanHtml, woPosted, woMakingHtml, woUsed, fjStop, facesLoad, few: () => fjFew, more: () => fjMore, go: (v) => { fjGo = v; } };`, ctx);
   return Object.assign(ctx, { went });
 }
 
@@ -58,8 +58,8 @@ test("posting by hand: the approved videos with both ways out, and none that is 
 test("the footage page says how many clips can be used, and why not the others", () => {
   const h = { all: 36, usable: 8, out: { people: 25, short: 3 }, withPeople: { usable: 33 } };
   const html = load().T.woCanHtml(h); assert.match(html, /wo\.can\|\{"n":"8","all":"36"\}/);
-  assert.match(load({ foot: { h } }).T.woCanHtml(h), /wo\.people[\s\S]*wo\.short[\s\S]*data-woagree/);
-  assert.match(load({ foot: { h }, autoFaces: true }).T.woCanHtml(h), /"n":"33"[\s\S]*wo\.peopleon/);
+  const asks = load({ foot: { h } }).T.woCanHtml(h); assert.match(asks, /wo\.people[\s\S]*wo\.short/); assert.match(asks, /data-woagree/);
+  const on = load({ foot: { h }, autoFaces: true }).T.woCanHtml(h); assert.match(on, /"n":"33"/); assert.match(on, /wo\.peopleon/); assert.doesNotMatch(on, /wo\.people\|/);
   assert.equal(load().T.woCanHtml({ all: 5, usable: 5, out: {} }), "", "nothing left out, nothing to say");
 });
 

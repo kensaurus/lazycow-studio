@@ -135,11 +135,11 @@ test("what to film shows a drawing only until there is a clip, and a story's nam
     themes: 4, reuse: {}, moments: {}, mostReused: [], cameras: [], unknownCameras: 0, asOf: "2026-12-01T00:00:00Z" };
   const { ctx, page, errors } = await open({ stubs: { ...empty(), "/api/footage/health": health } });
   await page.goto(`${base}/#/footage/health`); await quiet(page);
-  await page.locator(".jf-card").nth(3).waitFor();
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".jf-pic")].map((p) => [p.querySelectorAll(".bx-pic").length, p.querySelectorAll("img").length, p.textContent.trim()])),
+  await page.locator(".mw-shot").nth(3).waitFor();
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".mw-view")].map((p) => [p.querySelectorAll(".bx-pic").length, p.querySelectorAll("img").length, p.textContent.trim()])),
     [[1, 0, "Drawing"], [0, 1, ""], [0, 0, ""], [0, 0, ""]]);
-  assert.equal(await page.locator(".jf-card b").first().innerText(), "Steam");
-  await page.evaluate(() => /** @type {any} */ (window).setLang("ja")); await page.locator(".jf-card b", { hasText: "湯気" }).waitFor();
-  assert.match(await page.locator(".jf-pic").first().innerText(), /イラスト/); assert.deepEqual(errors, []);
+  assert.equal(await page.locator(".mw-shot div small").first().innerText(), "Steam");
+  await page.evaluate(() => /** @type {any} */ (window).setLang("ja")); await page.locator(".mw-shot b", { hasText: "湯気" }).waitFor();
+  assert.match(await page.locator(".mw-view").first().innerText(), /イラスト/); assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -137,7 +137,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 #home .rvq { border: 0 !important; border-radius: var(--r); margin: 0 6px; width: calc(100% - 12px); } #home .rvq.sel { color: #111; box-shadow: none !important; } #home .rvq.sel .meta { color: #38372f; } :root[data-theme="dark"] .rvq.sel :is(b, .meta) { color: #111; }
 /* What stood bare on the colour gets a sheet; words that stay on the colour are dark enough for it. */
 #home :is(table, .rntable) { background: var(--panel); border-radius: var(--r); }
-#home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .ver-tiles, .accsec, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: var(--r); }
+#home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .ver-tiles, .accsec, .ytc, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: var(--r); }
 #home :is(.cxnav, .vlsum, .ins, .bytype, .notice, .empty, .accsec) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
 #home > :is(.note, .meta, .sub, .row, .pager, .calnav), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
 #home > * + :is(.panel, .sheet, .rtool, .hm-box, .cxnav, .ins, .bytype, .stats) { margin-top: 12px; }
@@ -156,7 +156,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 /* A figure is a figure in the page's type, not a typewriter's. */
 #home :is(.stat b, .big, .tile .n, .st-n, .jf-days b) { font-family: var(--head); font-weight: 400; }
 /* The last corners (second look, 25 Dec). */
-#home .wtiles { grid-template-columns: repeat(auto-fit, minmax(120px, 190px)); } #home .wtile { padding: 12px 18px; } #home .ly-tiles .wtile { padding: 9px 16px; } #home :is(.wtile, .tile-stat) b { font: 400 26px/1.15 var(--head); letter-spacing: -.01em; }
+ #home :is(.tile-stat) b { font: 400 26px/1.15 var(--head); letter-spacing: -.01em; }
 
 #home .calgrid { gap: 5px; } #home .calgrid .cday { background: var(--panel2); } #home .calgrid .cday.today { background: var(--sun); }
 #home .linkbtn { border-radius: 0; }

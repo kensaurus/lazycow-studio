@@ -48,7 +48,7 @@ test("Help is in the phone header, About is one press away from Help, and Projec
 test("phone pages fit 390 px: the explainer list, AI helpers, the Words table, a folder path and the page tabs", () => {
   assert.match(html, /\.ex-md \{ height: auto; min-height: 0; grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(html, /@media \(max-width: 760px\) \{ \.ks-body \.ab \{ grid-template-columns: 30px minmax\(0, 1fr\); \} \}/);
-  assert.match(html, /\.wt th:last-child, \.wt td:last-child \{ display: none; \}/);
+  assert.match(html, /@media \(max-width: 1100px\) \{ #home \.mw-heads \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(html, /\.sn-facts \.srcpath \{[^}]*white-space: normal; overflow-wrap: anywhere;/);
 });
 
@@ -261,9 +261,12 @@ test("Post never says that every booked post has its way out over an old video o
   assert.doesNotMatch(run(null, { bluesky: true }, mine), /away|warn/);
 });
 test("the work lists name a round of new reels in words, never by its internal name", () => {
+  const app = readFileSync(new URL("../server/ui/js/86-history.js", import.meta.url), "utf8").match(/^const hxApp = .*$/m)[0];
   for (const name of ["boardName", "jobName"]) {
-    const say = new Function("tr", "wsLabel", "reelName", "NET_NAME", `${fn(name)}\n}\nreturn ${name};`)((k) => k, String, String, {});
+    const say = new Function("tr", "wsLabel", "reelName", "NET_NAME", "hxKit", `${app}
+${fn(name)}\n}\nreturn ${name};`)((k) => k, String, String, {}, (n) => (n === "my-app" ? { app: "My App" } : undefined));
     assert.equal(say(name === "boardName" ? { slug: "make-my9tv8p1" } : "make-my9tv8p1"), "job.make");
+    if (name === "jobName") assert.deepEqual([say("pv-my-app--social-9x16--ask"), say("pv-other-app--play-promo")], ["My App", "other app"], "an app's video has the app's name");
   }
 });
 

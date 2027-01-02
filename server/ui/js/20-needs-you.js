@@ -189,15 +189,15 @@ const WN = {
   openHtml(all) {
     const now = this.live(all), n = (lv) => now.filter((x) => x.lv === lv).length, f = n(this.filter) ? this.filter : "";  // every count leaves out what is older than a week, like the badge
     const shown = all.filter((x) => !f || x.lv === f).sort((a, b) => this.GROUPS.indexOf(a.grp) - this.GROUPS.indexOf(b.grp) || ({ red: 0, amber: 1, todo: 2 }[a.lv] - { red: 0, amber: 1, todo: 2 }[b.lv]) || a.i - b.i);
-    const chip = (k, label, c) => (k && !c ? "" : `<button type="button" class="tc-ib-chip ${k || "all"}" data-wnfilter="${k}" aria-pressed="${f === k}">${esc(label)} <b>${c}</b></button>`);
+    const chip = (k, label, c) => (k && !c ? "" : `<button type="button" class="tc-ib-chip ${k || "all"}" data-wnfilter="${k}" aria-pressed="${f === k}"><i aria-hidden="true"></i>${esc(label)} <b>${c}</b></button>`);
     const also = (x) => (x.also?.href ? `<a class="tc-ib-also" href="${escUrl(x.also.href)}" ${/^#/.test(x.also.href) ? "" : 'target="_blank" rel="noopener"'}>${esc(x.also.label || "")}${/^#/.test(x.also.href) ? " ›" : " ↗"}</a>` : "");
-    const line = (x) => `<li class="wn-it ${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span class="wn-t"><b>${esc(x.text)}</b>${x.detail ? `<span class="meta">${esc(x.detail)}</span>` : ""}${also(x)}</span>${this.fixHtml(x.fix, x.lv === "red" ? "primary" : "")}${x.dismiss ? `<button type="button" class="icon tc-ib-x" data-probdismiss="${esc(x.dismiss)}" title="${esc(tr("wn.dismiss"))}" aria-label="${esc(tr("wn.dismiss"))}: ${esc(x.text)}">${ico("x", "sm")}</button>` : ""}</li>`;
+    const line = (x) => hxProblem(x, also(x), this);
     let body = "";
     const live = new Set(this.live(shown)), old = shown.filter((x) => !live.has(x));
     for (const g of this.GROUPS) {
       const l = shown.filter((x) => x.grp === g && live.has(x)); if (!l.length) continue;
       const name = { signin: tr("tc.ib.g.signin"), posting: tr("tc.ib.g.posting"), making: tr("tc.ib.g.making"), numbers: tr("tc.ib.g.numbers"), ideas: tr("tc.ib.g.ideas") }[g];
-      body += `<li class="tc-ib-h" role="presentation"><span>${esc(name)}</span><b>${l.length}</b></li>${l.map(line).join("")}`;
+      body += l.map((x) => hxProblem(x, also(x), this, name)).join("");
     }
     if (old.length) body += `<li class="tc-ib-h wn-old" role="presentation"><details${live.size ? "" : " open"}><summary>${esc(tr("p30_wn.older", { n: old.length }))}</summary><ul class="wn-list">${old.map(line).join("")}</ul></details></li>`;
     return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${now.length}</b></span>

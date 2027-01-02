@@ -108,7 +108,7 @@ function keepHtml() {
   if (!keepv.v) keepLoad();
   const V = keepv.v || { places: [] };
   const film = (p) => { const l = pcCam(p.id, 6); return l.length ? `<span class="pc-film" aria-hidden="true">${l.map((t) => pcImg(t, 200)).join("")}</span>` : ""; };
-  const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${film(p)}${ico(p.error ? "alert" : "camera", "sm")}<b>${esc(p.label)}</b>${uiLevel === "simple" ? "" : `<span class="meta kp-from">${esc(p.from)}</span>`}<span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
+  const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${film(p)}${ico(p.error ? "alert" : "camera", "sm")}<b title="${esc(p.from)}">${esc(p.label)}</b><span class="grow"></span><span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
       <button class="icon sm" data-kind="drop" data-kpdel="${esc(p.id)}" aria-label="${esc(tr("kp_v.stop", { n: p.label }))}" title="${esc(tr("kp_v.stop", { n: p.label }))}">${ico("x", "sm")}</button>${p.error ? `<span class="kp-err meta">${esc(p.error)}</span>` : ""}</li>`;
   const f = (k, w, type = "text") => `<label class="kp-${k}"><span>${esc(tr(`kp_v.${k}`))}</span><input name="${k}" type="${type}" ${type === "number" ? 'min="0" max="60" step="0.5"' : ""} placeholder="${esc(w)}" ${k === "from" ? "required" : ""}></label>`;
   return `<section class="panel kp"><div class="row"><h3>${ico("camera", "sm")} ${esc(tr("kp_v.h"))} ${why("kp_v.why")}</h3><span class="grow"></span>

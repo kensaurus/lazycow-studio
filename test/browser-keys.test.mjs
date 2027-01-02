@@ -25,7 +25,9 @@ test("what is drawn does not lie: no broken-script warning while a script opens,
   await page.locator("[data-exretry]").click(); await page.locator("#exFilm").waitFor(); await quiet(page);
   await page.route("**/api/explainers/script**", (r) => r.fulfill({ status: 500, json: { error: "the disk is away" } }), { times: 1 });
   await page.evaluate(() => { EX.sel = null; renderHome(true); }); await page.locator("[data-exretry]").waitFor(); await refresh(page); await page.locator("#exFilm").waitFor();  // Refresh too
-  await page.goto(`${base}/#/making`); await page.locator(".rcard .rcbar").first().waitFor();
+  await page.goto(`${base}/#/making`); await page.locator(".mw-new li").waitFor();  // nothing in the queue: what was just made is a picture that opens its review
+  assert.match(await page.locator(".mw-new a").last().getAttribute("href") || "", /^#\/review\/kumo-explained$/);
+  await page.evaluate(() => localStorage.setItem("lc.reels.view", "desk")); await page.goto(`${base}/#/reels`); await page.locator(".rcard .rcbar").first().waitFor();
   assert.match(await page.evaluate(() => {
     VK.v = { kinds: [{ id: "animation", name: { en: "Animation", ja: "" }, about: { en: "", ja: "" }, page: "explainers" }], chosen: ["animation"], most: 3 };
     sp.v = { last: { rows: [{ set: "drafts.kinds", type: "kinds", to: ["animation"], state: "set" }, { set: "theme.preset", type: "preset", to: "cafe", state: "set", show: { title: { en: "Coffee", ja: "" }, shots: { en: ["The cup"], ja: ["The cup"] } } }] } };

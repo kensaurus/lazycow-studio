@@ -144,7 +144,7 @@ button.hchip { cursor: pointer; }
   .ktile { width: 30px; height: 30px; border-radius: var(--r); display: inline-grid; place-items: center; flex: none; }
   .ktile svg.i { width: 16px; height: 16px; }
   .ktile.xs { width: 18px; height: 18px; border-radius: var(--r); box-shadow: none; } .ktile.xs svg.i { width: 11px; height: 11px; }
-  .kindline { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; } .kindline .ver { color: var(--text); font-weight: 600; }
+
   /* Group headers: tile, Mincho title, count, what is inside, and a rule to the edge. Click to fold. */
   .rgroup { margin: 6px 0 22px; }
   .rg-head { display: flex; align-items: center; border-radius: 0; cursor: pointer; text-align: left; }
@@ -229,8 +229,8 @@ button.hchip { cursor: pointer; }
   .rtool h3 { font-size: 14px; margin: 14px 0 6px; text-transform: none; }
   .rtool #ideaUrl { flex: 1 1 260px; min-width: 0; }
   .toolout:not(:empty) { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
-  .idealist { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
-  .idealist li { justify-items: start; } .idealist li > b, .idealist li > span:not(.tag) { justify-self: stretch; }
+
+
   .taglist { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
   .facts { width: 100%; border-collapse: collapse; }
   .facts td, .facts th { text-align: left; padding: 7px 8px; border-top: 1px solid var(--rule); vertical-align: top; }

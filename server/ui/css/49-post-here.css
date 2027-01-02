@@ -22,7 +22,7 @@
 body:has(.modal.on, #moreMenu:not([hidden])) .gm-cheer { display: none; }
 .modal.on:not(#_) { z-index: 45; }
 @media (max-width: 760px) {
-  #sysModal .check { grid-template-columns: 22px minmax(0, 1fr); } #sysModal .check > span:not(.sysdot) { grid-column: 2; }
+
   #sysModal .dialog > .row:last-child { flex-wrap: wrap; } #sysModal .dialog > .row:last-child > button { flex: 1 1 auto; justify-content: center; min-height: 44px; }
 }
 /* The ⋯ menu is as tall as its lines: its last one, how to close Lazycow, was cut in half on a low laptop screen. */

@@ -48,7 +48,7 @@ function pluginsHtml() {
   return `<details class="accsec accfold" id="plugins" ${ask ? "open" : ""}><summary><h2>${ico("layers", "sm")}${esc(tr("pg_n.t"))}<span class="count">${list.length}</span></h2>${whySum("pg_n.why")}</summary>
     ${plugErr ? `<p class="meta bad">${ico("alert", "sm")} ${esc(plugErr)}</p>` : ""}
     ${list.length ? `<ul class="acrows">${list.map(plugRow).join("")}</ul>` : ""}
-    <div class="pg-foot">${plugView ? `<span class="meta">${esc(tr(list.length ? "pg_n.where" : "pg_n.none"))}</span><code>${esc(plugView.folder)}</code>` : ""}
+    <div class="pg-foot">${list.length ? "" : `<span class="hx-plug" aria-hidden="true">${ico("folder")}${ico("chev-r")}<img src="/favicon.svg" alt=""></span>`}${plugView ? `<span class="meta">${esc(tr(list.length ? "pg_n.where" : "pg_n.none"))}</span><code>${esc(plugView.folder)}</code>` : ""}
       <button type="button" class="linkish" data-plugagain="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("pg_n.again"))}</button>
       <a class="linkish" href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/plugins.md" target="_blank" rel="noopener">${esc(tr("pg_n.docs"))} ↗</a></div></details>`;
 }

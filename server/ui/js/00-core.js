@@ -16,11 +16,13 @@ const escUrl = (u) => (/^(https?:\/\/|mailto:|#|\/(?!\/))/i.test(String(u ?? "")
 /* A render's last log line is for a developer ("remotion failed for x 9x16; see E:\\...\\raw_9x16.log"): people get
    a plain sentence, and the line stays one hover away (fresh-user review, 15 Nov). */
 const TECH_RX = /[A-Za-z]:\\|\/[\w.-]+\/[\w.-]|Traceback|Error\b|\.log\b|remotion|ffmpeg|errno|exit (code )?\d/i;
-const plainFail = (line) => (TECH_RX.test(String(line || "")) || !line ? tr("job.plain") : String(line));
+const plainFail = (line) => (TECH_RX.test(String(line || "")) || !line ? tr("job.plain") : jobLabel(line));
 /* A reel by its headline (what people see); the internal name stays in the hover title. */
 /* The render's steps come from the server in English; in Japanese they are said in Japanese (fresh-user review: "waiting
    its turn" and "rendering words and picture at 9:16" on a Japanese screen). */
-const JOB_JA = [[/^finished$/, "完了"], [/^waiting for the free music$/, "無料の音楽を待っています"], [/^fetching free music$/, "無料の音楽をダウンロード中"], [/^no music came: tried again at the next start$/, "音楽を取得できませんでした。次の起動でもう一度試します"], [/^nothing to do$/, "することはありませんでした"], [/^waiting its turn$/, "順番待ち"], [/^(\d+) new reels? queued$/, "新しいリール$1本を順番待ちに追加"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
+const JOB_JA = [[/^finished$/, "完了"],
+  [/^(\d+) posts? could not be read before; they are tried again later\.$/, "前に読めなかった投稿が$1件あります。あとでもう一度試します。"],
+  [/^Read (\d+) of (\d+) posts? in your Chrome(?:; (\d+) not showing numbers yet \(read again next hour\))?(?:; (\d+) not read \(see the list\))?\.$/, (_, a, b, wait, bad) => `Chromeで${b}件中${a}件を読み取りました${wait ? `。${wait}件はまだ数字が出ていません（次の1時間で読み直します）` : ""}${bad ? `。${bad}件は読めませんでした（一覧にあります）` : ""}。`], [/^waiting for the free music$/, "無料の音楽を待っています"], [/^fetching free music$/, "無料の音楽をダウンロード中"], [/^no music came: tried again at the next start$/, "音楽を取得できませんでした。次の起動でもう一度試します"], [/^nothing to do$/, "することはありませんでした"], [/^waiting its turn$/, "順番待ち"], [/^(\d+) new reels? queued$/, "新しいリール$1本を順番待ちに追加"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
   [/^grading the best moment of each clip$/, "各素材のいちばん良い瞬間を選んでいます"], [/^rendering words and picture at (\S+)$/, "$1で文字と映像を書き出しています"],
   [/^mixing music and sound effects$/, "音楽と効果音を合わせています"], [/^cutting a copy for every network$/, "SNSごとの版を作っています"],
   [/^mixing sound$/, "音を合わせています"], [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
@@ -344,10 +346,10 @@ const sys = {
     const h = this.health, v = this.verdict();
     $("#sysUpdate").hidden = !h?.canUpdate || !sysHere(); $("#sysStop").hidden = !sysHere();
     const ja = (c, part) => (lang === "ja" ? SYS_JA[`${c.id}.${part}${part === "fix" ? "." + c.level : ""}`] : null);
-    const row = (c) => { const fix = c.fix ? ja(c, "fix") || c.fix : ""; return `<div class="check ${c.level}"><span class="sysdot ${c.level}" style="margin-top:6px"></span><b>${esc(ja(c, "label") || c.label)}</b><span>${esc(lang === "ja" ? sysFoundJa(c.found) : c.found)}</span>${fix ? `<span class="fix">${esc(fix)}</span>` : ""}</div>`; };
-    const mine = !!h && h.verdict === "ok" && v !== "ok", pc = !h ? "" : `<h3>${ico("film", "sm")} ${tr("sys.thispc")}</h3><div class="checks">${h.checks.map(row).join("")}</div>`, web = `<h3>${ico("globe", "sm")} ${tr("sys.thisbrowser")}</h3><div class="checks">${(this.browser || []).map(row).join("")}</div>`;  // only the browser or the screen: that comes first
+    const row = (c) => hxCheck(c, ja(c, "label") || c.label, lang === "ja" ? sysFoundJa(c.found) : c.found, c.fix ? ja(c, "fix") || c.fix : "");
+    const mine = !!h && h.verdict === "ok" && v !== "ok", pc = !h ? "" : `<h3>${ico("film", "sm")} ${tr("sys.thispc")}</h3><ul class="checks">${h.checks.map(row).join("")}</ul>`, web = `<h3>${ico("globe", "sm")} ${tr("sys.thisbrowser")}</h3><ul class="checks">${(this.browser || []).map(row).join("")}</ul>`;  // only the browser or the screen: that comes first
     $("#sysBody").innerHTML = !h ? `<div class="skel skel-line"></div><div class="skel skel-line"></div>` : `
-      <div class="verdict ${v}"><span class="sysdot ${v}"></span><div><b>${tr(mine ? "sys.v.browser" : VERDICT_KEY[v])}</b><span class="meta">${tr("sys.reeltime", { t: span(h.buildSeconds) })} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span></div></div>
+      <div class="verdict ${v}"><i>${ico(v === "ok" ? "check" : v === "unknown" ? "clock" : "alert")}</i><b>${tr(mine ? "sys.v.browser" : VERDICT_KEY[v])}</b><p title="${esc(tr("sys.reeltime", { t: span(h.buildSeconds) }))}"><small>${esc(tr("hx.w.one"))}</small><strong>${esc(span(h.buildSeconds))}</strong><small>${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</small></p></div>
       ${mine ? web + pc : pc + web}
       <p class="meta">${esc(h.machine.cpu)} · ${h.machine.ramGb} GB · ${esc(h.machine.platform)} · ${tr("sys.build")} ${esc(h.build)}${h.version ? ` · v${esc(h.version)}` : ""}</p>`;
   },
@@ -624,10 +626,7 @@ function paintNewsPanel() {
   const up = upcomingPosts(5);
   const perm = "Notification" in window ? Notification.permission : "unsupported";
   const probs = $("#probBtn")?.hidden ? 0 : +($("#probBtn")?.textContent || 0);  // the one inbox's count (WN.paintBtn)
-  $("#newsPanel").innerHTML = `${probs ? `<button type="button" class="tc-bell-ib" data-probopen="1">${ico("alert", "sm")}<span>${esc(tr("tc.bell.inbox", { n: probs }))}</span> ›</button>` : ""}<h4>${ico("cal", "sm")} ${tr("news.upnext")}</h4>
-    ${up.length ? up.map((p) => `<a class="nrow" href="#/reel/${esc(p.slug)}">${netLogo(chOf(p.network), "sm")}<span class="ntext"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b><span class="meta">${esc(NET_NAME[p.network] || p.network)} · ${esc(whenText(p.at))}</span></span><span class="chip">${esc(untilText(p.at))}</span></a>`).join("") : `<p class="meta">${tr(postsLoaded ? "news.none" : "rd.reading")}</p>`}
-    <h4>${ico("bell", "sm")} ${tr("news.happened")}</h4>
-    ${news.length ? news.slice(0, 12).map((x) => `<${x.href ? `a href="${escUrl(x.href)}" ${x.href.startsWith("#") ? "" : 'target="_blank" rel="noopener"'}` : "div"} class="nrow n-${x.tone}">${ico(x.tone === "bad" ? "alert" : x.tone === "ok" ? "check" : "cal", "sm")}<span class="ntext"><span>${esc(x.text)}</span><span class="meta">${esc(new Date(x.t).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</span></span></${x.href ? "a" : "div"}>`).join("") : `<p class="meta">${tr("news.empty")}</p>`}
+  $("#newsPanel").innerHTML = `${hxBell(up, probs)}
     <div class="row nfoot"><a class="btn" href="#/posting" data-kind="open">${ico("send", "sm")}${tr("news.schedule")}</a><a class="btn" href="#/results" data-kind="open">${ico("wave", "sm")}${tr("news.results")}</a>
       ${perm === "default" ? `<button data-notifyon="1" data-kind="do">${ico("bell", "sm")}${tr("news.desktop")}</button>` : perm === "granted" ? `<span class="meta">${ico("check", "sm")} ${tr("news.desktopon")}</span>` : ""}</div>`;
 }
@@ -709,6 +708,7 @@ function takeOverview(data, typing = false) {
   overviewLoaded = true;
   if (!loadOverview.landed) {
     loadOverview.landed = true;
+    if (newsOpen) paintNewsPanel(); if (wsPanel) paintWs();  // opened before the videos were read: now their covers
     const bare = () => /^(#\/?)?$/.test(location.hash);
     // Nothing in it yet: a new studio stays on Today, which is the one box for the videos (15-home-more.js homeOneHtml).
     if (bare() && !overview.reels.some((r) => !r.house)) { if (!footNone()) api("/api/vlogs").then((v) => { if (v?.parts?.some((p) => p.built) && bare()) location.hash = "#/videos"; }).catch(() => {}); }
@@ -1162,25 +1162,16 @@ function playTrack(path, btn) {
 function renderAudioTab() {
   const cur = edit.music && typeof edit.music === "object" ? edit.music.id : edit.music;
   const playing_ = reel.audio?.music?.id;
-  const row = (a) => {
-    const on = a.id === cur || (cur === "auto" && a.id === playing_);
-    return `<div class="track-row ${on ? "on" : ""}">
-      <button class="icon" data-listen="${esc(a.file)}" title="${esc(tr("et.listen"))}" aria-label="${esc(tr("et.listen"))}">${ico("play", "sm")}</button>
-      <div style="min-width:0"><div class="t">${esc(a.title)}</div>
-        <div class="meta">${esc(a.creator || "")} · ${(a.duration || 0).toFixed(0)} s · <span class="chip ${a.license === "CC0" || a.license === "PDM" || a.license === "OWN" ? "ok" : "bad"}" style="padding:0 6px">${esc(a.license === "OWN" ? tr("et.madehere") : a.license)}</span>
-        ${a.landing ? `<a class="meta" href="${escUrl(a.landing)}" target="_blank" rel="noopener">${tr("et.source")}</a>` : ""}</div></div>
-      ${a.kind === "music" ? `<button class="toggle ${on ? "on" : ""}" data-use-music="${esc(a.id)}">${on ? ico("check", "sm") + tr("et.inuse") : tr("et.use")}</button>` : ""}
-    </div>`;
-  };
+  const row = (a) => mwTrack(a, a.id === cur || (cur === "auto" && a.id === playing_));
   const music = audioLib.filter((a) => a.kind === "music"), fx = audioLib.filter((a) => a.kind === "sfx");
   const vol = edit.music && typeof edit.music === "object" ? edit.music.volume ?? 1 : 1;
   return `
     <h3>${ico("volume")}${tr("et.thisreel")} ${why("et.audnote")}</h3>
-    <div class="row">
-      <button class="toggle ${edit.music === "auto" ? "on" : ""}" data-music-mode="auto" title="${esc(tr("et.auto.d"))}">${ico("volume", "sm")}${tr("et.auto")}</button>
-      <button class="toggle ${edit.music === "off" ? "on" : ""}" data-music-mode="off">${ico("x", "sm")}${tr("et.nomusic")}</button>
-      <button class="toggle ${edit.sfx ? "on" : ""}" data-sfx-toggle="1" title="${esc(tr("et.fx.d"))}">${ico("volume", "sm")}${tr(edit.sfx ? "et.fxon" : "et.fxoff")}</button>
-      <button class="toggle ${edit.keep?.ambience ? "on" : ""}" id="placeSound" title="${esc(tr("et.amb.d"))}">${ico("wave", "sm")}${tr(edit.keep?.ambience ? "et.ambon" : "et.amboff")}</button>
+    <div class="mw-sndm">
+      <button class="toggle ${edit.music === "auto" ? "on" : ""}" aria-pressed="${edit.music === "auto"}" data-music-mode="auto" title="${esc(tr("et.auto.d"))}">${ico("music")}${tr("et.auto")}</button>
+      <button class="toggle ${edit.music === "off" ? "on" : ""}" aria-pressed="${edit.music === "off"}" data-music-mode="off">${ico("x")}${tr("et.nomusic")}</button>
+      <button class="toggle mw-tg ${edit.sfx ? "on" : ""}" aria-pressed="${!!edit.sfx}" data-sfx-toggle="1" title="${esc(tr("et.fx.d"))}">${ico("volume")}${tr(edit.sfx ? "et.fxon" : "et.fxoff")}</button>
+      <button class="toggle mw-tg ${edit.keep?.ambience ? "on" : ""}" aria-pressed="${!!edit.keep?.ambience}" id="placeSound" title="${esc(tr("et.amb.d"))}">${ico("wave")}${tr(edit.keep?.ambience ? "et.ambon" : "et.amboff")}</button>
     </div>
     ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">${tr("et.volume")}</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
       <div class="row"><span class="meta" style="width:70px">${tr("et.startat")}</span><input type="number" id="musStart" min="0" step="0.5" value="${esc(edit.music.start ?? "")}" placeholder="${esc(tr("et.auto"))}" style="width:90px"><span class="meta">${tr("et.sinto")}</span></div>` : ""}

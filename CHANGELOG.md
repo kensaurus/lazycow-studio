@@ -2,6 +2,38 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.74.0 (2027-01-02)
+
+The rest of the pages are pictures too.
+
+### Changed
+- **Post › Week shows the videos.** Each post is its cover with the time on it, and a strip in the network's colour: full when it is out, striped while it is booked. A house means this computer sends it, a person means you post it.
+- **Where each video is: a card for every video**, with its cover, where it stands and a square for each network.
+- **Comments: what people write about**, as tiles that grow with the number of comments, beside your Google score. Press a tile to read only those.
+- **Your answers open one subject at a time.** It was twenty text boxes one under the other.
+- **The panel of a post has the network's colour**, a large cover and the other places this video goes to. The network's rules are behind the *?*.
+- **Plan posts and Stop bookings show the covers** of what they would book or take back, day by day.
+- **Mentions asks for your name or website** when it has none to look for.
+- **Everything the studio did: a card for each video and day**, with a sign for each job. Red is what failed, striped is what was booked. The quiet checks fold into one card. Press a card for the details.
+- **Why each clip was picked shows every shot**, and says so when a clip is no longer there.
+- **By type is picture cards.** The table is one press away.
+- **For your website: the Google searches are bars** with your place in the results, and page speed is drawn as rings.
+- **Claude & API draws each call as a bar**, and opens it.
+- **The set-up steps for Google, Facebook and X are drawn**, one small screen for each step.
+- **Accounts: how to post on each network is drawn**: length, words, hashtags, hours of the day and posts a week.
+- **The windows are pictures too**: what needs you, the bell, the menu, the projects, the computer check, a new theme with the video it opens, the reasons to reject, and the steps to send videos from your phone.
+- **App videos in History**: one card for each app and day with its picture, in place of a row of file names. Where little was paid, the page shows what runs free on your computer. A brand-new studio says what will show there.
+- **Words: headlines are the covers that carry them**, with where they went and how they did. The wording check is six drawn posters with the words it looks for.
+- **Make reels: pick a theme by its picture.** Being made, Assistant and New explainer fill the window.
+- **What to film is shown through a viewfinder**: how each shot could look.
+- **The reel editor is drawn**: the cut as its clips, the sound on a scale, the checks as lamps and the AI touches as tiles.
+- **An explainer's script reads beside its pictures**, and each fact is a card with its source.
+
+### Fixed
+- The number on the Comments tab counted comments that were answered already. It counts the ones that wait for you.
+- All projects named the next post by its internal code. It shows the title.
+- On the Japanese page, the lines about reading view numbers were English.
+
 ## 0.73.0 (2027-01-01)
 
 Numbers as pictures. Learn, Post, Review, Videos and Footage show what they used to write, and a colour means the same thing on every page.

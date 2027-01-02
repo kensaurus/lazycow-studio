@@ -62,14 +62,14 @@
   .tag.t-mismatch, .chip.bad { background: color-mix(in srgb, var(--bad) 10%, transparent); border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
   .tag.t-unsure, .chip.warn { background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
   /* Mono for figures and labels only (counts, times, tags); sentences stay in the UI face. */
-  .count, time, .num, .dur, .chip.dur, #syncInfo, #newsNext, .edate small, .wtile b, .tile-stat b, .seg button span, .pnets a span, .itabs .chip { font-family: var(--mono); }
+  .count, time, .num, .dur, .chip.dur, #syncInfo, #newsNext, .edate small, .tile-stat b, .seg button span, .pnets a span, .itabs .chip { font-family: var(--mono); }
 
   /* Surfaces: no floating cards. A section is a ruled block: an ink rule on top, hairlines inside. */
-  .panel, .sheet, .rtool, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .accerr {
+  .panel, .sheet, .rtool, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wsug, .verdict, .helpnote, .notice, .ifold, .accerr {
     background: transparent; border: 1px solid var(--line); }
-  .wtile, .tile-stat { border-left: 0; border-right: 0; border-bottom: 0; border-top: 2px solid var(--ink); padding: 10px 2px; }
-  .wtile b, .tile-stat b { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
-  .wtile.warn { border-top-color: var(--warn); } .wtile.ok { border-top-color: var(--moss); }
+  .tile-stat { border-left: 0; border-right: 0; border-bottom: 0; border-top: 2px solid var(--ink); padding: 10px 2px; }
+  .tile-stat b { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
+
   .rcard { border: 1px solid var(--line); background: var(--panel); }
   .rcard:hover { border-color: var(--ink); }
   }
@@ -116,11 +116,9 @@
   @layer legacy {
   .tpill:hover { border-color: var(--ink); }
   .tpill.on { border-color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent) !important; }
-  .tpill .tcheck { background: transparent; border: 1.5px solid var(--edge); color: transparent; width: 20px; height: 20px; }
-  .tpill.on .tcheck { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
   .tpill:not(.on) .tname { color: var(--mute); }
-  .tbadge { font: 600 12px/1.5 var(--mono); border: 1px solid; } .tbadge.bad { background: color-mix(in srgb, var(--bad) 10%, var(--bg)); color: var(--bad); }
-  .tbadge.warn { background: color-mix(in srgb, var(--warn) 10%, var(--bg)); color: var(--warn); }
+
   /* Plan posts: a network is a framed word with its mark; picked = ink cell. */
   .planner .toggle { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   .planner .toggle.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -304,7 +302,7 @@
   dl.spec > div:last-child { border-right: 0; }
   dl.spec dt { font: 700 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin-bottom: 3px; }
   dl.spec dd { margin: 0; font: 700 13px/1.2 var(--mono); }
-  .idealist li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); } .idealist li:last-child { border-bottom: 0; }
+
   @media (max-width: 760px) { table.kvt, table.facts { display: block; overflow-x: auto; max-width: 100%; } nav.tabs { overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; scrollbar-width: none; } }
   /* Footage health: the title strip like other panels, the key figure at display size, a thicker reuse bar. */
   .panel > .fh-head:first-child { margin: -12px -14px 12px; padding: 8px 14px; background: var(--ink); color: var(--t-dim); display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
@@ -546,9 +544,7 @@
   html.mo-calm .chip.dice.rolled .die { animation: none; }
   /* Editor › AI. */
   .aitab { padding: 4px 2px; display: grid; gap: 10px; }
-  .aitools { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .aitools li { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-  .aitools label { display: flex; align-items: center; gap: 8px; } .aitools .aiusd { margin-left: auto; font: 600 12.5px var(--mono); }
+
   .aisum { margin: 0; } .aisum b { font: 700 15px var(--mono); margin-right: 6px; }
   /* Scores and predictions. */
   .scorebadge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 5px; font: 700 12.5px/1 var(--mono); color: #000; background: var(--meadow); }
@@ -807,9 +803,6 @@
   .wn-it.red { background: #fff1f2; } .wn-it.red .wn-dot { background: var(--bad); }
   .wn-it.amber { background: #fff8e1; } .wn-it.amber .wn-dot { background: #d79b16; border-radius: 2px; transform: rotate(45deg); }
   .wn-it.todo .wn-dot { background: transparent; border: 2px solid var(--ink); }
-  .wn-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
-  .probstrip.wn .wn-t > b { display: block; font-weight: 600; font-size: 13.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wn-t > .meta { font-size: 12.5px; line-height: 1.35; }
   .probstrip.wn .wn-fix { flex: none; padding: 3px 9px; min-height: 26px; font-size: 12.5px; white-space: nowrap; }
   .wn-side { flex: none; display: flex; align-items: stretch; border-left: 1px solid var(--line); }
   .probstrip.wn .wn-x { border: 0; border-left: 1px solid var(--line); border-radius: 0; width: 34px; min-height: 0; box-shadow: none; background: transparent; }
@@ -822,8 +815,6 @@
     .wn:not(.open) .wn-it:nth-child(n+2) { display: none; } .wn-labt { display: none; } .wn-lab { padding: 0 8px; }
     /* A phone: the one item gets two lines and its fix sits under it, so the line is read, not cut after a word. */
     .wn-it { flex-wrap: wrap; row-gap: 4px; padding: 6px 8px 6px 10px; }
-    .wn-t { flex-basis: calc(100% - 20px); }
-    .probstrip.wn .wn-t > b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .probstrip.wn .wn-fix { margin-left: 17px; }
   }
   .probstrip.wn.open { flex-wrap: wrap; max-height: calc(100vh - 140px); overflow: auto; }
@@ -833,8 +824,6 @@
   .wn.open .wn-it { border-left: 0; border-top: 1px solid var(--line); padding: 8px 10px 8px 12px; align-items: flex-start; flex-wrap: wrap; }
   .wn.open .wn-it:first-child { border-top: 0; }
   .wn.open .wn-dot { margin-top: 5px; }
-  .probstrip.wn.open .wn-t > b { white-space: normal; }
-  .wn.open .wn-t { flex: 1 1 300px; }
   @media (max-width: 640px) { .probstrip.wn { left: 12px; width: calc(100vw - 24px); } }
   .probpanel { position: fixed; z-index: 90; top: 64px; right: 16px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow: auto; background: var(--panel, #fff); color: var(--text); border: 2px solid var(--text); box-shadow: 4px 4px 0 var(--line); padding: 12px 14px; }
   .probpanel .phead { display: flex; align-items: center; gap: 10px; padding: 0 0 8px; }

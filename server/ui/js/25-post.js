@@ -72,9 +72,7 @@ var clRecent = null;
 function clRecentHtml() {
   if (clRecent === null) { clRecent = undefined; api("/api/helper/recent").then((r) => { clRecent = r.rows || []; if (page === "keys") renderHome(true); }, () => { clRecent = []; }); }
   if (!clRecent) return `<p class="st-say2">–</p>`;
-  const tone = (r) => (r.status === "done" ? "good" : ["failed", "error"].includes(r.status) ? "bad" : "none");
-  const list = (rows) => `<ol class="st-lates">${rows.map((r) => `<li class="t-${tone(r)}"><i aria-hidden="true">${ico({ good: "check", bad: "x" }[tone(r)] || "clock", "sm")}</i><span>${esc(jobName(r.what))}</span><time>${esc(whenText(r.ended))}</time>${r.last ? `<small title="${esc(WN.plain(r.last))}">${esc(WN.plain(r.last))}</small>` : ""}</li>`).join("")}</ol>`, more = clRecent.slice(5);
-  return clRecent.length ? `${list(clRecent.slice(0, 5))}${more.length ? `<details><summary>${esc(tr("p30_cl.more", { n: more.length }))}</summary>${list(more)}</details>` : ""}` : `<p class="st-say2">${esc(tr("p30_cl.none"))}</p>`;
+  return clRecent.length ? hxLately(clRecent) : `<p class="st-say2">${esc(tr("p30_cl.none"))}</p>`;
 }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-clunlink]"); if (!b) return;
@@ -107,7 +105,7 @@ Object.assign(I18N.en, {
   "p30_cl.unlink": "Unlink now",
   "p30_cl.unlinkhint": "Forgets the key and lets go of your Chrome at once; nothing is booked through Chrome until you link it again.",
   "p30_cl.unlinked": "Unlinked. The studio no longer uses your Chrome.",
-  "p30_cl.more": "{n} more", "p30_cl.none": "Nothing yet.",
+  "p30_cl.none": "Nothing yet.",
  
   "p30_rs.keptvs": "your other Shorts: {o} % · {n} studio Shorts",
   "p30_rs.keptn": "over {n} studio Shorts",
@@ -141,7 +139,7 @@ Object.assign(I18N.ja, {
   "p30_cl.unlink": "今すぐ連携を切る",
   "p30_cl.unlinkhint": "キーを消し、すぐにChromeから離れます。もう一度つなぐまで、Chromeでの予約はしません。",
   "p30_cl.unlinked": "連携を切りました。スタジオはもうChromeを使いません。",
-  "p30_cl.more": "ほか{n}件", "p30_cl.none": "まだありません。",
+  "p30_cl.none": "まだありません。",
  
   "p30_rs.keptvs": "ほかのショート：{o} %・スタジオのショート{n}本",
   "p30_rs.keptn": "スタジオのショート{n}本",

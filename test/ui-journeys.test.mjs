@@ -126,7 +126,7 @@ test("footage tags follow the page's language: no chip prints tagsJa directly", 
 
 test("Esc closes the footage viewer and the folder picker, which are real dialogs", () => {
   assert.match(script, /if \(foot\.open != null\) \{ foot\.open = null; renderHome\(true\); \}/);
-  assert.match(html, /<div class="lightbox" data-fclose="1"><div class="lb-card" role="dialog" aria-modal="true"/);
+  assert.match(html, /<div class="lightbox" data-fclose="1"><div class="lb-card mw-clip" role="dialog" aria-modal="true"/);
   assert.match(html, /<div class="lightbox picker" data-pclose="1"><div class="lb-card pk" role="dialog" aria-modal="true"/);
 });
 

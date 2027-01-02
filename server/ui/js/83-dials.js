@@ -144,11 +144,12 @@ function alertsCard() {
   const acts = wait ? "" : `${v.address.set ? `<label class="switch"><input type="checkbox" data-alon="1" ${v.on ? "checked" : ""}><span>${esc(tr("al.turn"))}</span></label><button type="button" data-altest="1" ${AL.busy ? "disabled" : ""} data-kind="send">${AL.busy ? `<span class="spin"></span> ${esc(tr("al.sending"))}` : `${ico("send", "sm")}${esc(tr("al.test"))}`}</button>` : ""}<button type="button" data-alopen="1" data-kind="${AL.open ? "quiet" : "open"}" aria-expanded="${AL.open}">${ico("gear", "sm")}${esc(tr(AL.open ? "al.close" : "al.setup"))}</button>`;
   return sdCard(`st-alert${AL.open ? " open" : ""}`, "bell", tr("al.h"), `${why("al.what")}${sign}`, v?.error ? sdSign("bad", v.error) : `<div class="st-alin">${phone}<div>${!wait && v.on ? `<p class="st-say2">${esc(tr("al.on", { h: v.address.host }))}${v.last && !bad ? `<br>${esc(tr("al.last", { t: whenText(v.last.at) }))}` : ""}</p>` : ""}<p class="st-acts">${acts}</p></div></div>${AL.open && !wait ? alertsSetup(v) : ""}`);
 }
+const AL_ICON = ["alert", "clock", "link", "film", "camera", "drone"];  // in the order of the events
 function alertsSetup(v) {
   const kind = AL.kind || v.kind, phone = kind === "ntfy", same = kind === v.kind, set = same && v.address.set;
   const sub = (label, note, ctl) => `<div class="st-fld"><b>${esc(label)}</b><span class="st-in">${ctl}</span>${note ? `<small>${note}</small>` : ""}</div>`;
   const day = (d) => new Date(Date.UTC(2026, 10, 15 + d)).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "long", timeZone: "UTC" });  // 15 Nov 2026 is a Sunday
-  const tick = (e) => `<label class="switch"><input type="checkbox" data-alevent="${e}" ${v.events[e] ? "checked" : ""}><span>${esc(tr(`al.e.${e}`))}</span></label>`;
+  const tick = (e) => `<label class="switch"><input type="checkbox" data-alevent="${e}" ${v.events[e] ? "checked" : ""}>${ico(AL_ICON[Object.keys(v.events).indexOf(e)] || "bell", "sm")}<span>${esc(tr(`al.e.${e}`))}</span></label>`;
   return `<div class="st-alset">${sub(tr("al.to"), `${esc(tr(phone ? "al.ntfyhow" : "al.hookhow"))}${why(phone ? "al.ntfywhy" : "al.hookwhy")}`,
     `<select data-alkind="1" aria-label="${esc(tr("al.to"))}">${["ntfy", "webhook"].map((k) => `<option value="${k}" ${k === kind ? "selected" : ""}>${esc(tr(`al.${k}`))}</option>`).join("")}</select>`)}
     ${sub(tr("al.address"), esc(set ? tr("al.saved", { h: v.address.host }) : ""), `<input type="text" id="alAddress" value="${esc(AL.address)}" placeholder="${esc(tr(phone ? "al.topicph" : "al.hookph"))}" aria-label="${esc(tr("al.address"))}" autocomplete="off" spellcheck="false">${phone ? `<button type="button" data-alrandom="1" data-kind="do">${ico("sparkle", "sm")}${esc(tr("al.random"))}</button>` : ""}`)}
@@ -396,8 +397,8 @@ function ytGoogleCard() {
   const known = yt.appInfo !== undefined, a = yt.appInfo || {}, hint = lsGet("lc.yt.hint", ""), brand = /@pages\.plusgoogle\.com$/.test(yt.account || "");
   if (!known) return "";  // the studio has not said yet: nothing is called missing
   const share = a.set ? (a.source === "studio" ? sdSign("good", tr("ytg.fromstudio")) : `${a.shared ? sdSign("good", tr("sd.shared")) : ""}<button type="button" data-ytshare="${a.shared ? "0" : "1"}" data-kind="do">${ico("link", "sm")}${tr(a.shared ? "ytg.unshare" : "ytg.share")}</button>${why(a.shared ? "ytg.sharedon" : "ytg.sharewhy")}`) : "";
-  const who = brand ? tr("ytg.brand") : yt.account || tr("ytg.unknown"), steps = [["ytg.s1", "https://console.cloud.google.com/projectselector2/apis/library/youtube.googleapis.com"], ["ytg.s2", "https://console.cloud.google.com/auth/audience"], ["ytg.s3", "https://console.cloud.google.com/auth/clients/create"], ["ytg.s4", ""], ["wo.yt.s5", ""]];
-  const own = `<ol class="st-steps5">${steps.map(([k, u]) => `<li>${tr(k)}${u ? ` <a href="${u}" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a>` : ""}</li>`).join("")}</ol>
+  const who = brand ? tr("ytg.brand") : yt.account || tr("ytg.unknown");
+  const own = `${hxGoogleWay()}
       <p class="st-acts"><label class="st-file">${ico("folder", "sm")}<span>${tr("ytg.pick")}</span><input type="file" accept=".json,application/json" data-ytapp="1"></label>${a.set && a.source === "file" ? `<button type="button" class="linkish" data-ytforget="1" data-kind="drop">${ico("x", "sm")}${tr("ytg.forget")}</button>` : ""}</p>`;
   return `<div class="st-link ytg" data-anchor="google"><section class="st-stage ${yt.connected ? "good" : "wait"}"><h2>${yt.connected ? tr("ytg.where", { c: esc(yt.channel?.title || "?"), h: esc(yt.channel?.handle || "") }) : tr(a.set ? "ytg.notyet" : "ytg.noappyet")}</h2>
       <ol class="st-line">${sdNode(ico("layers"), tr("sd.gapp"), a.set ? "good" : "wait", a.set ? a.project || "?" : tr("key.missing"), a.set ? esc([a.type === "desktop" ? tr("ytg.desktop") : a.type || "", a.projectNumber].filter(Boolean).join(" · ")) : "")}

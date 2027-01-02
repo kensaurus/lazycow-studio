@@ -145,8 +145,7 @@
 
 /* Today's four steps. */
 
-
-#home :is(.wtile, .tile-stat) { border-top: 1px solid var(--hair); }
+#home :is(.tile-stat) { border-top: 1px solid var(--hair); }
 #home .ktile { border-color: transparent; background: var(--soft); color: var(--ink); }
 /* The log's time axis. */
 #home .c-sw-corner { background: var(--soft); } #home .c-sw-axbg { fill: var(--soft); } #home .c-sw-svg text { fill: var(--mute); }
@@ -171,7 +170,7 @@
 /* From the review of 24 Dec 2026: text that could not be read in some state. */
 #home .panel > .fh-head:first-child h3 { color: var(--ink); }
 #home .lb-card.planner > .pk-head :is([data-kind], #_):not(.primary) { background: transparent; }
-#home .ly-sort.on { background: none; }
+
 header .probbtn.amber:hover:not(:disabled) { background: #f2c14e; } header .probbtn.red:hover:not(:disabled) { background: #c4001a; }
 #home .ln-days :is(li.past, .ln-n) { opacity: 1; } #home .ln-days li.past:not(.sat, .sun) .ln-dt b { color: var(--mute); }
 #home .vxtypes button.zero:not(.on), #home .cxstages .zero:not(.on) { opacity: 1; border-style: dashed; }

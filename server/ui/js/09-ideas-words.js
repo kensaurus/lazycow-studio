@@ -88,7 +88,6 @@ function renderWords() {
   const pending = overview.reels.filter((r) => !r.house && r.wordsPending && !busyJob(r));
   const perHook = W.reels && ap.hook ? Math.round(W.reels / ap.hook) : 0;
   const waiting = W.lines.filter((l) => l.status === "suggested");
-  const tile = (n, label, tone = "") => `<div class="wtile ${tone}"><b>${n}</b><span>${label}</span></div>`;
   const kept = W.lines.filter((l) => l.status !== "suggested");
   const plainN = kept.filter((l) => l.tells?.length && l.status !== "retired").length;
   const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length, plain: plainN, questions: aqView ? aqView.questions.filter((q) => q.status !== "retired").length : "" };
@@ -123,8 +122,7 @@ function renderWords() {
   const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept), questions: () => aqTabHtml() }[wTab] || (() => wHeadlinesHtml());
   lyKeepFocus(() => { $("#home").innerHTML = `${head}
     <p class="intro">${tr("w.intro")}</p>
-    ${wTab !== "headlines" ? mkBank(W, kept, perHook) : `<div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}</div>`}
-    ${perHook > 4 && wTab === "headlines" ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span><a class="btn" href="#/words/waiting" data-kind="open">${ico("plus", "sm")}${esc(tr("w.add"))}</a></div>` : ""}
+    ${mkBank(W, kept, perHook)}
     ${tabs}${body()}`; });
 }
 /* ---------- layout pass (18 Nov): Words in four tabs (#/words/headlines · lines · waiting · same). Headlines is a compact
@@ -150,29 +148,17 @@ function wHeadlinesHtml() {
   if (!postsLoaded) return `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div><div class="skel skel-line" style="width:70%"></div></section>`;
   const all = cWearData();
   if (!all.length) return `<p class="note">${tr("w.nolines")}</p>`;
-  const by = { wear: () => 0, uses: (a, b) => (b.out + b.booked) - (a.out + a.booked), last: (a, b) => (b.last || 0) - (a.last || 0),
-    result: (a, b) => (b.ratio ?? -1) - (a.ratio ?? -1), text: (a, b) => a.l.ja.localeCompare(b.l.ja, "ja") };
+  const by = { wear: () => 0, last: (a, b) => (b.last || 0) - (a.last || 0), result: (a, b) => (b.ratio ?? -1) - (a.ratio ?? -1), text: (a, b) => a.l.ja.localeCompare(b.l.ja, "ja") };
   const rows = [...all].sort(by[wSort] || by.wear);
-  const PER = Math.max(8, Math.min(24, Math.floor((innerHeight - 400) / 69))), at = Math.min(wPage, Math.ceil(rows.length / PER) - 1);  // as many as the window holds
+  const [cols, lines] = mwRoom(), PER = cols * lines, at = Math.min(wPage, Math.ceil(rows.length / PER) - 1);  // as many as the window holds
   // The video a headline is known by: of its own, the one seen most.
   const pic = (x) => { const own = x.reels.filter((r) => shCover(r.slug)), v = new Map((cWear.perf || []).filter((p) => p.views != null).map((p) => [p.slug, +p.views])); return own.sort((a, b) => (v.get(b.slug) ?? -1) - (v.get(a.slug) ?? -1))[0]; };
   const top = Math.max(1, ...rows.map((x) => x.out + x.booked)), worn = rows.filter((x) => x.worn).length, L = lang === "ja" ? "ja-JP" : "en-GB";
   const day = (t) => new Date(t).toLocaleDateString(L, { day: "numeric", month: "short", timeZone: audTz() });
   const sel = rows.find((x) => x.l.ja === wSel) || rows[at * PER] || rows[0];  // the first of the page that is open
-  const fresh = !moCalm() && !moState().shown.has("c:wear");
-  if (fresh) moState().shown.add("c:wear");
-  const res = (x) => !cWear.perf ? '<span class="pc-wait" aria-hidden="true"></span>' : x.ratio == null ? `<span class="cw-res none">${esc(tr(x.measured ? "c_wr.few" : "c_wr.nonum"))}</span>`
-    : `<span class="cw-res ${x.ratio >= 1.15 ? "up" : x.ratio <= 0.85 ? "down" : "even"}" title="${esc(tr("c_wr.restip", { n: x.measured }))}">${x.ratio >= 1.15 ? "▲" : x.ratio <= 0.85 ? "▼" : "＝"} ${esc(tr("c_wr.ratio", { r: x.ratio.toFixed(1) }))}</span>`;
+  const res = (x) => !cWear.perf ? '<span class="pc-wait" aria-hidden="true"></span>' : `<span class="cw-res none">${esc(tr(x.measured ? "c_wr.few" : "c_wr.nonum"))}</span>`;
   const act = (x) => x.l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(x.l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : x.worn ? `<button data-wstatus="retired" data-ja="${esc(x.l.ja)}" data-kind="drop">${ico("x", "sm")}${tr("w.retire")}</button>` : "";
   const mark = (x) => x.worn ? `<b class="cw-worn">${esc(tr("c_wr.worn"))}</b>` : !x.out && !x.booked ? `<b class="cw-fresh">${esc(tr("c_wr.fresh"))}</b>` : "";
-  const th = (k, label) => `<th${wSort === k ? ' aria-sort="descending"' : ""}><button type="button" class="ly-sort${wSort === k ? " on" : ""}" data-wsort="${k}">${esc(label)}${wSort === k ? ico("chev-u", "sm") : ""}</button></th>`;
-  const row = (x, i) => `<tr class="${x.worn ? "worn" : ""}${x === sel ? " on" : ""}" data-wsel="${esc(x.l.ja)}" tabindex="0" aria-selected="${x === sel}" style="--i:${i}">
-      <td class="wt-pic">${vzImg(shCover(pic(x)?.slug, 160))}</td>
-      <td class="wt-text">${mark(x)}<span class="wja" lang="ja">${esc(x.l.ja.replace(/\n/g, " "))}</span><span class="meta">${esc(x.l.en || "")}</span></td>
-      <td class="wt-bar">${x.posts.length ? pcNets(x.posts, top) : ""}<span class="cw-num" title="${esc(tr("c_wr.bararia", { o: x.out, b: x.booked, n: x.near, m: x.nets }))}"><b>${x.out}</b> ${esc(tr("c_wr.out"))}${x.booked ? ` · <b>${x.booked}</b> ${esc(tr("c_wr.booked"))}` : ""}</span></td>
-      <td class="wt-nets"><span class="pc-pips" role="img" aria-label="${esc(tr("pc.near", { n: x.near, m: x.nets }))}" title="${esc(tr("c_wr.netstip"))}">${Array.from({ length: x.nets }, (_, i) => `<i class="${i < x.near ? "on" : ""}"></i>`).join("")}</span></td>
-      <td class="meta">${x.last ? esc(day(x.last)) : "—"}</td>
-      <td class="wt-res">${x.ratio == null ? "" : pcGauge(x.ratio)}${res(x)}</td><td class="wt-act">${act(x)}</td></tr>`;
   // The side panel: the selected headline's numbers, its reels and every post that carries it.
   const slugs = new Set(sel.reels.map((r) => r.slug));
   const posts = postsLog.filter((p) => slugs.has(p.slug) && p.network !== "all" && (isLive(p) || stillToGo(p))).sort((a, b) => new Date(b.at) - new Date(a.at));  // a booking taken back is neither out nor booked
@@ -187,11 +173,9 @@ function wHeadlinesHtml() {
       <div class="cw-reels ly-reels">${sel.reels.length ? sel.reels.slice(0, 24).map((r) => `<a href="#/reel/${esc(r.slug)}" title="${esc(reelName(r.slug))}" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"><span>${esc(stateLine(r, reelState(r)))}</span></a>`).join("") + (sel.reels.length > 24 ? `<span class="meta">+${sel.reels.length - 24}</span>` : "") : `<span class="meta">${esc(tr("c_wr.noreels"))}</span>`}</div>
       <h4 aria-level="2">${esc(tr("ly_w.posts", { n: posts.length }))}</h4>
       ${posts.length ? `${pcWhen(posts)}<details class="pc-list"><summary>${esc(tr("pc.list"))}</summary><ul class="ly-posts">${posts.slice(0, 40).map((p) => `<li>${netLogo(chOf(p.network), "sm")}<b>${esc(NET_NAME[p.network] || p.network)}</b><span class="meta">${esc(new Date(p.at).toLocaleDateString(L, { day: "numeric", month: "short", weekday: "short", timeZone: audTz() }))}</span><span class="ly-pst ${isLive(p) ? "o" : "b"}">${esc(tr(isLive(p) ? "c_wr.out" : "c_wr.booked"))}</span></li>`).join("")}</ul></details>` : `<p class="meta">${esc(tr("ly_w.noposts"))}</p>`}</aside>`;
-  return `<div class="ly-md"><section class="panel cw ly-wt${fresh ? " in" : ""}"><div class="row wrap">${worn ? `<span class="chip warn">${esc(tr("c_wr.nworn", { n: worn }))}</span>` : `<span class="chip ok">${esc(tr("c_wr.noworn"))}</span>`}
-      <span class="pc-netkey">${[...new Set(rows.slice(at * PER, at * PER + PER).flatMap((x) => x.posts.map((p) => vzNet(chOf(p.network)))))].slice(0, 10).map((k) => `<span title="${esc(netName(k))}">${netLogo(k, "sm")}<i style="background:${vzCol(k)}"></i></span>`).join("")}</span>${why("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, netsInUse().length) * 0.6)), m: netsInUse().length })}<span class="grow"></span>${lyPager(at, rows.length, PER, "data-wpage")}</div>
-    <div class="tablewrap"><table class="ly-table wt"><thead><tr><th></th>${th("text", tr("w.text"))}${th("uses", tr("ly_w.used"))}<th>${esc(tr("ly_w.nets"))}</th>${th("last", tr("ly_w.last"))}${th("result", tr("ly_w.result"))}<th></th></tr></thead>
-      <tbody>${rows.slice(at * PER, at * PER + PER).map(row).join("")}</tbody></table></div>
-    ${wSort !== "wear" ? `<p class="meta"><button type="button" class="linkbtn" data-wsort="wear">${esc(tr("ly_w.bywear"))}</button></p>` : ""}</section>${side}</div>`;
+  return `<div class="ly-md mw-heads"><section class="panel"><div class="row wrap">${mwSortHtml()}<span class="chip ${worn ? "warn" : "ok"}">${esc(tr(worn ? "c_wr.nworn" : "c_wr.noworn", { n: worn }))}</span>${why("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, netsInUse().length) * 0.6)), m: netsInUse().length })}<span class="grow"></span>
+      <span class="mw-key" aria-hidden="true"><i></i>${esc(tr("mw.key.out"))}<i class="b"></i>${esc(tr("mw.key.booked"))}</span>${lyPager(at, rows.length, PER, "data-wpage")}</div>
+    <ul class="mw-wall" style="--cols:${cols};--rows:${lines}">${rows.slice(at * PER, at * PER + PER).map((x) => mwHead(x, { on: x === sel, top, cover: shCover(pic(x)?.slug, 320), day })).join("")}</ul></section>${side}</div>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target;
@@ -199,12 +183,11 @@ document.addEventListener("click", (e) => {
   const wp = t.closest?.("[data-wpage]"); if (wp) { wPage = Math.max(0, +wp.dataset.wpage); renderHome(true); return; }
   const lp = t.closest?.("[data-wlpage]"); if (lp) { lPage = Math.max(0, +lp.dataset.wlpage); renderHome(true); return; }
   const lk = t.closest?.("[data-wlkind]"); if (lk) { lKind = lk.dataset.wlkind; lPage = 0; renderHome(true); return; }
-  const r = t.closest?.("tr[data-wsel]"); if (r && !t.closest("button, a")) { wSel = r.dataset.wsel; renderHome(true); document.querySelector(`tr[data-wsel="${CSS.escape(wSel)}"]`)?.focus({ preventScroll: true }); }
+  const r = t.closest?.("[data-wsel]"); if (r) { wSel = r.dataset.wsel; renderHome(true); document.querySelector(`[data-wsel="${CSS.escape(wSel)}"]`)?.focus({ preventScroll: true }); }
 });
 document.addEventListener("keydown", (e) => {
-  const r = e.target.closest?.("tr[data-wsel]"); if (!r) return;
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.click(); return; }
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = e.key === "ArrowDown" ? r.nextElementSibling : r.previousElementSibling; if (n) { n.focus(); n.click(); } }
+  const r = e.target.closest?.("[data-wsel]"), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -mwRoom()[0], ArrowDown: mwRoom()[0] }[e.key]; if (!r || !step) return;
+  const all = [...document.querySelectorAll("#home [data-wsel]")], n = all[all.indexOf(r) + step]; if (n) { e.preventDefault(); n.click(); }
 });
 document.addEventListener("input", (e) => { const q = e.target.closest?.("[data-lq]"); if (!q) return; lQ = q.value; lPage = 0; renderHome(true); });
 document.addEventListener("click", async (e) => {
@@ -514,7 +497,7 @@ function tdRejHtml(r) {
   const btn = `<button type="button" class="td-rejbtn" data-tdrej="${esc(r.slug)}" aria-expanded="${open}" title="${esc(tr("td_rv.rejecttip"))}" ${off} data-kind="drop">${ico("x", "sm")}${esc(tr("td_rv.reject"))}</button>`;
   if (!open) return btn;
   return btn + `<div class="td-rej" role="group" aria-label="${esc(tr("td_rv.why"))}"><span class="meta">${esc(tr("td_rv.why"))}</span>
-    ${TD_REASONS.map((k) => `<button type="button" class="td-r${tdRej.reason === k ? " on" : ""}" data-tdreason="${k}" aria-pressed="${tdRej.reason === k}">${ico(vzRejIcon(k))}${esc(tr("td_rv.r." + k))}</button>`).join("")}
+    ${TD_REASONS.map((k) => `<button type="button" class="td-r${tdRej.reason === k ? " on" : ""}" data-tdreason="${k}" aria-pressed="${tdRej.reason === k}" data-kind="quiet">${mwRejPic(k)}<span>${esc(tr("td_rv.r." + k))}</span></button>`).join("")}
     <input type="text" data-tdrejnote="1" maxlength="500" placeholder="${esc(tr("td_rv.note"))}" aria-label="${esc(tr("td_rv.note"))}" value="${esc(tdRej.note)}">
     <div class="td-rejacts"><button type="button" class="td-go" data-tdrejgo="${esc(r.slug)}" ${off} data-kind="drop">${ico("x", "sm")}${esc(tr("td_rv.go"))}</button><button type="button" data-tdrejno="1" data-kind="quiet">${esc(tr("td_rv.cancel"))}</button></div></div>`;
 }

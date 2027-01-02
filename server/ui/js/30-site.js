@@ -19,19 +19,14 @@ function webHtml() {
   const s = site.seg, v = site[s];
   if (v === null && site.busy !== s) setTimeout(() => siteLoad(s), 0);
   let body;
-  if (!v || site.busy === s) body = wsWait(tr("ws_x.reading"));
+  if (!v || site.busy === s) body = hxWait(tr("ws_x.reading"));
   else if (v.error) {
     const allow = s === "searches" && /allowed yet|Connect Google/.test(v.error);
     const nokey = s === "speed" && /with a key/.test(v.error);
-    body = `<p class="meta warnline">${ico("alert", "sm")} ${esc(v.error)}</p>${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=search" data-kind="bring">${ico("link", "sm")}${esc(tr("ws_x.allow"))}</a>` : ""}
+    body = `${nokey ? hxSpeedWay(v.error) : `<p class="meta warnline">${ico("alert", "sm")} ${esc(v.error)}</p>`}${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=search" data-kind="bring">${ico("link", "sm")}${esc(tr("ws_x.allow"))}</a>` : ""}
       ${nokey ? `<form class="vi-form" data-psiform="1"><label>${esc(tr("ws_x.psikey"))}<input name="key" type="password" autocomplete="off" data-lyfocus="psi-key"></label><div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("ws_x.psisave"))}</button></div></form>` : ""}`;
   } else if (s === "speed") {
-    const names = { performance: tr("ws_x.s.perf"), accessibility: tr("ws_x.s.a11y"), "best-practices": tr("ws_x.s.bp"), seo: "SEO" };
-    body = `<p><b>${esc(v.sentence)}</b></p>${v.pages.map((p) => `<article class="sheet ws-page"><p><a href="${escUrl(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>
-      ${p.error ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(p.error)}</p>` : `<p class="ws-scores">${Object.entries(p.scores).map(([k, n]) => `<span class="chip ${n < 50 ? "warn" : n >= 90 ? "ok" : ""}">${esc(names[k] || k)} <b>${n}</b></span>`).join("")}</p>
-        <p class="meta">${esc(tr("ws_x.nums", { l: p.numbers.lcp || "–", c: p.numbers.cls || "–", t: p.numbers.tbt || "–" }))}</p>
-        ${p.fixes.length ? `<ul class="idealist">${p.fixes.map((f) => `<li>${esc(f.title)} <span class="meta">${esc(tr("ws_x.save", { s: (f.ms / 1000).toFixed(1) }))}</span></li>`).join("")}</ul>` : ""}`}</article>`).join("")}
-      <p class="meta"><button class="linkbtn" data-wsrun="1">${esc(tr("idea.again"))}</button>${why("ws_x.speedwhy")}</p>`;
+    body = `${hxSpeed(v)}<p class="meta"><button class="linkbtn" data-wsrun="1">${esc(tr("idea.again"))}</button>${why("ws_x.speedwhy")}</p>`;
   } else if (s === "videos") {
     const list = v.videos || [], cur = list[Math.min(site.pick, list.length - 1)];
     body = !list.length ? "" : `<div class="ws-md">
@@ -41,13 +36,10 @@ function webHtml() {
         <textarea readonly rows="12" class="ws-code" aria-label="${esc(tr("ws_x.snippet"))}">${esc(cur.snippet)}</textarea>
         <div class="row">${wsCopy("video", tr("ws_x.copy"))}</div></section></div></div>`;
   } else if (s === "llms") {
-    body = `${why("ws_x.llmswhy")}${(v.missing || []).length ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("ws_x.missing", { list: v.missing.join("; ") }))}</p>` : ""}
-      <textarea readonly rows="14" class="ws-code" aria-label="llms.txt">${esc(v.text)}</textarea><div class="row">${wsCopy("llms", tr("ws_x.copy"))}</div>`;
+    body = hxLlms(v);
   } else {
     const kinds = `<div class="seg" role="radiogroup">${["web", "video"].map((k) => `<button role="radio" aria-checked="${site.kind === k}" class="${site.kind === k ? "on" : ""}" data-wskind="${k}">${esc(tr("ws_x.k." + k))}</button>`).join("")}</div>`;
-    body = `${kinds}<p><b>${esc(v.sentence)}</b></p>${v.next ? `<p class="meta">${ico("clapper", "sm")} ${esc(v.next)}</p>` : ""}${(v.rows || []).length ? `<div class="tablewrap"><table class="ly-table"><thead><tr><th>${esc(tr("ws_x.query"))}</th><th>${esc(tr("rc_x.clicks"))}</th><th>${esc(tr("ws_x.shown"))}</th><th>${esc(tr("ws_x.pos"))}</th></tr></thead><tbody>
-      ${v.rows.slice(0, 25).map((r) => `<tr><td>${esc(r.query)}</td><td>${r.clicks}</td><td>${r.impressions}</td><td>${r.position}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      ${why("ws_x.searchwhy")}`;
+    body = `<p class="hx-gbar">${kinds}${why("ws_x.searchwhy")}</p>${hxSearches(v)}`;
   }
   if (s === "videos" && v && !v.error && !(v.videos || []).length && site.busy !== s) body = rdNone("w", "#/posting");
   return `<section class="rtool ion" id="tool-website"><div class="rtool-head">${kTile({ icon: "globe", hue: 160 })}<div><h2>${esc(tr("ws_x.h"))}${why("ws_x.hint")}</h2></div></div>
@@ -57,13 +49,14 @@ function webHtml() {
 async function mnLoad(fresh) {
   if (site.mnBusy) return;
   site.mnBusy = true; if (page === "comments") renderHome(true);
-  try { site.mn = await api("/api/mentions" + (fresh ? "?fresh=1" : "")); } catch (e) { site.mn = { error: e.message }; }
+  try { site.mn = await api("/api/mentions" + (fresh ? "?fresh=1" : "")); } catch (e) { site.mn = { error: e.message, raw: e.raw }; }
   site.mnBusy = false; if (page === "comments") renderHome(true);
 }
 function mnHtml() {
   if (site.mn === null && !site.mnBusy) setTimeout(() => mnLoad(false), 0);
   const v = site.mn, busy = site.mnBusy || v === null;
   if (v?.items && !busy && !v.items.length) return peopleEmptyHtml("mentions", false, `<button data-mnfresh="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}</button>`);
+  if (v?.error && !busy && /name or website first/.test(v.raw || v.error)) return peopleEmptyHtml("mentions", "name");
   const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}${whyText(`${tr("ws_x.mn.hint")} ${tr("ws_x.mn.ro", { t: (v?.terms || []).join(", ") })}`)}</h2></div>
     <button data-mnfresh="1" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${esc(tr("ws_x.reading"))}` : `${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}`}</button></div>`;
   let body;
@@ -81,7 +74,7 @@ function mnHtml() {
         <p class="bsr-text">${esc(m.text)}</p>${m.todo && m.todo !== "nothing" ? `<p class="meta">${ico("check", "sm")} ${esc(m.todo)}</p>` : ""}
         <div class="bsr-foot"><span class="meta">${esc(m.at ? ago(m.at) : "")}</span><a class="btn" href="${escUrl(m.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("ws_x.open"))}</a></div></li>`).join("")}</ol>`
         : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}
-      ${(v.terms || []).length ? `<p class="rd-terms"><b>${esc(tr("rd.terms"))}</b>${v.terms.map((t) => `<span>${ico("search", "sm")}${esc(t)}</span>`).join("")}</p>` : ""}`;
+      ${(v.terms || []).length ? `${wvTerms(v.terms, v.items)}` : ""}`;
   }
   return `<section class="rtool ion" id="tool-mentions">${head}<div class="toolout" aria-live="polite">${body}</div></section>`;
 }
@@ -118,13 +111,13 @@ Object.assign(I18N.en, {
   "ws_x.llmswhy": "llms.txt is a short file at your website's root (yoursite/llms.txt) that AI assistants read to learn what your place is. Built only from your own name, link, facts with sources and videos.",
   "ws_x.missing": "It would say more with: {list}.",
   "ws_x.allow": "Allow Search Console", "ws_x.k.web": "Web search", "ws_x.k.video": "Video search",
-  "ws_x.query": "What people searched", "ws_x.shown": "Shown", "ws_x.pos": "Position",
+  "ws_x.shown": "Shown", 
   "ws_x.searchwhy": "From your site's own Search Console, the last 28 days up to 2 days ago. The words people use are good words for your titles.",
   "ws_x.mn.h": "Who talks about you", "ws_x.mn.hint": "Other people's Bluesky posts and YouTube videos that name your place, sorted so questions and complaints come first.",
   "ws_x.mn.tab": "Mentions", "ws_x.mn.unsorted": "No writing model answered, so these are not sorted.", "ws_x.mn.none": "Nobody else named you in the last 14 days.",
   "ws_x.mn.ro": "Searched for: {t}. Read-only: the studio never answers or likes; open the post to reply.", "ws_x.open": "Open",
   "ws_x.speed": "Page speed", "ws_x.s.perf": "Speed", "ws_x.s.a11y": "Accessibility", "ws_x.s.bp": "Good practice",
-  "ws_x.nums": "Main picture shows after {l} · layout shift {c} · blocked for {t}", "ws_x.save": "(saves about {s} s)",
+  
   "ws_x.speedwhy": "Google's Lighthouse on a phone, for your home and booking pages: people who come from a reel leave a slow page.",
   "ws_x.psikey": "Google API key for page checks", "ws_x.psisave": "Save and check", "ws_x.psisaved": "Key saved: checking the pages now.",
   "ws_x.mk.all": "All", "ws_x.mk.question": "Questions", "ws_x.mk.complaint": "Complaints", "ws_x.mk.visit": "Visits", "ws_x.mk.praise": "Praise", "ws_x.mk.mention": "Mentions",
@@ -139,13 +132,13 @@ Object.assign(I18N.ja, {
   "ws_x.llmswhy": "llms.txtはサイトの一番上（サイト/llms.txt）に置く短いファイルで、AIアシスタントが場所について読むものです。自分の名前・リンク・出典つきの事実・動画だけで作ります。",
   "ws_x.missing": "次があるともっと伝わります：{list}",
   "ws_x.allow": "Search Consoleを許可", "ws_x.k.web": "ウェブ検索", "ws_x.k.video": "動画検索",
-  "ws_x.query": "検索された言葉", "ws_x.shown": "表示", "ws_x.pos": "掲載順位",
+  "ws_x.shown": "表示", 
   "ws_x.searchwhy": "自分のサイトのSearch Consoleから、2日前までの28日間。ここに出る言葉はタイトルに使える言葉です。",
   "ws_x.mn.h": "あなたについての投稿", "ws_x.mn.hint": "あなたの場所の名前を出している他の人のBlueskyの投稿とYouTube動画。質問と苦情を先に並べます。",
   "ws_x.mn.tab": "言及", "ws_x.mn.unsorted": "文章のモデルが答えなかったため、分類していません。", "ws_x.mn.none": "この14日間、他の人からの言及はありません。",
   "ws_x.mn.ro": "検索した言葉：{t}。読むだけで、スタジオは返信もいいねもしません。返信は投稿を開いてどうぞ。", "ws_x.open": "開く",
   "ws_x.speed": "ページの速さ", "ws_x.s.perf": "速さ", "ws_x.s.a11y": "アクセシビリティ", "ws_x.s.bp": "良い作り",
-  "ws_x.nums": "メインの画像が出るまで{l}・レイアウトのずれ{c}・操作できない時間{t}", "ws_x.save": "（約{s}秒短縮）",
+  
   "ws_x.speedwhy": "スマホでのGoogle Lighthouseの結果（トップと予約ページ）。リールから来た人は遅いページを閉じてしまいます。",
   "ws_x.psikey": "ページ確認用のGoogle APIキー", "ws_x.psisave": "保存して確認", "ws_x.psisaved": "キーを保存しました。ページを確認しています。",
   "ws_x.mk.all": "すべて", "ws_x.mk.question": "質問", "ws_x.mk.complaint": "苦情", "ws_x.mk.visit": "訪問", "ws_x.mk.praise": "称賛", "ws_x.mk.mention": "言及",

@@ -53,7 +53,7 @@
   /* Words: how worn each headline is */
   .cw-worn, .cw-fresh { display: inline-block; padding: 2px 6px; font: 700 12px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
   .cw-worn { background: var(--bad); color: #fff; } .cw-fresh { background: color-mix(in srgb, var(--meadow) 45%, var(--panel)); color: var(--text); border: 1px solid var(--ink); }
-  .cw-num { font: 12px var(--mono); }
+
   .cw-res { font: 700 12px var(--mono); white-space: nowrap; } .cw-res.up { color: var(--moss); } .cw-res.down { color: var(--bad); } .cw-res.even { color: var(--text); } .cw-res.none { font-weight: 400; color: var(--mute); }
   .cw-reels { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 6px 12px 94px; }
   .cw-reels a { position: relative; width: 54px; height: 96px; background: var(--line) center/cover; border: 1px solid var(--ink); }
@@ -153,7 +153,7 @@
   .ly-tabs { margin: 4px 0 12px; } .ly-tabs a { gap: 7px; }
   .ly-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: var(--r); background: var(--panel2); color: var(--mute); font: 600 12px/18px var(--mono, var(--ui)); text-align: center; }
   .ly-n.warn { background: color-mix(in srgb, var(--pop) 70%, var(--panel)); color: var(--pop-ink, #1a1400); }
-  .ly-tiles { margin-bottom: 10px; }
+
   .ly-md { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; align-items: start; }
   .ly-md > .panel { min-width: 0; margin: 0; }
   .ly-side { position: sticky; top: 0; max-height: calc(100vh - 130px); overflow-y: auto; margin: 0; display: grid; gap: 8px; align-content: start; }
@@ -168,15 +168,7 @@
   .ly-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   .ly-table th { text-align: left; font-weight: 600; color: var(--mute); padding: 4px 8px; border-bottom: 1px solid var(--ink, var(--line)); white-space: nowrap; }
   .ly-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  .ly-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; } .ly-sort:hover, .ly-sort.on { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .ly-sort:focus-visible { box-shadow: var(--focus); }
-  .wt tbody tr { cursor: pointer; } .wt tbody tr:hover { background: var(--panel2); } .wt tbody tr.on { background: color-mix(in srgb, var(--pop) 22%, var(--panel)); box-shadow: inset 3px 0 0 var(--accent); }
-  .wt tbody tr.worn { box-shadow: inset 4px 0 0 var(--bad); } .wt tbody tr.worn.on { box-shadow: inset 4px 0 0 var(--bad), inset 0 0 0 1px var(--accent); }
-  @media (min-width: 701px) { .wt-text { max-width: 0; width: 46%; } } @media (max-width: 700px) { .wt-text { max-width: 250px; } } .wt-text .wja { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wt-text .meta { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wt-bar { width: 150px; } .wt-bar .cw-num { font-size: 12px; }
-  .wt-act { text-align: right; } .wt-act button { min-height: 28px; padding-block: 2px; }
-  .ly-wt .note { margin: 4px 0 8px; }
+
   .ly-pager { display: inline-flex; align-items: center; gap: 4px; } .ly-pager .meta { margin-right: 4px; white-space: nowrap; }
   .ly-filters { gap: 10px; margin-bottom: 8px; }
   .ly-find { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--mute); }
@@ -250,10 +242,9 @@
   @media (max-width: 1100px) { .rv-md .rvfocus { grid-template-columns: 200px minmax(0, 1fr); } .rv-md .rvfocus .rvacts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: flex-start; } .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 200px; height: 356px; } }
   @media (max-width: 760px) { .rv-md { grid-template-columns: minmax(0, 1fr); } .rv-queue { position: static; } .rv-md .rvfocus { grid-template-columns: minmax(0, 1fr); } .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 100%; height: auto; aspect-ratio: 9 / 16; } .rvkeys { display: none; } }
   @media (max-width: 1100px) { .ly-md { grid-template-columns: minmax(0, 1fr); } .ly-side { position: static; max-height: none; } }
-  @media (max-width: 700px) { .wt-bar, .wt th:nth-child(3), .wt-nets, .wt th:nth-child(4), .wt td:nth-child(5), .wt th:nth-child(5) { display: none; } .ly-find input { min-width: 0; width: 120px; } }
+  @media (max-width: 700px) { .ly-find input { min-width: 0; width: 120px; } }
   /* 30 Nov 2026: on a phone the row's "Stop using" ran the page to 524 px; the chosen headline's panel below has the
      same button, so the row drops it, and the table scrolls inside its own box if a long word still does not fit. */
-  @media (max-width: 700px) { .wt th:last-child, .wt td:last-child { display: none; } .ly-wt .tablewrap { overflow-x: auto; max-width: 100%; } }
   @media (max-width: 860px) {
     .kset { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .ks-nav { position: static; max-height: none; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 6px; }
@@ -339,10 +330,6 @@
   em.td-new { font-style: normal; color: var(--ok, #2a8); font-weight: 600; }
   .topnav .chip.td-navnew { margin-left: 4px; }
   .td-phnext { white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
-  table.td-logt td { padding-top: 5px; padding-bottom: 5px; vertical-align: middle; }
-  table.td-logt td:not(:last-child) { white-space: nowrap; }
-  table.td-logt td:last-child { max-width: 0; width: 55%; }
-  table.td-logt td:last-child .clamp { display: block; -webkit-line-clamp: unset; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* A phone (≤420 px): the five sections fit as icons, each a 44 px target; the names stay as aria-label and tooltip
      (tdNavPaint). Before, Settings sat off-screen (scroll width 467 of 370) and the targets were 24 px tall. */
   @media (max-width: 420px) {

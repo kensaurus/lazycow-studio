@@ -401,13 +401,14 @@ function cSwimHtml() {
   cSwimLoad();
   const d = cSwim.data[cSwim.days];
   const all = d?.rows || [], others = all.filter(cIsOther), rows = all.filter((j) => cLogOther || !cIsOther(j));
-  const kinds = [...new Set(rows.map((j) => j.kind))].sort((a, b) => (C_SWIM_ORDER.indexOf(a) + 1 || 99) - (C_SWIM_ORDER.indexOf(b) + 1 || 99));
+  const laneOf = (j) => (!rdRoutine && rdIsRoutine(j) ? "quiet" : j.kind);  // the half-hourly checks are one lane until asked for
+  const kinds = [...new Set(rows.map(laneOf))].sort((a, b) => (C_SWIM_ORDER.indexOf(a) + 1 || 99) - (C_SWIM_ORDER.indexOf(b) + 1 || 99));
   const to = d?.now || Date.now(), from = to - cSwim.days * 864e5;
-  cSwim.model = { rows: rows.map((j) => ({ ...j, t0: Date.parse(j.started), t1: Date.parse(j.ended), lane: kinds.indexOf(j.kind) })).filter((j) => j.t1 >= from).sort((a, b) => a.t0 - b.t0), kinds, from, to };
+  cSwim.model = { rows: rows.map((j) => ({ ...j, t0: Date.parse(j.started), t1: Date.parse(j.ended), lane: kinds.indexOf(laneOf(j)) })).filter((j) => j.t1 >= from).sort((a, b) => a.t0 - b.t0), kinds, from, to };
   const other = wsView?.list?.find((w) => w.id !== (wsView?.running || "main") && others.some((j) => j.slug.endsWith(w.id)))?.name || (others[0] ? wsLabel(others[0].slug.replace(/^post-due-/, "")) : "");
   const fails = cSwim.model.rows.filter((j) => j.status === "error").length;
   const pick = cSwim.pick && cSwim.model.rows.find((j) => cJobKey(j) === cSwim.pick);
-  const head = `<div class="c-sw-head"><h3>${ico("clock", "sm")} ${esc(tr("c_sw.h"))}${why("c_sw.hint")}</h3>
+  const head = `<div class="c-sw-head"><h3>${ico("clock", "sm")} ${esc(tr("c_sw.h"))}</h3>
       <div class="seg" role="group" aria-label="${esc(tr("c_sw.range"))}">${[1, 7].map((n) => `<button class="${cSwim.days === n ? "on" : ""}" data-cswdays="${n}" aria-pressed="${cSwim.days === n}">${esc(tr(n === 1 ? "c_sw.24h" : "c_sw.7d"))}</button>`).join("")}</div>
       <span class="c-sw-sum meta">${d ? esc(tr("c_sw.sum", { n: cSwim.model.rows.length, f: fails })) : ""}</span><span class="grow"></span>
       <span class="c-sw-key meta"><i class="s-done"></i>${esc(tr("c_sw.done"))} <i class="s-error"></i>${esc(tr("c_sw.error"))} <i class="s-cancelled"></i>${esc(tr("c_sw.cancelled"))}</span>
@@ -416,8 +417,9 @@ function cSwimHtml() {
   if (!kinds.length) return `<section class="c-swim">${head}<p class="note">${esc(tr("c_sw.none"))}</p></section>`;
   const fresh = !moCalm() && !moState().shown.has("c:swim:" + cSwim.days);
   return `<section class="c-swim">${head}
-    <div class="c-sw-body" style="--lanes:${kinds.length}"><div class="c-sw-corner"></div><ul class="c-sw-names">${kinds.map((k) => `<li title="${esc(jobKind(k))}">${esc(jobKind(k))} <span class="meta">${cSwim.model.rows.filter((j) => j.kind === k).length}</span></li>`).join("")}</ul>
+    <div class="c-sw-body" style="--lanes:${kinds.length}"><div class="c-sw-corner"></div><ul class="c-sw-names">${kinds.map((k, i) => { const l = cSwim.model.rows.filter((j) => j.lane === i), bad = l.some((j) => j.status === "error"), quiet = k === "quiet"; return `<li><button type="button" class="hx-b${bad ? " bad" : ""}" ${quiet ? 'data-rdroutine="1"' : `data-lkind="${esc(k)}" aria-pressed="${logKind === k}"`} data-kind="quiet" title="${esc(quiet ? tr("hx.unfold") : tr("hx.only", { k: jobKind(k) }))}">${ico(quiet ? "refresh" : RD_JOB[k] || "layers", "sm")}<span>${esc(jobKind(k))}</span><b>${l.length}</b></button></li>`; }).join("")}</ul>
       <div class="c-sw-plot"><svg class="c-sw-svg${fresh ? " in" : ""}" tabindex="0" role="img" focusable="true" aria-label="${esc(tr("c_sw.aria", { n: cSwim.model.rows.length, k: kinds.length }))}" aria-describedby="cSwRead"></svg></div></div>
+    <p class="c-sw-read" id="cSwRead">${esc(tr("c_sw.hint"))}</p>
     ${pick ? cSwimDetail(pick) : ""}</section>`;
 }
 function cSwimText(j) {
@@ -461,7 +463,8 @@ function cSwimDraw() {
   }
   let lanes = ""; for (let i = 1; i < m.kinds.length; i++) lanes += `M0,${AX + i * LH}H${W}`;
   cSwim.bars = m.rows.map((j, k) => { const x0 = Math.max(0, x(j.t0)), x1 = Math.min(W, Math.max(x(j.t1), x0 + 3)); return { k, x0, x1, y: AX + j.lane * LH + 5, j }; });
-  const bars = cSwim.bars.map((b) => `<rect class="c-b s-${esc(b.j.status)}${cJobKey(b.j) === cSwim.pick ? " on" : ""}" data-k="${b.k}" x="${b.x0.toFixed(1)}" y="${b.y}" width="${Math.max(3, b.x1 - b.x0).toFixed(1)}" height="${LH - 10}"/>`).join("");
+  // A failure stands out: the whole height of its lane, over the others, with a mark on top.
+  const bars = [...cSwim.bars].sort((a, b) => (a.j.status === "error" ? 1 : 0) - (b.j.status === "error" ? 1 : 0)).map((b) => b.j.status === "error" ? `<g><rect class="c-b s-error${cJobKey(b.j) === cSwim.pick ? " on" : ""}" data-k="${b.k}" x="${b.x0.toFixed(1)}" y="${b.y - 4}" width="${Math.max(6, b.x1 - b.x0).toFixed(1)}" height="${LH - 2}"/><path class="c-sw-mark" d="M${(b.x0 + 3).toFixed(1)},${b.y + 1}l8,14h-16z"/></g>` : `<rect class="c-b s-${esc(b.j.status)}${m.kinds[b.j.lane] === "quiet" ? " quiet" : ""}${cJobKey(b.j) === cSwim.pick ? " on" : ""}" data-k="${b.k}" x="${b.x0.toFixed(1)}" y="${b.y}" width="${Math.max(3, b.x1 - b.x0).toFixed(1)}" height="${LH - 10}"/>`).join("");
   const now = x(Date.now());
   svg.innerHTML = `<rect class="c-sw-axbg" x="0" y="0" width="${W}" height="${AX}"/><path class="c-sw-grid" d="${grid}"/><path class="c-sw-lanes" d="${lanes}"/>${ax}${bars}
     <path class="c-sw-now" d="M${Math.min(W - 1, now).toFixed(1)},0V${H}"/><rect class="c-sw-cur" x="-20" y="0" width="0" height="0"/>`;

@@ -736,7 +736,7 @@ function netCheckHtml(once = [], inUse = []) {
   const step = new Set(once.map((n) => chOf(n)).concat(once));
   const { c, fine, need, steps } = ncSteps(nets, (n) => step.has(n.network) || step.has(chOf(n.network)));
   const worst = c.bad ? "bad" : c.warn || c.step ? "warn" : "ok";
-  const item = (x) => `<li><span class="${x.ok === false ? "t-bad" : "t-warn"}">${tr(x.ok === false ? "nc.bad" : "nc.warn")}</span> ${esc(x.say)}
+  const item = (x) => `<li class="t-${x.ok === false ? "bad" : "wait"}"><i>${ico("alert", "sm")}</i><span class="sr">${tr(x.ok === false ? "nc.bad" : "nc.warn")}</span><b>${esc(x.say)}</b>
     ${x.fix || x.url ? `<span class="ncfix">${esc(x.fix || "")}${x.url ? ` <a href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("nc.open")} ↗</a>` : ""}</span>` : ""}</li>`;
   // One row when nothing is wrong (24 Nov, Accounts ≤ 2 screens): only the counts that are not 0, each naming its
   // networks in its tooltip ("1 fine · 5 need one step below", the same numbers as Ready and Needs one step above).
@@ -745,7 +745,7 @@ function netCheckHtml(once = [], inUse = []) {
   const sum = [part(c.ok, "rv.nc.ok", "", fine.length ? tr("nc.fine", { list: names(fine) }) : ""), part(c.step, "rv.nc.step", "t-warn", tr("rv.nc.steptip", { list: names(steps) })),
     part(c.warn, "rv.nc.warn", "t-warn", ""), part(c.bad, "rv.nc.bad", "t-bad", "")].filter(Boolean).join(" · ");
   return `<section class="netcheck ${worst}" aria-live="polite">${head(worst, sum + (V.at ? ` · ${esc(whenText(V.at))}` : ""))}
-    ${need.length ? `<ul class="nclist">${tcNcGroups(need).map(({ xs, nets: ns }) => `<li><span class="ncnet">${ns.map((n) => `<span class="tc-ncn">${netLogo(n.network, "sm")}${esc(n.name)}${n.account ? ` <span class="meta">${esc(n.account)}</span>` : ""}</span>`).join("")}</span>
+    ${need.length ? `<ul class="nclist">${tcNcGroups(need).map(({ xs, nets: ns }) => `<li class="hx-nc2 t-${xs.some((x) => x.ok === false) ? "bad" : "wait"}"><span class="ncnet">${ns.map((n) => `<span class="tc-ncn">${netLogo(n.network, "sm")}${esc(n.name)}${n.account ? ` <span class="meta">${esc(n.account)}</span>` : ""}</span>`).join("")}</span>
       <ul>${xs.sort((a, b) => (a.ok === false ? 0 : 1) - (b.ok === false ? 0 : 1)).map(item).join("")}</ul></li>`).join("")}</ul>` : ""}</section>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-netcheck]")) runNetCheck(); });
@@ -888,12 +888,12 @@ function drawAccounts() {
      its own row above, so the three numbers at the top are the three lists below (20 Dec 2026: "3 not used" over a list of 1). */
   const offWhy = (n) => OFF_WHY[chOf(n)] || OFF_WHY[n] || (lang === "ja" && chanOf(n)?.whoJa) || chanOf(n)?.who || "";
   const igStory = (n) => (n === "instagram" ? `<span class="meta">${esc(tr(connections["instagram-story"]?.connected ? "jn_a.igon" : "jn_a.ighow"))}</span>` : "");
-  const offRow = (n) => `<li>${netLogo(n === "youtube" ? "youtube" : n, 22)}<span title="${esc(offWhy(n))}"><b>${esc(NET_NAME[n] || n)}</b> <span class="meta">${esc(offWhy(n))}</span>${igStory(n)}</span>
+  const offRow = (n) => `<li class="hx-off">${netLogo(n === "youtube" ? "youtube" : n, 36)}<span title="${esc(offWhy(n))}"><b>${esc(NET_NAME[n] || n)}</b> <span class="meta">${esc(offWhy(n))}</span>${igStory(n)}</span>
       <label class="switch"><input type="checkbox" data-neton="${esc(chOf(n))}" ${st[n].group === "off" ? "" : "checked"}><span>${tr("acc.use")}</span></label></li>`;
   const kit = profilesKit?.networks || {};
   const KIT_LABEL = { name: tr("acc.k.name"), bio: tr("acc.k.bio"), link: tr("acc.k.link") };
-  const kitHtml = Object.keys(kit).length ? Object.entries(kit).map(([n, k]) => `<article class="kit">${netLogo(chOf(n) || n, 22)}<b>${esc(NET_NAME[n] || n)}</b>
-      ${[["name", k.name || profilesKit.displayName], ["bio", k.bio], ["link", k.link]].filter(([, v]) => v).map(([lab, v]) => `<div class="kitrow"><span class="meta">${KIT_LABEL[lab]}</span><span class="clamp">${esc(v)}</span><button class="icon" data-kitcopy="${esc(v)}" title="${esc(tr("x.copy"))}" aria-label="${esc(tr("x.copy"))}">${ico("copy", "sm")}</button></div>`).join("")}</article>`).join("")
+  const kitHtml = Object.keys(kit).length ? Object.entries(kit).map(([n, k]) => `<article class="kit hx-kit" style="--nc:${netColor(n)}"><p>${netLogo(chOf(n) || n)}<b>${esc(NET_NAME[n] || n)}</b></p>
+      ${[["name", k.name || profilesKit.displayName], ["bio", k.bio], ["link", k.link]].filter(([, v]) => v).map(([lab, v]) => `<div class="kitrow"><span class="meta">${KIT_LABEL[lab]}</span><span class="clamp k-${lab}" title="${esc(v)}">${esc(lab === "link" ? v.replace(/^https?:\/\//, "").split("?")[0] : v)}</span><button class="icon" data-kitcopy="${esc(v)}" title="${esc(tr("x.copy"))}" aria-label="${esc(tr("x.copy"))}">${ico("copy", "sm")}</button></div>`).join("")}</article>`).join("")
     : `<p class="meta">${tr("acc.k.none")}</p>`;
   // Nothing in use yet: "0 ready, 0 to do" and a folded list was a dead end for someone sent here by "Connect a network"
   // (22 Dec 2026). The list is the page then, open, under the one question it answers.
@@ -944,9 +944,9 @@ function playbookHtml(n) {
   const copyBtn = (v) => `<button class="icon" data-kitcopy="${esc(v)}" title="${esc(tr("x.copy"))}" aria-label="${esc(tr("x.copy"))}">${ico("copy", "sm")}</button>`;
   const tags = (h.examples || []).join(" ");
   const tpl = [["ja", cm.angryTemplateJa], ["en", cm.angryTemplateEn], ["zh", cm.angryTemplateZh]].filter(([, v]) => v);
-  return `<details class="pb"><summary class="meta">${ico("info", "sm")}${tr("pb.title")}</summary>
+  return `<details class="pb"><summary class="meta">${ico("info", "sm")}${tr("pb.title")}</summary>${hxTaste(b)}
     ${b.status ? `<p class="bad">${ico("alert", "sm")} ${esc(b.status)}</p>` : ""}
-    ${row(tr("pb.role"), esc(b.role || ""))}
+    <details class="hx-words"><summary>${esc(tr("hx.p.words"))}</summary>${row(tr("pb.role"), esc(b.role || ""))}
     ${row(tr("pb.video"), esc([secs, f.aspect, f.hook].filter(Boolean).join(" · ")))}
     ${row(tr("pb.words"), esc([c.idealChars ? tr("pb.chars", { n: c.idealChars, m: c.maxChars ?? "?" }) : "", (c.languages || []).join("/"), c.cta].filter(Boolean).join(" · ")))}
     ${c.linkInCaption === false ? row(tr("pb.link"), `<span class="warn">${tr("pb.nolink")}</span>`) : ""}
@@ -956,7 +956,7 @@ function playbookHtml(n) {
     ${row(tr("pb.profile"), esc([pr.bioMax ? tr("pb.bio", { n: pr.bioMax }) : "", pr.linkSlot, pr.pin, ...(pr.tips || [])].filter(Boolean).join(" · ")))}
     ${row(tr("pb.comments"), esc([cm.replyWithinHours ? tr("pb.reply", { n: cm.replyWithinHours }) : "", cm.tone, cm.spam].filter(Boolean).join(" · ")))}
     ${tpl.length ? `<div class="pbtpl"><span class="meta">${tr("pb.angry")}</span>${tpl.map(([l, v]) => `<div class="pbline"><b>${l.toUpperCase()}</b><span>${esc(v)}</span>${copyBtn(v)}</div>`).join("")}</div>` : ""}
-    ${(cm.features || []).length ? row(tr("pb.tools"), esc(cm.features.join(" · "))) : ""}
+    ${(cm.features || []).length ? row(tr("pb.tools"), esc(cm.features.join(" · "))) : ""}</details>
   </details>`;
 }
 /* What was typed into a connect form stays (in this page's memory only) through redraws and failed tries;

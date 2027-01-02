@@ -5,7 +5,7 @@ Object.assign(I18N.en, {
   "xa.nolink": "The link is left out.", "xa.setup": "Connect X with your own app",
   "xa.why": "X lets apps post only through its paid service. You buy credits from X, and the studio never sees your card. The daily plan then books X like your other networks.",
   "xa.s1": "Sign in there with the account that should post.", "xa.s2": "New App: choose Native App, with Read and write.", "xa.s3": "Callback address, exactly this:",
-  "xa.s4": "Billing: add credits, and set a monthly limit.", "xa.s5": "Paste the app's Client ID:", "xa.open": "Open X's console", "xa.go": "Connect with X", "xa.save": "Save",
+  "xa.s4": "Billing: add credits, and set a monthly limit.", "xa.s5": "Paste the app's Client ID:", "xa.go": "Connect with X", "xa.save": "Save",
   "xa.wrong": "X says something went wrong? The callback address or the Client ID differs.", "xa.web": "My app is a Web App", "xa.change": "App and link", "xa.ended": "The sign-in ended. Your app is still here: one press connects it again.",
 });
 Object.assign(I18N.ja, {
@@ -13,7 +13,7 @@ Object.assign(I18N.ja, {
   "xa.nolink": "リンクは入りません。", "xa.setup": "自分のアプリでXにつなぐ",
   "xa.why": "Xがアプリからの投稿を認めているのは、有料サービスだけです。料金はXに直接払い、カード情報がスタジオに渡ることはありません。つなぐと、ほかのネットワークと同じように毎日の自動予約に入ります。",
   "xa.s1": "投稿に使うアカウントでサインインします。", "xa.s2": "New App：種類は Native App、権限は Read and write。", "xa.s3": "コールバックURLは、このとおりに入力：",
-  "xa.s4": "Billing：クレジットを買い、月の上限を決めます。", "xa.s5": "アプリの Client ID を貼り付け：", "xa.open": "Xの管理画面を開く", "xa.go": "Xにつなぐ", "xa.save": "保存",
+  "xa.s4": "Billing：クレジットを買い、月の上限を決めます。", "xa.s5": "アプリの Client ID を貼り付け：", "xa.go": "Xにつなぐ", "xa.save": "保存",
   "xa.wrong": "Xでエラーが出るときは、コールバックURLか Client ID が違っています。", "xa.web": "種類が Web App のとき", "xa.change": "アプリとリンク", "xa.ended": "サインインの期限が切れました。アプリの設定は残っているので、ボタン1つでつなぎ直せます。",
 });
 /** Posted by hand for now, although the studio could: X, which may not be driven in Chrome and is not connected. */
@@ -36,13 +36,7 @@ function xSetup(id, c, err) {
   const copy = `<button type="button" class="icon" data-kitcopy="${esc(s.redirect || "")}" title="${esc(tr("x.copy"))}" aria-label="${esc(tr("x.copy"))}">${ico("copy", "sm")}</button>`;
   const idBox = `<input id="xaId" name="client_id" autocomplete="off" spellcheck="false" ${s.ready ? "" : "required"} value="${esc(signDraft[id] ?? s.app ?? "")}">`;
   return `<form class="accform xsetup" data-accsetup="${esc(id)}">
-    ${c.connected ? `<label for="xaId"><span class="meta">Client ID</span>${idBox}</label>` : `<ol class="xsteps">
-      <li><span>${esc(tr("xa.s1"))}</span> <a class="btn" href="${escUrl(s.link || "https://console.x.com")}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("xa.open"))} ↗</a></li>
-      <li><span>${esc(tr("xa.s2"))}</span></li>
-      <li><span>${esc(tr("xa.s3"))}</span> <span class="xcb"><code>${esc(s.redirect || "")}</code>${copy}</span></li>
-      <li><span>${esc(tr("xa.s4"))}</span></li>
-      <li><label for="xaId">${esc(tr("xa.s5"))}</label>${idBox}</li>
-    </ol>`}
+    ${c.connected ? `<label for="xaId"><span class="meta">Client ID</span>${idBox}</label>` : hxXWay(s.link || "https://console.x.com", s.redirect || "", copy, idBox)}
     <label class="xlink"><span class="meta">${esc(own(s.fields?.find((f) => f.key === "links") || {}))}</span><select name="links">${wants.map((o) => `<option value="${esc(o.value)}" ${o.value === (signDraft[id + ":links"] || s.links || "out") ? "selected" : ""}>${esc(own(o))}</option>`).join("")}</select></label>
     <details class="xweb"><summary class="meta">${esc(tr("xa.web"))}</summary><label><span class="meta">Client Secret</span><input name="client_secret" type="password" autocomplete="off" spellcheck="false"></label></details>
     ${err}

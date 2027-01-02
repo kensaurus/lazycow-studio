@@ -87,10 +87,10 @@ async function dlFind(id) {
   if (dlHere()) renderHome(true);
 }
 /** Every calendar day from the first to the last, up to 120 marks: filled where the camera has something. */
-function dlStrip(all, a, b) {
+function dlStrip(all, a, b, pics = {}) {
   const has = new Set(all), first = new Date(`${all[0]}T12:00:00Z`), n = Math.round((new Date(`${all[all.length - 1]}T12:00:00Z`) - first) / 864e5) + 1;
   if (n > 120) return "";
-  return `<span class="dl-strip" aria-hidden="true">${Array.from({ length: n }, (_, i) => new Date(+first + i * 864e5).toISOString().slice(0, 10)).map((d) => `<i class="${has.has(d) ? "has" : ""}${d >= a && d <= b ? " in" : ""}" title="${esc(dlDay(d))}"></i>`).join("")}</span>`;
+  return `<span class="dl-strip" aria-hidden="true">${Array.from({ length: n }, (_, i) => new Date(+first + i * 864e5).toISOString().slice(0, 10)).map((d) => `<i class="${has.has(d) ? "has" : ""}${d >= a && d <= b ? " in" : ""}" title="${esc(dlDay(d))}">${pics[d] ? pcImg(pics[d], 200) : ""}<b>${+d.slice(8)}</b></i>`).join("")}</span>`;
 }
 const dlCount = (D, a, b) => { const n = D.days.filter((d) => d >= a && d <= b).length; return n < D.least ? { few: true, says: tr("dl_v.mfew", { n, m: D.least }) } : { says: tr("dl_v.mcount", { n, a: dlDay(a), b: dlDay(b) }) }; };
 function dlMany(c) {
@@ -99,7 +99,7 @@ function dlMany(c) {
   if (D.err || !D.days.length) return `<p class="dl-form dl-many meta">${esc(D.err || tr("dl_v.mfew", { n: 0, m: D.least }))}</p>`;
   const lo = D.days[0], hi = D.days[D.days.length - 1], T = dailyv.typed[c.id] || {}, a = T.from || lo, b = T.to || hi, now = dlCount(D, a, b), day = (k, val) => `<label><span>${esc(tr(`dl_v.m${k}`))}</span><input type="date" name="${k}" value="${val}" min="${lo}" max="${hi}" required></label>`;
   return `<form class="dl-form dl-many" data-dlmany="${esc(c.id)}">
-    <span class="dl-have"><span data-dlstrip>${dlStrip(D.days, a, b)}</span><b data-dlcount class="${now.few ? "bad" : ""}" role="status">${esc(now.says)}</b></span>
+    <span class="dl-have"><span data-dlstrip>${dlStrip(D.days, a, b, mwDayPics(c.from))}</span><b data-dlcount class="${now.few ? "bad" : ""}" role="status">${esc(now.says)}</b></span>
     ${day("from", a)}${day("to", b)}
     <label><span>${esc(tr("dl_v.seconds"))}</span><input name="seconds" type="number" min="${v.seconds.min}" max="${v.seconds.max}" step="0.5" value="${esc(T.seconds || c.seconds)}"></label>
     <label class="dl-mline"><span>${esc(tr("dl_v.mline"))}</span><input name="line" maxlength="80" value="${esc(T.line || "")}"></label>
@@ -107,14 +107,12 @@ function dlMany(c) {
     <span class="dl-acts"><button type="submit" class="primary" data-kind="make" ${now.few || (dailyv.job && isActive(dailyv.job)) ? "disabled" : ""}>${ico("film", "sm")}${esc(tr("dl_v.mgo"))}</button></span></form>`;
 }
 function dlSet(c) {
-  const v = dailyv.v, seg = ["auto", "left", "middle", "right"].map((k) => `<label class="dl-c"><input type="radio" name="crop" value="${k}" ${String(c.crop) === k ? "checked" : ""}><span>${esc(tr(`dl_v.${k}`))}</span></label>`).join("");
+  const v = dailyv.v;
   const f = (k, val, more = "") => `<label class="dl-${k}"><span>${esc(tr(`dl_v.${k}`))}</span><input name="${k}" value="${esc(val)}" ${more}></label>`;
-  return `<form class="dl-form" data-dlform="${esc(c.id)}">
-    <fieldset><legend>${esc(tr("dl_v.crop"))}</legend><span class="dl-crop">${seg}</span></fieldset>
+  return `<form class="dl-form mw-cam" data-dlform="${esc(c.id)}">${mwCamPics(c)}
     <label class="dl-hour"><span>${esc(tr("dl_v.hour"))}</span><select name="hour">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === c.hour ? "selected" : ""}>${h}:00</option>`).join("")}</select></label>
     ${f("seconds", c.seconds, `type="number" min="${v.seconds.min}" max="${v.seconds.max}" step="1"`)}
     ${f("ja", c.line.ja.replace(/\n/g, " "), 'maxlength="80"')}${f("en", c.line.en, 'maxlength="120"')}${f("match", c.match, 'placeholder="*.mp4" maxlength="80"')}
-    <fieldset><legend>${esc(tr("dl_v.trim"))} ${why("dl_v.trimwhy")}</legend><span class="dl-trim">${["left", "top", "right", "bottom"].map((k) => `<label><span>${esc(tr(`dl_v.${k}`))}</span><input name="trim_${k}" type="number" min="0" max="40" step="0.5" value="${esc(c.trim?.[k] || 0)}"></label>`).join("")}</span></fieldset>
     <label class="switch"><input type="checkbox" name="blur" ${c.blur ? "checked" : ""}><span>${esc(tr("dl_v.blur"))}</span></label>
     <span class="dl-acts"><button type="submit" class="primary" data-kind="do">${ico("check", "sm")}${esc(tr("dl_v.save"))}</button>
       <button type="button" data-dldel="${esc(c.id)}" data-kind="drop">${ico("x", "sm")}${esc(tr("dl_v.remove"))}</button></span></form>`;
@@ -151,7 +149,7 @@ document.addEventListener("input", (e) => {  // the days between the two dates, 
   const D = dailyv.days[form.dataset.dlmany], a = form.elements.from.value, b = form.elements.to.value; if (!D?.days || !a || !b) return;
   const now = dlCount(D, a, b), says = form.querySelector("[data-dlcount]");
   says.textContent = now.says; says.classList.toggle("bad", !!now.few);
-  form.querySelector("[data-dlstrip]").innerHTML = dlStrip(D.days, a, b);
+  form.querySelector("[data-dlstrip]").innerHTML = dlStrip(D.days, a, b, mwDayPics(dailyv.v?.cameras.find((c) => c.id === form.dataset.dlmany)?.from));
   form.querySelector("[type=submit]").disabled = !!now.few || !!(dailyv.job && isActive(dailyv.job));
 });
 document.addEventListener("submit", async (e) => {
