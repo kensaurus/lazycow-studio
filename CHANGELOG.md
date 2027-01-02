@@ -2,6 +2,48 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.75.0 (2027-01-02)
+
+Tried by beginners of several kinds, and mended where they stopped.
+
+### Added
+- **Refused clips are shown, and you can use them anyway.** When too few clips fit a video, Today shows each one that was left out, its picture and why. One press lets them in and starts the video. What you filmed on purpose is not "nothing to see". Footage › What to film next has the same list.
+- **Settings › Your files**: where everything lies on this computer, with a button that opens each folder; what stays here and what goes out; what you may do with the videos; who to ask; and how to remove Lazycow, with this computer's own folders.
+- **A warning when an older Lazycow opens newer data.** It says so in red, and posts and makes nothing by itself until you decide. Another project that a newer one used is left alone too. If you go on with the older one, it makes a backup first. It works from this version on.
+- **Ask me knows the first questions of a careful person**: where are my files, what is sent, how do I remove it, who helps, may I use it for work, how do I move to a new computer. It also knows why clips do not show up, and how a video gets on Facebook or Instagram.
+- **"The words may not fit"** is said while the video is made, when most pictures show something else than the story says. Change the words, or take a story that fits anything.
+- **A video you leave behind is not lost.** Going from the sample to your own videos no longer waits for the sample's video. Today says where it is; one that was not finished goes on when you open the sample again.
+- **Don't use this clip**: a button on every clip under Footage. New videos leave it out, the file stays, and one press lets it in again.
+
+### Changed
+- **Watch a first look.** The upright picture is ready long before the wide shapes and the music, so you can watch it while you wait.
+- **A video that cannot be made says so at once.** The clips are counted before the work starts, not after minutes.
+- **"Posting by itself: On"** appears once a network is connected, and "6 networks in use" became "6 picked, none connected yet".
+- **Only one video is made from your first clips.** It used to start two.
+- **Networks you post to by hand say "You post it yourself"**, not "Ready". Connecting Facebook says first that you can skip it.
+- **The setup chat stays away once you have begun by yourself**, and asks where your viewers live, not which clock they live by.
+- **Posts by hand carry your name.** The text for Facebook, Instagram and TikTok did not say whose video it was. You can also change the words in the window where you post.
+- **A theme's first video has the text layout its page showed.** Numbers that count down come only with three lines or more.
+- **AI keys are not "missing"** when you need none. The spending card starts with what was spent.
+- **The privacy page** says that an AI service gets a small copy of a finished film when it checks one, and the guides agree with each other.
+
+### Fixed
+- **A busy computer was called too weak to make videos**, in red, until the next start: its video tool had only been slow to answer. The notice also says what is really wrong: a missing part, a full disk or the computer.
+- **Messages stand where you look.** "Press one of the pictures first" is beside the button, and Approve with an unsaved change shows the button that saves it.
+- **After a yes the keyboard never stands on the next video’s yes.** Under “Booked, not approved” a second Enter could approve a video you had not seen.
+- **With the keyboard alone you keep your place.** A page that drew itself again threw you back to the top menu. The list of projects and the ⋯ menu hold the keyboard while they are open, and Page Down scrolls a fresh page.
+- **A small or zoomed window** (200 %) shows what you are on: the words box no longer lies under the Approve bar, the setup chat has the whole window, and after Approve the page starts at its top. Words can be changed there too; it said that needs a computer.
+- **Taking one suggested kind of video out** left that one and dropped the other.
+- **Back closes an open window.** It used to stay open over the page before. "Make something else" stays open and comes into view.
+- **A video you rejected offers "Look again"**, not "Post".
+- **Going back from the editor lights the right tab**, and changing the language in the setup chat keeps it open.
+- **After the last Approve in the editor** you come to Today, which says how to post it.
+- **On a slow computer, Today offered to make the first video again** while it was still being made, after one minute.
+- **Some errors were in English on a Japanese page** ("only N usable assets…") and were gone in five seconds.
+- **The same files added again are not saved twice.** A library of 22 clips became 30, and one clip stood there as used and as unused.
+- **Reject says what happens**: the video stays under Make, and stays in sight while the next one is made. It looked deleted.
+- **Videos lying straight in a footage folder** are one group, not one "folder" each.
+
 ## 0.74.0 (2027-01-02)
 
 The rest of the pages are pictures too.

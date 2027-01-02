@@ -204,7 +204,7 @@ function renderReels() {
     ${showMaker ? makerHtml() : ""}
     <div id="queueBox">${queueBoxHtml()}</div>
     ${many ? (showMaker ? "" : wlHtml()) : `${homeFilter === "all" && vxSel === "all" ? vlogRowHtml() : ""}
-    ${other ? vxOtherHtml() : few && shown.length && fjState()?.at !== "make" ? `<div class="reels">${shown.map(reelCard).join("")}</div>` : ""}`}`}`;
+    ${other ? vxOtherHtml() : few && shown.length ? fewCards(shown, fjState()) : ""}`}`}`;
 }
 /* ---------- layout pass (18 Nov): Reels filters by theme and network (beside the state filter), and the groups past
    the newest two folded to one line each with their counts and first pictures: 242 reels were a 9-screen stack. ---------- */
@@ -365,7 +365,7 @@ function queueHtml() {
     return `<div class="qrow st-${st}">${r.hook ? `<span class="mthumb sm" style="background-image:url('${thumb(r.hook, 120)}')"></span>` : `<span class="mthumb sm none" aria-hidden="true">${ico("film", "sm")}</span>`}
       <span class="grow" style="min-width:0" title="${esc(r.slug)}${st === "error" ? " · " + esc((j.lines || []).filter(Boolean).slice(-1)[0] || "") : ""}"><b lang="ja" class="clamp">${esc(reelName(r.slug))}</b>${psStrip(r) || `<span class="meta clamp">${st === "error" ? err : esc(jobLabel(j.label))}</span>`}</span>
       ${pill}<span class="meta qeta" title="${esc(j.typical ? tr("c_ps.usual", { t: mmss(j.typical) }) : "")}">${j.eta != null && st !== "error" && j.typical ? mins(j.eta) : ""}</span>
-      ${st === "error" ? `<button data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${tr("q.retry")}</button>` : j.cancellable ? `<button class="icon" data-cancel="${esc(r.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : ""}</div>`;
+      ${st === "error" ? `<button data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${tr("q.retry")}</button>` : j.cancellable ? `${fjLookBtn(j)}<button class="icon" data-cancel="${esc(r.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : ""}</div>`;
   };
   return `<section class="panel queue"><div class="row"><h3 aria-level="2">${ico("clapper")} ${tr("q.title")}</h3>
       <span class="mps">${live.length ? mp("film", tr("q.count", { n: live.length }), "s-scheduled") : ""}${left ? mp("clock", tr("q.left", { t: span(left) }), "") : ""}${finish ? mp("cal", tr("q.finish", { t: finish }), "") : ""}${failed.length ? mp("alert", tr("q.errors", { n: failed.length }), "bad") : ""}</span>
@@ -373,6 +373,11 @@ function queueHtml() {
     ${run ? `<p class="meta">${tr("q.now", { s: esc(reelName(run.slug)), l: esc(jobLabel(run.job.label)) })}</p>` : ""}
     <details class="qlist" ${page === "making" || live.length + failed.length <= 6 ? "open" : ""}><summary class="meta">${tr("q.details")}</summary>${rows.slice(0, Q_SHOW).map(row).join("")}${rows.length > Q_SHOW ? `<details class="qmore" ${qMore ? "open" : ""}><summary>${esc(tr("q.more", { n: rows.length - Q_SHOW }))}</summary>${rows.slice(Q_SHOW).map(row).join("")}</details>` : ""}</details>
     <p class="meta">${tr("make.keepworking")}</p></section>`;
+}
+/** Up to three reels: their cards. While one is being made its own card stands above; the others stay in sight (a rejected one looked deleted, 2 Jan 2027). */
+function fewCards(shown, fj) {
+  const list = fj?.at === "make" ? shown.filter((r) => r.slug !== fj.r?.slug && r.rendered) : shown;
+  return list.length ? `<div class="reels">${list.map(reelCard).join("")}</div>` : "";
 }
 document.addEventListener("click", async (e) => {
   const pk = e.target.closest("[data-auto-pick]");
@@ -392,6 +397,7 @@ document.addEventListener("click", async (e) => {
       return renderHome(true);
     }
     autoThemes = new Set(pk.dataset.autoPick === "all" ? keys : pk.dataset.autoPick === "fresh" ? keys.filter((k) => footageOf(k)?.left !== 0) : []);
+    if (pk.dataset.autoPick === "fresh" && !autoThemes.size) toast(`${ico("camera", "sm")} ${esc(tr("make.nofresh"))}`, 7000);
     return renderHome(true);
   }
   if (e.target.closest("[data-stopall]")) {
@@ -485,7 +491,7 @@ function makerEstimate() {
   const blocked = h.verdict === "blocked";
   return `<div class="maker-foot"><b class="mw-eta">${ico("clock")}${span(total)}</b><span>${tr(n === 1 ? "make.eta1" : "make.eta", { n, t: span(total) })}${busy ? ` ${tr("make.ahead", { n: busy })}` : ""} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span>
     ${room && +room < n ? `<span class="warnline">${ico("alert", "sm")} ${tr("make.noroom", { n: room })}</span>` : ""}
-    ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr("sys.blockedmsg")} <button data-sysopen="1" data-kind="open">${tr("sys.why")}</button></span>` : ""}
+    ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr(sysBlockKey(h))} <button data-sysopen="1" data-kind="open">${tr("sys.why")}</button></span>` : ""}
     <span class="meta">${tr("make.keepworking")}</span></div>`;
 }
 /* Where a reel is out, in one line: seven squares (one per network) and a sentence. */
@@ -524,7 +530,7 @@ function reelJobHtml(r) {
   return `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : jobLabel(j.label))}</div>
         ${j.status === "running" ? `<div class="sbar"><i class="live-bar" style="width:${j.pct || pct}%"></i></div>` : ""}
         <div class="meta live-sec eta">${j.eta != null ? `${j.status === "running" ? j.pct + "% · " : ""}${mins(j.eta)}` : j.status === "running" ? `${j.seconds || 0}s` : ""}</div>
-        ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>`;
+        ${fjLookBtn(j)}${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>`;
 }
 function reelCard(r) {
   const s = reelState(r), j = r.job || {};
@@ -547,6 +553,7 @@ function reelCard(r) {
 /** What a card says and does under its picture: the desk shows the same beside the big video (46-full-window.js). */
 function reelFacts(r) {
   const s = reelState(r), unreviewed = r.status === "rendered" && !r.house && s !== "making", ready = !r.house && r.rendered && !busyJob(r), looks = lookChecks(r);
+  const no = r.status === "rejected";  // a video you said no to offers another look, never Post (2 Jan 2027)
   // "7 to check" is a way in, not a tooltip: it opens the reel on the first clip to look at.
   const flags = looks.length && r.status === "rendered" ? `<button class="checkbtn" data-checks="${esc(r.slug)}" title="${esc(looks.map((c) => `clip ${c.i + 1} ${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")} ${tr(looks.length === 1 ? "card.check1" : "card.checkn", { n: looks.length })}</button>` : "";
   return `<div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${uiLevel === "simple" ? "" : freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
@@ -558,10 +565,10 @@ function reelFacts(r) {
       ${r.rendered && !r.house ? vxNumHtml(r) : ""}
       ${s === "draft" ? `<div class="card-acts"><button class="go" data-render="${esc(r.slug)}" data-kind="make">${ico("clapper", "sm")}${tr("act.makeit")}</button>${r.theme && vxType(r) !== "explainer" ? `<button class="mini" data-remake="${esc(r.theme)}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>` : ""}<button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
       ${ready ? `<div class="card-acts">
-        <button class="go ${unreviewed ? "review" : ""}" ${!unreviewed && uiLevel === "simple" && !suNets().signed ? "data-phhere" : "data-go"}="${esc(r.slug)}" data-kind="${unreviewed ? "open" : "send"}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>
+        ${no ? `<a class="btn go" href="#/${vxType(r) === "explainer" ? "explainer" : "reel"}/${esc(r.slug)}" data-kind="open">${ico("eye", "sm")}${tr("act.again")}</a>` : `<button class="go ${unreviewed ? "review" : ""}" ${!unreviewed && uiLevel === "simple" && !suNets().signed ? "data-phhere" : "data-go"}="${esc(r.slug)}" data-kind="${unreviewed ? "open" : "send"}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>`}
         ${vxType(r) === "explainer" ? `<a class="btn mini" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<button class="mini" data-remake="${esc(r.theme || "")}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>
         <button class="mini" data-alt="${esc(r.slug)}" title="${esc(tr("act.openingtip"))}" data-kind="make">${ico("clapper", "sm")}${tr("act.opening")}</button>`}
-        <button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
+        ${no ? "" : `<button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button>`}</div>` : ""}
     </div>`;
 }
 

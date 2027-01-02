@@ -9,10 +9,10 @@
  * DEPENDENCIES: node:http, node:fs, node:os, node:crypto; server/health.mjs (free disk space).
  */
 import { createServer } from "node:http";
-import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join, extname, basename } from "node:path";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { freeDiskBytes } from "./health.mjs";
 
 export const DROP_PORT = Number(process.env.STUDIO_DROP_PORT || 4319);
@@ -138,6 +138,21 @@ export function cameraBytes(b) {
    only, at most 8 GB, refused when the disk would be left nearly full; written as .part and renamed when complete.
    onSaved({ name, bytes, folder }) runs after the answer is sent. Used by the drop box (phones) and by the studio's
    own page (files dropped on Footage). */
+const sumOf = (/** @type {string} */ f) => new Promise((done, no) => { const h = createHash("sha256"); createReadStream(f).on("data", (c) => h.update(c)).on("error", no).on("end", () => done(h.digest("hex"))); });
+/** The same file, byte for byte, that came into this inbox before (any day, any name), or "". Only files of the same size are read. */
+export async function sameFile(/** @type {string} */ inbox, /** @type {string} */ path, /** @type {number} */ size) {
+  let mine = "";
+  for (const d of readdirSync(inbox, { withFileTypes: true })) {
+    if (!d.isDirectory()) continue;
+    for (const f of readdirSync(join(inbox, d.name))) {
+      const at = join(inbox, d.name, f);
+      if (at === path || f.endsWith(".part")) continue;
+      try { if (statSync(at).size === size && await sumOf(at) === (mine ||= await sumOf(path))) return at; } catch { /* moved meanwhile, or unreadable */ }
+    }
+  }
+  return "";
+}
+
 export function saveUpload(req, res, { inbox, name: rawName, folder, onSaved, reply }) {
   const answer = reply || ((code, msg) => send(res, code, msg));
   const name = safeName(rawName || "");
@@ -168,15 +183,18 @@ export function saveUpload(req, res, { inbox, name: rawName, folder, onSaved, re
   req.on("error", () => fail(400, "The upload stopped."));
   req.pipe(ws);
   ws.on("error", () => fail(500, "Could not save the file."));
-  ws.on("finish", () => {
+  ws.on("finish", async () => {
     if (failed) return;
     if (got !== size) return fail(400, "The upload stopped part way. Try that one again.");
     try {
       const first = Buffer.alloc(65536), fd = openSync(part, "r");
       let n = 0;
       try { n = readSync(fd, first, 0, first.length, 0); } finally { closeSync(fd); }
-      if (!cameraBytes(first.subarray(0, n))) return fail(415, "That file is not a photo or a video.");
+      if (!cameraBytes(first.subarray(0, n))) return fail(415, "This file is damaged, or not a photo or a video. Open it on your phone or computer: if it does not play there, film or export it again.");
     } catch { return fail(500, "Could not save the file."); }
+    // Added once already: 22 clips became 30 on the second day, and one clip stood there twice, "used" and "unused" (2 Jan 2027).
+    const had = await sameFile(inbox, part, got).catch(() => "");
+    if (had) { rmSync(part, { force: true }); return send(res, 200, JSON.stringify({ ok: true, same: true, name: basename(had), bytes: got }), "application/json"); }
     let out;
     try { out = freeName(); renameSync(part, out); } catch { return fail(500, "Could not save the file."); }
     send(res, 200, JSON.stringify({ ok: true, name: basename(out), bytes: got }), "application/json");

@@ -57,7 +57,7 @@ test("each answer adds to the plan; nothing is set before the press", async () =
   await s.chat.hear("TikTok, and it is Petit Four Lyon", "en");
   w = s.setup.state().waiting;
   assert.deepEqual(w.rows.map((r) => [r.set, r.to]), [["project.name", "Petit Four Lyon"], ["networks", ["tiktok"]]], "a second value takes the place of the first");
-  assert.match(w.questions[0].ask, /clock/, "the agent does not know this computer's clock: the page asks, once"); assert.equal(w.ready, false);
+  assert.match(w.questions[0].ask, /viewers live/, "the agent does not know this computer's clock: the page asks, once"); assert.equal(w.ready, false);
   await s.chat.hear("Asia/Tokyo", "en"); w = s.setup.state().waiting;
   assert.equal(w.ready, true); assert.deepEqual(w.questions, []); assert.equal(w.rows.length, 2); assert.equal(w.had[0].set, "project.timezone", "right already: shown, no change");
   assert.equal(s.store["project.name"], "");
@@ -92,7 +92,7 @@ test("a line that is not allowed goes back once, and the others stay", async () 
   await s.chat.hear("Kumo, in the evening", "en");
   assert.deepEqual(s.setup.state().waiting.rows.map((r) => [r.set, r.to]), [["project.name", "Kumo"], ["plan.hour", 20]]);
   assert.equal(s.heard.length, 2); assert.match(s.heard[1], /plan\.hour.*23[\s\S]*keys\.openai/);
-  assert.equal(s.setup.state().waiting.talk.filter((t) => t.who === "agent" && !/clock/.test(t.say)).length, 1, "the mending is not part of the chat");
+  assert.equal(s.setup.state().waiting.talk.filter((t) => t.who === "agent" && !/viewers live/.test(t.say)).length, 1, "the mending is not part of the chat");
 });
 
 test("back to how it is now, or taken out: the piece goes", async () => {
@@ -143,7 +143,7 @@ test("without an agent the built-in questions build the same plan", async () => 
   const s = studio();
   await s.chat.open("en");
   assert.equal(s.chat.state().mode, "script");
-  for (const [say, asks] of [["Vlog, Advert", /about/i], ["A cafe", /called/i], ["Petit Four", /where/i], ["YouTube, TikTok", /how many/i], ["2", /prices/i], ["No prices", /clock/i], ["Europe/Paris", null]]) {
+  for (const [say, asks] of [["Vlog, Advert", /about/i], ["A cafe", /called/i], ["Petit Four", /where/i], ["YouTube, TikTok", /how many/i], ["2", /prices/i], ["No prices", /viewers live/i], ["Europe/Paris", null]]) {
     await s.chat.hear(say, "en");
     const w = s.setup.state().waiting;
     if (asks) assert.match(w.questions[0].ask, asks, say); else assert.equal(w.ready, true);
@@ -202,7 +202,7 @@ test("one sentence answers several questions, and none of them is asked again", 
   assert.match(s.setup.state().waiting.questions[0].ask, /what kind of videos suit it/i); await s.chat.hear("Behind the scenes", "en");
   assert.ok(s.setup.state().waiting.ready); assert.equal(s.setup.state().waiting.questions.length, 0);  // Leeds told the clock
   const n = studio(); await n.chat.open("en"); await n.chat.hear("A bakery called Mill & Moon, only TikTok, three videos a week, never show prices", "en"); await n.chat.hear("Behind the scenes", "en");
-  assert.match(n.setup.state().waiting.questions[0].ask, /clock/);  // no place, so it is asked
+  assert.match(n.setup.state().waiting.questions[0].ask, /viewers live/);  // no place, so it is asked
   const j = studio(); await j.chat.open("ja"); await j.chat.hear("北の小さなパン屋「こむぎ」です。週に二本", "ja");
   assert.deepEqual(rowsOf(j), { "project.about": "北の小さなパン屋", "theme.preset": "cafe", "project.name": "こむぎ", "goals.make": 2, "goals.post": 2 });
 });

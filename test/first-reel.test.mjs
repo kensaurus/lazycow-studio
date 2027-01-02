@@ -16,16 +16,16 @@ const line = (start) => wayOn.split("\n").find((l) => l.startsWith(start));
 const body = (name, from = part) => { const at = from.indexOf(`function ${name}(`); return from.slice(at, from.indexOf("\n}", at) + 2); };
 
 const reel = (over = {}) => ({ slug: "cafe-1", house: false, rendered: false, status: "making", seconds: 12.5, clips: 8, hook: "k.jpg", ...over });
-function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0, chosen = ["vlog", "travel"], fit = null, out = {}, faces = false, can = 9 } = {}) {
+function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0, making = null, chosen = ["vlog", "travel"], fit = null, out = {}, faces = false, can = 9, who = [] } = {}) {
   const env = {
-    overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job, h: { out, usable: can, withPeople: { usable: can } } }, autoFaces: faces, fjFew: null, mkIsAny: (k) => k === "any", mkAnyId: () => "any", connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
+    autoWaiting: 0, board: { jobs: new Map(making ? [["make-1", { kind: "make", status: making }]] : []) }, isActive: (j) => ["queued", "running"].includes(j.status), overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job, h: { out, who, usable: can, withPeople: { usable: can } } }, autoFaces: faces, revOnly: "", fjFew: null, fjElse: false, lookChecks: (r) => (r?.checks || []).filter((c) => c.look), vxType: () => "reel", pcImg: (t) => `<img ${t}>`, mkIsAny: (k) => k === "any", mkAnyId: () => "any", connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
     inSample: () => sample, lsGet: () => tryat, busyJob: (r) => ["queued", "running"].includes(r.job?.status), wsView: {},
     tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: (s) => String(s), ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s left`,
-    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", addDropHtml: (t, s) => `<DROP ${t} ${s}>`, MK: { need: 4, fit }, p30PickHtml: () => "", phNext: () => null,
+    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", addDropHtml: (t, s) => `<DROP ${t} ${s}>`, MK: { stories: [], need: 4, fit }, p30PickHtml: () => "", phNext: () => null,
     themes, uploads, vkLoad: () => {}, VK: { v: { chosen, kinds: [{ id: "vlog" }, { id: "travel" }, { id: "animation", page: "explainers" }] } }, VK_PAGE: { explainers: "#/explainer" }, vkName: (k) => k,
   };
   const names = Object.keys(env);
-  return new Function(...names, `${line("const woAgreeBtn")}\n${line("const woUsed")}\n${["woShort", "woOutHtml", "woFewHtml"].map((n) => body(n, wayOn)).join("\n")}\n${body("fjState")}\n${body("fjStage")}\n${body("vkOwnHtml", kindsPart)}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
+  return new Function(...names, `${line("const woAgreeBtn")}\n${line("const woUsed")}\n${["woShort", "woWhoHtml", "woOutHtml", "woFewHtml", "woOff", "woOffHtml"].map((n) => body(n, wayOn)).join("\n")}\n${body("fjState")}\n${body("fjStage")}\n${body("fjLookBtn")}\n${body("vkOwnHtml", kindsPart)}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
 }
 
 test("nothing to say with no footage and no reel, and once a reel is booked or out", () => {
@@ -52,6 +52,27 @@ test("the video described in the setup is offered first, with its kinds; the rea
   assert.doesNotMatch(html, /vk\.own/, "both are cut from footage");
   assert.match(model({ themes: { "my-theme": { title: "Weekend by train", own: true } }, chosen: ["animation"] }).fjHtml({ at: "pick" }), /href="#\/explainer">vk\.own\.animation/, "drawn videos have a page of their own, and it says so");
 });
+test("while clips are being picked, the card says so, for as long as it takes (2 Jan 2027: after a minute it offered Make again)", () => {
+  assert.equal(model({ making: "running" }).fjState().at, "make");
+  assert.notEqual(model({ making: "done" }).fjState()?.at, "make");
+});
+test("the upright picture can be watched while the rest is made", () => {
+  const at = (look) => model({ reels: [reel({ job: { status: "running", stage: 3, stages: 7, pct: 40, ...(look ? { look } : {}) } })] }).html();
+  assert.match(at("E:/r/cafe-1_9x16_clean.mp4"), /primary big" data-fjlook="E:\/r\/cafe-1_9x16_clean\.mp4"/); assert.doesNotMatch(at(""), /data-fjlook/);
+});
+test("words that do not fit most of the pictures are said while the video is made (2 Jan 2027: coffee over bean paste)", () => {
+  const weak = (n) => Array.from({ length: n }, (_, i) => ({ i, file: `${i}.mp4`, flags: ["weak match to its line"], look: true }));
+  const making = (n, job = {}) => model({ reels: [reel({ clips: 9, theme: "cafe", hookText: "Coffee,\nmade slowly.", checks: weak(n), job: { status: "running", pct: 10, cancellable: true, ...job } })] }).html();
+  const off = making(5);
+  assert.match(off, /wo\.off\|\{"n":5,"all":9\}/); assert.match(off, /Coffee,made slowly\./); assert.match(off, /href="#\/reel\/cafe-1"/); assert.match(off, /data-woswap="cafe-1"/);
+  assert.doesNotMatch(making(3), /wo\.off/, "one in three is an ordinary video");
+  assert.doesNotMatch(making(5, { cancellable: false }), /data-woswap/, "what cannot be stopped is not offered");
+});
+
+test("a list that was opened stays open when the page is drawn again", () => {
+  assert.match(part, /addEventListener\("toggle"[\s\S]{0,120}fjElse = e\.target\.open/); assert.equal((part.match(/fj-else"\$\{fjElse \? " open" : ""\}/g) || []).length, 2);
+});
+
 test("files on their way in say how far they are, on Today", () => {
   const m = model({ lib: 0, uploads: [{ state: "done", pct: 1 }, { state: "up", pct: .5 }] });
   assert.deepEqual([m.fjState().at, m.fjState().job.done, m.fjState().job.pct], ["read", 1, 75]);
@@ -133,6 +154,14 @@ test("too few clips fit: the card says how many and why, with one way on that wo
   assert.doesNotMatch(model({ lib: 36, themes, fit: { "my-theme": 1 }, out, can: 1 }).fjHtml({ at: "pick" }), /data-woany/, "from the clips that are there: only when they are enough");
   assert.match(model({ lib: 36, themes, fit: { "my-theme": 9 }, out }).fjHtml({ at: "pick" }), /data-fjmake="my-theme"/, "enough clips: the offer as before");
   assert.match(model({ lib: 36, themes, out }).fjHtml({ at: "pick" }), /data-fjmake="my-theme"/, "not counted yet is not too few");
+});
+test("the clips that were refused are shown, and one press lets them in (2 Jan 2027: snow in the yard was no video, and nothing said which)", () => {
+  const themes = { "my-theme": { title: "A day here", own: true, edit: { shots: ["snow"] } } }, clip = (id, why, people = false) => ({ id, why, people, file: `${id}.mp4`, thumb: "t.jpg" });
+  const at = { lib: 7, themes, fit: { "my-theme": 1 }, out: { filler: 2, people: 1 } };
+  const card = model({ ...at, who: [clip(1, "filler", true), clip(2, "filler"), clip(3, "people")] }).fjHtml({ at: "pick" });
+  assert.match(card, /class="primary" data-wokeep="1 2" data-woagreed="1"[\s\S]*wo\.keepboth/, "people are in one of them: asked in the same press");
+  assert.equal((card.match(/class="primary/g) || []).length, 1, "one main button");
+  assert.match(model({ ...at, who: [clip(1, "filler"), clip(2, "filler")] }).fjHtml({ at: "pick" }), /data-wokeep="1 2" data-kind[\s\S]*wo\.keepall/);
 });
 test("another video: the ones not used yet, and a way back", () => {
   const reels = [reel({ theme: "my-theme", rendered: true, status: "approved" })], themes = { "my-theme": { title: "A day here", own: true } };

@@ -175,15 +175,23 @@ def coverage(videos: list[dict], led=None) -> dict:
             "share": round(100 * shown / usable) if usable else 0, "open": len(videos) - resting, "resting": resting}
 
 
+LEFT_SHOWN = 24
+
+
 def left_out(rows: list[dict]) -> dict:
     """What Make reels may not use and why: {people, short, filler, place, kind: how many} (studio.assemble.out_code; people:
-    only those a yes to people would bring in, so one that is too short as well counts as short), and
+    only those a yes to people would bring in, so one that is too short as well counts as short), which ones (who: the first
+    LEFT_SHOWN, those a press can bring back first), and
     withPeople: how many it could use, and how many of those are in no reel yet, if people may be shown."""
     from studio.assemble import can_use, out_code
 
-    out = Counter(out_code(r, True) or c for r in rows if (c := out_code(r)))
+    why = [(out_code(r, True) or c, r) for r in rows if (c := out_code(r))]
+    out = Counter(c for c, _ in why)
+    order = {"filler": 0, "short": 1, "people": 2, "place": 3}
+    who = [{"id": r.get("id"), "file": r.get("file"), "why": c, "sec": r.get("duration"), "thumb": (r.get("thumbs") or [None])[0], "people": out_code({**r, "kept": True}) == "people"}
+           for c, r in sorted(why, key=lambda x: order.get(x[0], 9))[:LEFT_SHOWN]]
     also = [r for r in rows if can_use(r, True)]
-    return {"out": dict(out), "withPeople": {"usable": len(also), "fresh": sum(1 for r in also if r["kind"] == "video" and not r["usedIn"])}}
+    return {"out": dict(out), "who": who, "withPeople": {"usable": len(also), "fresh": sum(1 for r in also if r["kind"] == "video" and not r["usedIn"])}}
 
 
 def estimate(rows: list[dict], used=None) -> dict:

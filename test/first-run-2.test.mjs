@@ -113,7 +113,7 @@ test("BL-144: Read these N files now closes the picker, reads, and Home shows th
 });
 
 function homeFound(foot, calls = []) {
-  const env = { foot, tr: trV, esc, ico: () => "", api: (u) => { calls.push(u); return new Promise(() => {}); }, atHome: () => true, page: "home", renderHome: () => {}, srcName: (s) => s.label };
+  const env = { foot, tr: trV, esc, ico: () => "", jobLabel: (l) => l, api: (u) => { calls.push(u); return new Promise(() => {}); }, atHome: () => true, page: "home", renderHome: () => {}, srcName: (s) => s.label };
   return make(Object.keys(env), env, `${body("homeLookLoad")}\n${body("homeFoundHtml")}`, "homeFoundHtml")();
 }
 
@@ -234,7 +234,7 @@ test("BL-145: Home shows an Any place card after Cafe, Guesthouse, Campsite and 
   const env = { tr: (k) => k, esc, ico: () => "", mkStarterStories: () => list, woUsed: () => false };
   const row = make(Object.keys(env), env, body("homeStoriesHtml"), "homeStoriesHtml")();
   assert.deepEqual([...row.matchAll(/data-starter="([^"]+)"/g)].map((m) => m[1]), ["cafe", "guesthouse", "campsite", "shop", "day-here"]);
-  assert.match(row, /<li class="any"><a href="#\/reels" data-openmaker="1" data-starter="day-here" title="Any place: a day here"><b>fr\.any<\/b><\/a><\/li>/);
+  assert.match(row, /<li class="any"><a href="#\/reels" data-openmaker="1" data-starter="day-here" title="Anything: a day here"><b>fr\.any<\/b><\/a><\/li>/);
   assert.match(body("mkStarterStories"), /any: !!s\.any \}\)\);/);
 });
 

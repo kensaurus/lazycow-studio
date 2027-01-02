@@ -2,10 +2,10 @@
    What to film was a list of cards with small lines. Each is now a shot in a viewfinder: the picture to take, how many
    clips of it are left, and with which camera. Looks css/57-footage.css, words mw.*. */
 Object.assign(I18N.en, {
-  "mw.can": "of {all} clips can go into a video", "mw.o.ok": "ready", "mw.o.people": "people", "mw.o.short": "too short", "mw.o.filler": "ground, blur", "mw.o.place": "elsewhere", "mw.leftn": "{n} clips left", "mw.left1": "1 clip left", "mw.left0": "No clip left", "mw.fresh": "Never used", "mw.nofresh": "Used in {n}", "mw.looks": "How good it looks: {n} of 10", "mw.newest": "Press the video it should go into.", "mw.drop": "People point their phone at it and send you their videos."
+  "mw.out": "Don't use this clip", "mw.outsub": "New videos leave it out. The file stays.", "mw.back": "Use it again", "mw.outis": "Left out of new videos.", "mw.outdone": "Left out of every new video. The file stays where it is.", "mw.backdone": "New videos may use it again.", "mw.can": "of {all} clips can go into a video", "mw.which": "See which are left out", "mw.o.ok": "ready", "mw.o.people": "people", "mw.o.short": "too short", "mw.o.filler": "ground, blur", "mw.o.place": "elsewhere", "mw.leftn": "{n} clips left", "mw.left1": "1 clip left", "mw.left0": "No clip left", "mw.fresh": "Never used", "mw.nofresh": "Used in {n}", "mw.looks": "How good it looks: {n} of 10", "mw.newest": "Press the video it should go into.", "mw.drop": "People point their phone at it and send you their videos."
 });
 Object.assign(I18N.ja, {
-  "mw.can": "／ {all}本が動画に使えます", "mw.o.ok": "使える", "mw.o.people": "人が映る", "mw.o.short": "短すぎる", "mw.o.filler": "地面・ぶれ", "mw.o.place": "別の場所", "mw.leftn": "残り{n}本", "mw.left1": "残り1本", "mw.left0": "素材なし", "mw.fresh": "未使用", "mw.nofresh": "{n}本で使用", "mw.looks": "見た目のよさ：10点中{n}点", "mw.newest": "入れたい動画を押してください。", "mw.drop": "スマホをかざすだけで、動画を送ってもらえます。"
+  "mw.out": "このクリップを使わない", "mw.outsub": "新しい動画には使いません。ファイルは残ります。", "mw.back": "また使う", "mw.outis": "新しい動画には使いません。", "mw.outdone": "これからの動画には使いません。ファイルはそのまま残ります。", "mw.backdone": "また動画に使えるようにしました。", "mw.can": "／ {all}本が動画に使えます", "mw.which": "使っていないクリップを見る", "mw.o.ok": "使える", "mw.o.people": "人が映る", "mw.o.short": "短すぎる", "mw.o.filler": "地面・ぶれ", "mw.o.place": "別の場所", "mw.leftn": "残り{n}本", "mw.left1": "残り1本", "mw.left0": "素材なし", "mw.fresh": "未使用", "mw.nofresh": "{n}本で使用", "mw.looks": "見た目のよさ：10点中{n}点", "mw.newest": "入れたい動画を押してください。", "mw.drop": "スマホをかざすだけで、動画を送ってもらえます。"
 });
 const mwShotCols = () => (innerWidth > 1500 ? 6 : innerWidth > 1000 ? 5 : innerWidth > 700 ? 3 : 2);
 /** How many shots the window holds; the last place is the way to add footage. */
@@ -24,7 +24,7 @@ function mwUsable(h, n) {
   const icons = { people: "user", short: "clock", filler: "eye", place: "pin" }, rows = Object.keys(icons).filter((k) => out[k] > 0);
   const part = (k, x, icon, tip) => `<li class="o-${k}" style="flex-grow:${x}" title="${esc(tip)}"><i></i><span>${ico(icon, "sm")}<b>${vzN(x)}</b><small>${esc(tr(`mw.o.${k}`))}</small></span></li>`;
   return `<div class="wo-can mw-can"><p><b>${vzN(n)}</b><span>${esc(tr("mw.can", { all: vzN(h.all) }))}${autoFaces ? ` <small>${esc(tr("wo.peopleon"))}</small>` : ""}</span>${h.out?.people * 4 >= h.all ? woAgreeBtn("") : ""}</p>
-    <ul>${part("ok", n, "check", tr("wo.can", { n: vzN(n), all: vzN(h.all) }))}${rows.map((k) => part(k, out[k], icons[k], tr(`wo.${k}`, { n: out[k] }))).join("")}</ul></div>`;
+    <ul>${part("ok", n, "check", tr("wo.can", { n: vzN(n), all: vzN(h.all) }))}${rows.map((k) => part(k, out[k], icons[k], tr(`wo.${k}`, { n: out[k] }))).join("")}</ul>${rows.length ? `<details class="wo-det"><summary>${esc(tr("mw.which"))}</summary>${woWhoHtml()}</details>` : ""}</div>`;
 }
 
 /* ---- Add footage ---- */
@@ -76,8 +76,15 @@ function mwClip(it) {
       ${used ? `<h3>${tr("f.usedby")}</h3><ul class="mw-in">${it.usedIn.map((s) => { const r = reelOf(s), c = shCover(s, 200); return `<li><a href="#/reel/${esc(s)}" title="${esc(r ? reelName(s) : s)}" aria-label="${esc(r ? reelName(s) : s)}">${c ? vzImg(c) : mkPaper(r ? reelName(s) : s)}</a></li>`; }).join("")}${(it.inVlogs || []).map((n) => `<li><a href="#/videos" class="vlog">${ico("play")}<span>${esc(tr("f.invlog", { n }))}</span></a></li>`).join("")}</ul>` : ""}
       <h3>${tr("f.addto")}</h3>${near.length ? `<ul class="mw-in to" aria-label="${esc(tr("mw.newest"))}">${near.map((r) => `<li><button type="button" data-mwto="${esc(r.slug)}" aria-pressed="false" aria-label="${esc(reelName(r.slug))}" title="${esc(reelName(r.slug))}" data-kind="quiet">${vzImg(shCover(r.slug, 200))}</button></li>`).join("")}</ul>` : ""}
       <div class="row mw-addrow"><select id="addToReel" aria-label="${esc(tr("f.choose"))}"><option value="">${tr("f.choose")}</option>${can.map((r) => `<option value="${esc(r.slug)}">${esc(reelName(r.slug))} · ${esc(r.slug)}</option>`).join("")}</select>
-        <button class="primary" data-addto="${it.id}" data-kind="do">${ico("plus", "sm")}${tr("f.addto")}</button></div></div></div></div>`;
+        <button class="primary" data-addto="${it.id}" data-kind="do">${ico("plus", "sm")}${tr("f.addto")}</button></div>
+      <p class="mw-out"><button type="button" data-mwout="${it.id}" aria-pressed="${!!it.vetoed}" data-kind="${it.vetoed ? "do" : "drop"}">${ico(it.vetoed ? "check" : "x", "sm")}${esc(tr(it.vetoed ? "mw.back" : "mw.out"))}</button> <span class="meta">${esc(tr(it.vetoed ? "mw.outis" : "mw.outsub"))}</span></p></div></div></div>`;
 }
+document.addEventListener("click", async (e) => {  // kept out of every new video, or let in again; the file itself is never touched
+  const b = e.target.closest?.("[data-mwout]"), it = b && lib.items.find((x) => String(x.id) === b.dataset.mwout); if (!it || b.disabled) return;
+  b.disabled = true;
+  try { await post("/api/veto", { id: it.id, on: !it.vetoed }); it.vetoed = !it.vetoed; toast(`${ico("check", "sm")} ${esc(tr(it.vetoed ? "mw.outdone" : "mw.backdone"))}`, 5000); } catch (err) { b.disabled = false; return toast(`${ico("alert", "sm")} ${esc(plainError(err.message))}`, 8000); }
+  const box = b.closest(".lightbox"); if (box) { const host = document.createElement("div"); host.innerHTML = mwClip(it); box.querySelector(".mw-out").replaceWith(host.querySelector(".mw-out")); document.querySelector("[data-mwout]")?.focus(); }
+});
 const mwToMark = () => { const v = document.getElementById("addToReel")?.value; document.querySelectorAll("[data-mwto]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mwto === v))); };
 document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-mwto]"), s = b && document.getElementById("addToReel"); if (s) { s.value = b.dataset.mwto; mwToMark(); } });
 document.addEventListener("change", (e) => { if (e.target.id === "addToReel") mwToMark(); });

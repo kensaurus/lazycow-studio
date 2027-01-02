@@ -258,16 +258,17 @@ test("Home's next step goes once a reel of the project's own exists, made or bei
 test("the setup chat opens by itself on an empty Today only, never over the page somebody went on to", async () => {
   const src = readFileSync(new URL("../server/ui/js/67-canvas.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const fn = src.slice(src.indexOf("function cvFirst() {"), src.indexOf("/** On Today while a plan waits"));
-  /** @param {{ page: string, empty: boolean }} then where the person is when the chat is ready */
+  /** @param {{ page: string, empty: boolean, busy?: boolean }} then where the person is when the chat is ready */
   const run = async (then) => {
     const seen = { opened: 0, kept: 0 }, cv = { first: false };
-    new Function("cv", "wsView", "inSample", "lsGet", "lsSet", "spLoad", "sp", "post", "lang", "document", "atHome", "page", "cvOpen", `${fn}; cvFirst();`)(
+    new Function("cv", "wsView", "inSample", "lsGet", "lsSet", "spLoad", "sp", "post", "lang", "document", "atHome", "page", "cvOpen", "cvBusyHand", `${fn}; cvFirst();`)(
       cv, { running: "main" }, () => false, () => "", () => seen.kept++, async () => {}, { v: {} }, async () => ({ chat: {} }), "en",
-      { querySelector: (/** @type {string} */ s) => (s === "#home .hm-one" && then.empty ? {} : null) }, () => true, then.page, () => seen.opened++);
+      { querySelector: (/** @type {string} */ s) => (s === "#home .hm-one" && then.empty ? {} : null) }, () => true, then.page, () => seen.opened++, !!then.busy);
     await new Promise((r) => setTimeout(r, 5));
     return { ...seen, again: !cv.first };
   };
   assert.deepEqual(await run({ page: "home", empty: true }), { opened: 1, kept: 1, again: false });
   assert.deepEqual(await run({ page: "footage", empty: false }), { opened: 0, kept: 0, again: true }, "gone to Footage: not covered, and asked another time");
   assert.deepEqual(await run({ page: "home", empty: false }), { opened: 0, kept: 0, again: true }, "videos were added meanwhile");
+  assert.deepEqual(await run({ page: "home", empty: true, busy: true }), { opened: 0, kept: 0, again: true }, "a hand that is at work already is not covered (2 Jan 2027)");
 });

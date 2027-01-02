@@ -15,7 +15,7 @@
   "steps": [
     { "id": "footage", "page": "footage", "go": "footage/sources",
       "en": { "goal": "Bring in what your phone already has.", "do": ["Choose a folder, or drop videos on the page.", "The studio looks at every clip by itself.", "What to film tells you what is missing."] },
-      "ja": { "goal": "スマホの中の動画を入れる。", "do": ["フォルダーを選ぶか、動画をページに落とします。", "スタジオが全部の素材を見て整理します。", "「次に撮るもの」で足りないものがわかります。"] } },
+      "ja": { "goal": "スマホの中の動画を入れる。", "do": ["フォルダーを選ぶか、動画をこのページにドラッグします。", "スタジオが全部の素材を見て整理します。", "「次に撮るもの」で足りないものがわかります。"] } },
     { "id": "make", "page": "reels", "go": "reels",
       "en": { "goal": "Turn clips into a short video.", "do": ["Press Make a video and pick a theme.", "The studio picks clips, words and music.", "Open the video to change a shot or a word."] },
       "ja": { "goal": "素材を短い動画にする。", "do": ["「動画を作る」を押してテーマを選びます。", "素材と言葉と音楽はスタジオが選びます。", "動画を開けば、場面や言葉を変えられます。"] } },
@@ -78,7 +78,7 @@
     { "id": "three-seconds", "step": "make", "for": "video", "pages": ["words", "explainer"], "en": "Say what the video is about within 3 seconds.", "ja": "何の動画かを、3秒以内に伝えましょう。", "source": { "name": "TikTok, for ads", "nameJa": "TikTok（広告向け）", "url": "https://ads.tiktok.com/help/article/creative-best-practices", "read": "2026-12-26" } },
     { "id": "words-on-screen", "step": "make", "for": "video", "pages": ["words", "product"], "en": "Put the key point on the screen in words, not only in the sound.", "ja": "大事なことは音だけでなく、画面にも文字で出しましょう。", "source": { "name": "YouTube", "url": "https://blog.youtube/creator-and-artist-stories/your-guide-to-getting-started-with-youtube-shorts/", "read": "2026-12-26" } },
     { "id": "not-polished", "step": "make", "for": "video", "pages": ["reels"], "en": "It may look homemade. On TikTok a very polished video fits in less well.", "ja": "手作り感があって大丈夫。TikTokでは、作り込みすぎると浮いてしまいます。", "source": { "name": "TikTok, for ads", "nameJa": "TikTok（広告向け）", "url": "https://ads.tiktok.com/help/article/creative-best-practices", "read": "2026-12-26" } },
-    { "id": "to-the-end", "step": "review", "for": "video", "pages": ["review", "versions"], "en": "Would you watch to the end? For TikTok, that is a strong sign that people like it.", "ja": "最後まで見たくなりますか？ TikTokでは、最後まで見られることが好まれている強い印です。", "source": { "name": "TikTok", "url": "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you", "read": "2026-12-26" } },
+    { "id": "to-the-end", "step": "review", "for": "video", "pages": ["review", "versions"], "en": "Would you watch to the end? For TikTok, that is a strong sign that people like it.", "ja": "最後まで見たくなりますか？ TikTokでは、最後まで見てもらえることが「気に入られた」という強い手がかりになります。", "source": { "name": "TikTok", "url": "https://newsroom.tiktok.com/en-us/how-tiktok-recommends-videos-for-you", "read": "2026-12-26" } },
     { "id": "sound-off", "step": "review", "for": "video", "pages": ["review"], "en": "Watch it once more without sound. Is it still clear?", "ja": "音を消してもう一度。それでも伝わりますか？" },
     { "id": "facts", "step": "review", "for": "video", "pages": ["review"], "en": "Check names, prices and dates. A wrong one is hard to take back.", "ja": "名前、値段、日付を確かめて。出したあとでは直しにくいものです。" },
     { "id": "every-week", "step": "post", "for": "reach", "pages": ["posting"], "en": "Keep posting Shorts, week after week. YouTube names it as a way to build an audience.", "ja": "間をあけず、ショートを続けて投稿。YouTubeが、見る人を増やす方法に挙げています。", "source": { "name": "YouTube", "url": "https://blog.youtube/creator-and-artist-stories/your-guide-to-getting-started-with-youtube-shorts/", "read": "2026-12-26" } },

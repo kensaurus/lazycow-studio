@@ -40,9 +40,30 @@
   "keys/caps": {
    "en": "Spending limits",
    "ja": "費用の上限"
+  },
+  "keys/files": {
+   "en": "Where your files are, what leaves the computer, how to close or remove Lazycow, and who to ask",
+   "ja": "ファイルの場所、外に出るもの、終了と削除の方法、問い合わせ先"
   }
  },
  "answers": [
+  {
+   "id": "byhand",
+   "icon": "phone",
+   "to": [
+    "posting",
+    "accounts"
+   ],
+   "words": "\\b(?:put|get|share|upload|send|move)\\b.{0,30}\\b(?:on|onto|to|in)\\b (?:my |our |the )?(?:facebook|instagram|insta|tiktok|youtube|line|pinterest|threads|bluesky|linkedin|twitter|x)\\b|動画.{0,6}(?:を|は)?.{0,4}(?:facebook|フェイスブック|instagram|インスタ|tiktok|ティックトック|youtube|ユーチューブ|line|ライン|sns).{0,4}(?:に|へ).{0,6}(?:載せ|のせ|出|あげ|上げ|送)|(?:facebook|フェイスブック|instagram|インスタ|tiktok|ティックトック|youtube|ユーチューブ|line|ライン|sns)(?:に|へ)(?:載せ|のせ|出し|あげ|上げ)たい",
+   "en": {
+    "q": "How do I put a video on Facebook or Instagram?",
+    "a": "Approve the video first. Then press Send to my phone, scan the square, and post it in the app as you always do. Or connect the account once: then you choose a day, and the studio posts it."
+   },
+   "ja": {
+    "q": "動画をFacebookやInstagramに載せるには？",
+    "a": "まず動画を承認します。「スマホに送る」を押してQRコードを読み取り、いつものアプリから投稿します。アカウントを一度つなげば、日時を選ぶだけで、スタジオが投稿します。"
+   }
+  },
   {
    "id": "fromphone",
    "icon": "phone",
@@ -60,6 +81,22 @@
    }
   },
   {
+   "id": "notshown",
+   "icon": "eye",
+   "to": [
+    "footage/library"
+   ],
+   "words": "(?!.*\\b(?:on|to) (?:facebook|instagram|insta|tiktok|youtube|line|pinterest|threads|bluesky|linkedin|twitter|x)\\b)(?!.*(?:facebook|フェイスブック|instagram|インスタ|tiktok|ティックトック|youtube|ユーチューブ|line|ライン|sns))(?:\\b(?:videos?|clips?|footage|photos?)\\b.{0,24}\\b(?:(?:do(?:es)?n.?t|do(?:es)? not|not|never|aren.?t|isn.?t) (?:show|appear|showing|used|there|counted)|missing|left out|refused)\\b|\\b(?:where are|can.?t (?:see|find)) my (?:videos?|clips?|footage|photos?)\\b|(?:動画|素材|クリップ|写真).{0,18}(?:出てき(?:ません|ない)|出(?:ません|ない)|表示され(?:ません|ない)|見え(?:ません|ない)|見つから(?:ない|ず|ません)|使われ(?:ません|ない)|使え(?:ません|ない))|\\b0 clips\\b|\\bno clips\\b|0本)",
+   "en": {
+    "q": "Why do my clips not show up?",
+    "a": "New clips are read first, which takes a minute or more. Then Today shows each one that was left out and why: too short, people in it, or little to see. One press uses it anyway."
+   },
+   "ja": {
+    "q": "入れた動画が出てこないのはなぜですか？",
+    "a": "入れた動画は、まず1分ほどかけて読み込みます。そのあと「今日」に、使わなかった動画と理由（短い、人が映っている、見どころが少ない）が並びます。そのまま使うこともできます。"
+   }
+  },
+  {
    "id": "add",
    "icon": "plus",
    "to": [
@@ -72,7 +109,7 @@
    },
    "ja": {
     "q": "動画はどこから入れますか？",
-    "a": "フォルダーを選ぶか、動画をページに落とします。整理はスタジオがします。元のファイルは動きません。"
+    "a": "フォルダーを選ぶか、動画をこのページにドラッグします。整理はスタジオがします。元のファイルは動きません。"
    }
   },
   {
@@ -101,11 +138,11 @@
    "words": "\\b(?:edit|change|swap|replace|fix|cut|trim|correct|wrong|turn (?:on|off)|add|remove|mute|louder|quieter)\\b(?!.*\\b(?:person|people|faces?|someone|kids?|child\\w*)\\b).{0,30}?\\b(?:(?:music|words?|captions?|text|sound) (?:in|of|on) (?:my|the|a|this) (?:videos?|reels?)|reels?|shots?|words?|captions?|subtitles?|text|music|song|sound|typo|(?<!add )(?<!add my )(?<!add some )(?<!remove )(?:videos?|clips?|pictures?))\\b|(?:字幕|言葉|文字|音楽|曲|音|場面|映像|クリップ|リール|動画).{0,8}(?:変え|直|編集|差し替|入れ替|間違|小さく|大きく)|(?:字幕|言葉|文字|音楽|曲|音).{0,4}消し|\\b(?:no|has no|without) (?:sound|music)\\b|\\bsound\\b.{0,20}\\b(?:sync|off|missing|quiet|loud)\\b|\\b(?:song|music|sound)\\b.{0,12}\\b(?:it (?:picked|chose|uses)|is (?:bad|wrong|awful|too))|音が(?:入|出|し|な|ず)|(?:曲|音楽)が(?:嫌|合わ|うるさ|大き|小さ)|(?:動画|リール)が(?:長|短|暗|明る)すぎ|\\b(?:video|reel)\\b.{0,12}\\b(?:too (?:long|short|dark|bright|fast|slow)|looks? bad)\\b|(?:値段|価格|文字|言葉)が(?:違|間違)|\\b(?:captions?|subtitles?)\\b.{0,12}\\b(?:wrong|bad|incorrect|late|off)\\b|(?:字幕|言葉)が(?:おかし|ずれ|違)|\\b(?:music|song)\\b.{0,12}\\bannoying\\b|\\bvolume\\b|音量|\\b(?:problem|trouble|issue|wrong|something) with the (?:sound|music|words?|captions?)\\b|\\bwrong prices?\\b",
    "en": {
     "q": "How do I change a video?",
-    "a": "Open the video. Drag another clip onto the timeline to swap one, change words under Properties, and press Save & render. For music alone, use the Audio tab."
+    "a": "Words: under Review, press a picture and type. More: open the video; drag another clip onto the timeline, or change the music under Audio, then press Save & render."
    },
    "ja": {
     "q": "動画の直し方は？",
-    "a": "動画を開きます。クリップはタイムラインに落とすと入れ替わり、言葉はプロパティで変えられます。最後に「保存して書き出し」を押します。音楽だけなら「音」のタブです。"
+    "a": "言葉は「確認」で写真を押すと、その場で直せます。クリップや音楽は、動画を開いて、タイムラインや「音」のタブで変え、「保存して書き出し」を押します。"
    }
   },
   {
@@ -196,14 +233,14 @@
    "to": [
     "posting"
    ],
-   "words": "\\b(?:stop|pause|quit|halt)\\b.{0,24}\\bposting\\b|\\bstop\\b.{0,12}\\bposts\\b|\\b(?:pause|take a break|stop everything|(?:on|for) (?:a )?(?:holiday|vacation)|holiday|vacation)\\b|投稿を(?:止め|やめ|休)\\S*|休み(?:たい|にし)\\S*|しばらく休|一時停止|\\b(?:do ?n['’]?t|do not) post (?:anything|any)\\b.*|^\\W*stop\\W*$|^\\W*(?:止めて|とめて|ストップ)\\W*$",
+   "words": "\\b(?:stop|pause|quit|halt)\\b.{0,24}\\bposting\\b|\\bstop\\b.{0,12}\\bposts\\b|\\b(?:pause|take a break|stop everything|(?:on|for) (?:a )?(?:holiday|vacation)|holiday|vacation)\\b|投稿を(?:止め|やめ|休)\\S*|休み(?:たい|にし)\\S*|しばらく休|一時停止|\\b(?:do ?n['’]?t|do not) post (?:anything|any)\\b.*|^\\W*stop\\W*$|^\\W*(?:止めて|とめて|ストップ)\\W*$|\\b(?:stop|pause) (?:everything|it all|all of it)\\b.*|\\b(?:go(?:ing)?|be|am|i['’]m) away\\b.*|\\bnothing (?:goes|should go|to go) out\\b.*|留守\\S*.*|.*投稿を全部(?:止め|やめ)\\S*",
    "en": {
     "q": "How do I stop all posting?",
-    "a": "Under Post, press Stop bookings and choose the first day. You see the list before anything is taken back. To keep new ones from being booked, write “Do not book by itself” here."
+    "a": "Nothing goes out unless you book it, or unless “Runs by itself” under Post is on: switch that off. What is booked already: under Post, press Stop bookings and choose the first day. You see the list before anything is taken back."
    },
    "ja": {
     "q": "投稿を全部止めるには？",
-    "a": "「投稿」で「予約を止める」を押し、いつからかを選びます。取り消す前に一覧が出ます。新しい予約も止めるなら、ここに「自動で予約しないで」と書いてください。"
+    "a": "予約していない動画は出ません。「投稿」の「自動で動くこと」が入のときは、切ってください。もう予約したものは、「投稿」の「予約を止める」で最初の日を選びます。取り消す前に一覧が出ます。"
    }
   },
   {
@@ -586,11 +623,11 @@
    "words": "\\b(?:never (?:use|show)|don['’]?t use|find|search|where (?:is|are)) .{0,24}\\b(?:clips?|footage|photos?)\\b|\\bused? (?:a|the|my|an old) clips?\\b|\\bclips? of (?:my|a|an)\\b|(?:素材|クリップ).{0,8}(?:探|検索|使わない|使いたくない)",
    "en": {
     "q": "How do I find a clip, or keep one out?",
-    "a": "Search your clips in your own words. To keep one out, press it and choose Never auto-pick."
+    "a": "Search your clips in your own words. To keep one out, open it and press Don't use this clip: the file stays."
    },
    "ja": {
     "q": "素材を探したり、使わないようにするには？",
-    "a": "ふつうの言葉で探せます。使いたくない素材は、押して「自動で選ばない」にします。"
+    "a": "ふつうの言葉で探せます。使いたくない素材は、開いて「このクリップを使わない」を押します。"
    }
   },
   {
@@ -926,14 +963,14 @@
    "to": [
     "reels"
    ],
-   "words": "\\b(?:by (?:mistake|accident)|accidentally)\\b|\\b(?:deleted|rejected|removed|lost)\\b.{0,40}\\b(?:back|again|restore|recover)\\b|\\bwhich\\b.{0,20}\\brejected\\b|\\brejected (?:videos?|reels?|ones?)\\b|間違えて.{0,14}(?:消|削除|却下)|(?:消して|削除して|却下して)しま|却下した",
+   "words": "\\b(?:by (?:mistake|accident)|accidentally)\\b|\\b(?:deleted|rejected|removed|lost)\\b.{0,40}\\b(?:back|again|restore|recover)\\b|\\bwhich\\b.{0,20}\\brejected\\b|\\brejected (?:videos?|reels?|ones?)\\b|間違えて.{0,14}(?:消|削除|却下)|(?:消して|削除して|却下して)しま|却下した|差し戻した.{0,10}(?:戻|復活|取り消)\\S*.*",
    "en": {
     "q": "I rejected a video by mistake. Can I get it back?",
     "a": "A rejected video is still there. Open it under Make, in Videos, and press Approve. A file you deleted from its folder yourself is in your computer's bin, not here."
    },
    "ja": {
     "q": "間違えて却下した動画は戻せますか？",
-    "a": "却下した動画は残っています。「作る」の「動画」で開いて、承認を押します。フォルダーから自分で消したファイルは、パソコンのごみ箱を見てください。"
+    "a": "差し戻した動画は残っています。「作る」の「動画」で開いて、承認を押します。フォルダーから自分で消したファイルは、パソコンのごみ箱を見てください。"
    }
   },
   {
@@ -1130,6 +1167,183 @@
    "ja": {
     "q": "ひとつのテーマで1本作りたい",
     "a": "「新しい動画」を押し、合うテーマを選んで「作る」を押します。言葉は、出す前にすべて直せます。"
+   }
+  },
+  {
+   "id": "files",
+   "icon": "folder",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\bwhere\\b.{0,20}\\b(?:(?:my|the|all|your) )*(?:files?|folders?|data|everything|videos?|reels?)\\b.{0,20}\\b(?:saved?|stored?|kept|located|on (?:my|the|this) (?:computer|disk|pc|mac))\\b.*|\\bwhere (?:are|is) (?:(?:my|the|all|your) )*(?:files?|folders?|data)\\b(?! from)|\\b(?:open|show)(?: me)? (?:my|the) (?:videos? )?folder\\b|(?:ファイル|データ|動画|フォルダー?)(?:は|が)?どこに?(?:保存|入って|ある|あります|置いて)\\S*|保存(?:先|場所)\\S*|(?:ファイル|データ)(?:は|が)?どこ\\S*",
+   "en": {
+    "q": "Where are my files?",
+    "a": "Everything lies in ordinary folders on this computer. Your files shows each one with its address, and opens it."
+   },
+   "ja": {
+    "q": "ファイルはどこに保存されますか？",
+    "a": "全部、このパソコンのふつうのフォルダーにあります。「ファイルと安心」で場所が分かり、そのまま開けます。"
+   }
+  },
+  {
+   "id": "leaves",
+   "icon": "shield",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\b(?:what|which|do|does|is|are|will)\\b.{0,40}\\b(?:leaves?|sends?|sent|upload(?:s|ed)?|shared?|collects?|track(?:s|ed|ing)?)\\b.{0,30}\\b(?:my|this|the) (?:computer|pc|mac|laptop|data|videos?|files?|footage)\\b.*|\\bwhat (?:do|does) (?:you|it|lazycow|the studio) (?:send|collect|share|upload|track)\\b.*|\\bdo you (?:send|collect|track|upload|share)\\b.*|\\bpersonal (?:data|information)\\b.*|\\bprivacy policy\\b|何が.{0,6}(?:外|送)\\S*|(?:外部?に|どこかに|勝手に).{0,4}送\\S*|個人情報\\S*|データ.{0,6}(?:送|集め|収集)\\S*",
+   "en": {
+    "q": "What leaves my computer?",
+    "a": "A video you approve goes to the network you post on. With an AI key of yours, words and small pictures go to that service. We, the makers, get nothing."
+   },
+   "ja": {
+    "q": "パソコンから外に出るものは？",
+    "a": "承認した動画は、投稿先のSNSへ。AIのキーを入れたときは、言葉と小さな画像がそのAIへ。開発者には何も届きません。"
+   }
+  },
+  {
+   "id": "remove",
+   "icon": "trash",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\b(?:uninstall|get rid of|remove|delete|take off)\\b.{0,12}\\b(?:lazycow(?: studio)?|(?:this|the|that) (?:studio|program|app|software|thing|tool)|everything)\\b.*|\\buninstall\\w*\\b.*|(?:lazycow|スタジオ|このアプリ|このソフト|アプリ)(?:を|の)?.{0,6}(?:削除|消し|消す|アンインストール)\\S*|アンインストール\\S*",
+   "en": {
+    "q": "How do I remove Lazycow?",
+    "a": "Open Your files, then Remove Lazycow. It lists the steps and the folders of this computer, and says what to copy out first."
+   },
+   "ja": {
+    "q": "Lazycowを削除するには？",
+    "a": "「ファイルと安心」の「Lazycow を削除」に、手順と、このパソコンで消すフォルダーが出ます。残したい動画は先にコピーしてください。"
+   }
+  },
+  {
+   "id": "close",
+   "icon": "x",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\b(?:close|quit|exit|shut ?down|turn off|switch off|stop)\\b.{0,10}\\b(?:(?:lazycow(?: studio)?|(?:this|the|that) (?:studio|program|app|software|thing|tool)|everything)|it)\\b.{0,16}\\b(?:completely|for good|entirely|fully|altogether)\\b.*|\\b(?:close|quit|exit|shut ?down|turn off|switch off|stop)\\b (?:lazycow(?: studio)?|(?:this|the|that) (?:studio|program|app|software|thing|tool)|everything)(?! post).*|\\bhow (?:do|can) i (?:quit|exit|close it|shut it down)\\b.*|(?:lazycow|スタジオ|アプリ|完全)(?:を|に)?.{0,6}(?:終了|閉じ|止め)\\S*|終了(?:する|の)(?:に|方)\\S*",
+   "en": {
+    "q": "How do I close Lazycow completely?",
+    "a": "Open Your files and press Close Lazycow completely. Posts that leave from this computer go out if you open it again within 2 hours of their time. Later ones are marked missed."
+   },
+   "ja": {
+    "q": "Lazycowを完全に終了するには？",
+    "a": "「ファイルと安心」の「Lazycow を完全に終了」を押します。このパソコンから出す投稿は、時刻から2時間以内に開けば出ます。それより遅いと「出なかった」になります。"
+   }
+  },
+  {
+   "id": "support",
+   "icon": "chat",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\b(?:who|where|how)\\b.{0,16}\\b(?:call|contact|ask|write to|email|reach|talk to|get (?:help|support))\\b.*|\\b(?:customer )?support\\b(?! (?:for|of) ).*|\\bcontact (?:you|the makers?|someone|details)\\b.*|\\bphone number\\b.*|(?:誰|だれ|どこ)に.{0,6}(?:聞|相談|連絡|問い合わせ)\\S*|問い合わせ\\S*|サポート\\S*|連絡先\\S*",
+   "en": {
+    "q": "Who can I ask for help?",
+    "a": "Ask here first. The makers answer on GitHub: it needs a free account there, and everyone can read it. There is no telephone line."
+   },
+   "ja": {
+    "q": "困ったときは誰に聞けますか？",
+    "a": "まずはここで聞いてください。開発者にはGitHubで聞けます（無料の登録が必要で、だれでも読めます）。電話の窓口はありません。"
+   }
+  },
+  {
+   "id": "mayuse",
+   "icon": "check",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\b(?:who owns|(?:can|may) (?:i|we) (?:use|sell|publish)|am i allowed to use)\\b.{0,40}\\b(?:videos?|reels?|films?|music|songs?)\\b.{0,40}\\b(?:business|commercial\\w*|work|ads?|advert\\w*|clients?|sell|legally|allowed)\\b.*|\\bwho owns\\b.*|\\bcommercial(?:ly)?\\b.*|\\blicen[cs]es?\\b.*|\\broyalt\\w+\\b.*|商用\\S*|(?:仕事|広告|会社)(?:で|に)使(?:え|って)\\S*|ライセンス\\S*|(?:動画|音楽)の権利\\S*",
+   "en": {
+    "q": "Can I use the videos for my business?",
+    "a": "Yes, the videos are yours, and the music is free to use. A company of 4 or more people also needs a licence from Remotion, the part that draws the words."
+   },
+   "ja": {
+    "q": "動画を仕事で使えますか？",
+    "a": "使えます。動画はあなたのもので、音楽も自由に使える曲です。4人以上の会社は、文字を描くソフト「Remotion」のライセンスが別に必要です。"
+   }
+  },
+  {
+   "id": "makers",
+   "icon": "user",
+   "to": [
+    "keys/files"
+   ],
+   "words": "\\bwho (?:made|makes|built|is behind|runs|develops?)\\b.*|\\b(?:which|what) company\\b.*|\\bis (?:it|this|lazycow) (?:finished|a beta|stable|reliable|legit\\w*|a scam)\\b.*|(?:誰|だれ|どこ)(?:が|の).{0,4}(?:作|開発|運営)\\S*|(?:運営|開発)(?:会社|元|者)\\S*|ベータ\\S*|完成して\\S*",
+   "en": {
+    "q": "Who makes Lazycow?",
+    "a": "kensaurus LLC in Japan. It is a public beta: we use it every day, and few people outside have so far. The name and address are one press away."
+   },
+   "ja": {
+    "q": "Lazycowは誰が作っていますか？",
+    "a": "日本の kensaurus合同会社です。公開ベータ版で、私たちは毎日使っていますが、外で使った人はまだ多くありません。会社の名前と住所も、そこから見られます。"
+   }
+  },
+  {
+   "id": "newpc",
+   "icon": "refresh",
+   "to": [
+    "projects",
+    "keys/general"
+   ],
+   "words": "\\b(?:move|transfer|copy|switch|migrate)\\b.{0,30}\\b(?:(?:new|another|other|different) (?:computer|pc|mac|laptop|machine))\\b.*|(?:新しい|別の|ほかの|他の)(?:パソコン|PC|Mac)(?:に|へ).{0,8}(?:移|引っ越|コピー)\\S*|引っ越し\\S*",
+   "en": {
+    "q": "How do I move to a new computer?",
+    "a": "In Projects, press “Save as a file”. On the new computer, install Lazycow and press Import a project file. Copy your footage and finished videos over yourself, and connect your accounts again."
+   },
+   "ja": {
+    "q": "新しいパソコンに移すには？",
+    "a": "「プロジェクト」で「ファイルに保存」を押します。新しいパソコンにLazycowを入れて、「プロジェクトファイルを読み込む」を押します。素材と完成した動画は自分でコピーし、アカウントはつなぎ直してください。"
+   }
+  },
+  {
+   "id": "clipout",
+   "icon": "x",
+   "to": [
+    "footage/library"
+   ],
+   "words": "\\b(?:delete|remove|throw away|take out|get rid of|hide)\\b.{0,16}\\b(?:clips?|footage|photos?|pictures?)\\b.*|(?:クリップ|素材|写真)(?:を|が|は)?.{0,8}(?:削除|消し|消す|外し|外す|消え)\\S*.*",
+   "en": {
+    "q": "How do I take a clip out?",
+    "a": "Open it under Footage and press Don't use this clip: no new video takes it. The file stays on your computer; to delete it for good, delete it in its own folder."
+   },
+   "ja": {
+    "q": "クリップを外すには？",
+    "a": "「素材」でクリップを開き、「このクリップを使わない」を押すと、新しい動画には使われません。ファイルはパソコンに残ります。完全に消すときは、元のフォルダで削除してください。"
+   }
+  },
+  {
+   "id": "unapprove",
+   "icon": "refresh",
+   "to": [
+    "reels"
+   ],
+   "words": "\\b(?:take back|undo|cancel|revoke|withdraw)\\b.{0,16}\\b(?:my )?(?:approv\\w*|yes|ok)\\b.*|\\bun-?approve\\b.*|\\bapproved\\b.{0,24}\\b(?:mistake|accident\\w*|wrong)\\b.*|.*(?:承認を?(?:取り消|やめ|戻)|間違えて承認|誤って承認)\\S*.*",
+   "en": {
+    "q": "How do I take back my yes?",
+    "a": "Open the video under Make and press Reject: it stays there, and nothing new is booked from it. If it has a day already, take the post back under Post."
+   },
+   "ja": {
+    "q": "承認を取り消すには？",
+    "a": "「作る」でその動画を開き、「差し戻す」を押します。動画は残り、新しい予約には使われません。もう日が決まっているときは、「投稿」で予約を取り消してください。"
+   }
+  },
+  {
+   "id": "ourname",
+   "icon": "type",
+   "to": [
+    "keys/brand"
+   ],
+   "words": "\\b(?:my|our|the) (?:\\w+ )?name\\b.{0,24}\\b(?:in|on|under|into|to)\\b.{0,16}\\b(?:words?|captions?|posts?|text|videos?|facebook|instagram)\\b.*|.*(?:名前|店名|宿名|屋号)(?:を|が|は).{0,10}(?:文|キャプション|投稿|動画)\\S*.*",
+   "en": {
+    "q": "How does our name get into the post?",
+    "a": "Type it once under Your place or brand. It stands at the end of each video, and under the words for Facebook, Instagram and TikTok. In the window where you post, you can also change the words yourself."
+   },
+   "ja": {
+    "q": "お店の名前を投稿に入れるには？",
+    "a": "「お店・ブランド」に名前を一度入れてください。動画の最後と、Facebook・Instagram・TikTok用の文の下に入ります。投稿の画面で、文を自分で直すこともできます。"
    }
   }
  ]

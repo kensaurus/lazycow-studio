@@ -2,7 +2,7 @@
 
 From the download to one reel: a short, upright video for the phone. About ten minutes of your own time. While the cow sleeps, the computer works, and you can walk away.
 
-<p align="center"><img src="img/first-reel.svg" width="480" alt="Five steps, one square for each minute of your time. 1, Install: 2 minutes, then the computer works alone for 10 to 30. 2, Add your videos: 1 minute, then a wait. 3, Make a reel: 1 minute, then 6 to 14. 4, Watch, then Approve: 5 minutes. 5, Post it: 2 minutes."></p>
+<p align="center"><img src="img/first-reel.svg" width="480" alt="Five steps, one square for each minute of your time. 1, Install: 2 minutes, then the computer works alone for 10 to 30. 2, Add your videos: 1 minute, then a wait. 3, Make a reel: 1 minute, then 6 to 30. 4, Watch, then Approve: 5 minutes. 5, Post it: 2 minutes."></p>
 
 **Have ready:**
 
@@ -19,7 +19,7 @@ From the download to one reel: a short, upright video for the phone. About ten m
    **More info**, then **Run anyway**. The code is open, if you want to read it first. No **Run anyway** there? This Windows opens only programs it already knows, often at a school or a company. Use another computer for now.
    On a Mac: the first time, macOS stops it: press **Done** (not Move to Trash). Within an hour, open **System Settings › Privacy & Security**, scroll down and press **Open Anyway**. It asks for your Mac's password.
    On Linux: right-click **Start Lazycow.sh**, then **Run as a Program**.
-4. Press **Set it up**. Setup downloads about 1.3 GB, asks nothing, and opens the studio. (Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question to take the suggestion.)
+4. Press **Set it up**. Setup downloads about 1.3 GB and opens the studio. (Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question to take the suggestion.)
 5. A blank page asks what you do. Write one sentence, look at what it will set, and press **Set it up**. Or press **Skip** and do it later. [What to write](use-cases.md)
 
 **Next time:** open **Lazycow Studio** on your desktop. Not there? Open **Start Lazycow** in the folder you unpacked. Everything is as you left it.

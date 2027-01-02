@@ -43,6 +43,8 @@ const FINDS = [/\b(?:find|search(?: for)?|look(?:ing)? for|show me|see|where (?:
 /** `pages`: the pages of shared/guide.json; `guide`: they and how the project stands (server/guide.mjs).
  *  `nets`: every network with its name, whether this project uses it, and whether it is connected (null: not to be seen from here).
  *  @param {{guide?: () => Promise<any>, pages?: any, problems?: () => any[], zone?: () => string, nets?: () => Promise<{id: string, name: string, used: boolean, ok: boolean | null}[]>}} use */
+/** Somebody who wants it to stop is not told how to make it go out ("nothing goes out" read as a fault, 2 Jan 2027). */
+const AWAY = /\b(?:stop|pause)\b.{0,40}\b(?:everything|all|nothing)\b|\bso (?:that )?nothing\b|\b(?:go(?:ing)?|am|be|i['’]m) away\b|留守|止めたい/i;
 export function createHelp({ guide = async () => ({}), pages = {}, problems = () => [], zone = () => "", nets = async () => [] } = {}) {
   const open = () => problems().filter((p) => p.level === "red" || p.level === "amber").sort((a, b) => (a.level === "red" ? 0 : 1) - (b.level === "red" ? 0 : 1));
   const to = (/** @type {any} */ p) => (String(p.fix?.href || "").startsWith("#/") ? p.fix.href.slice(2) : "");
@@ -102,7 +104,7 @@ export function createHelp({ guide = async () => ({}), pages = {}, problems = ()
     const net = !said && whole ? await named(t) : null;
     if (!said && whole) {
       if (net && !/\b(?:delete|remove|take down)\b.{0,30}\b(?:videos?|posts?|reels?)\b|(?:動画|投稿)を.{0,4}(?:消|削除)|\bbetter\b/i.test(t) && (STILL.test(t) || WRONG.test(t) || !HOW.test(t) && STANDS.test(t) && !/無料|料金|いくら/.test(t))) return DECIDED.test(t) ? decided(net.name) : network(net);
-      if (STILL.test(t) && !CLIPS.test(t) && !HOUR.test(t) && !/\b(?:twice|two times)\b|二回|2回|二重/i.test(t)) return still(await guide(), await unlinked(), PAST.test(t) && !/\b(?:nothing|why)\b|なぜ|どうして|なんで/i.test(t));
+      if (STILL.test(t) && !AWAY.test(t) && !CLIPS.test(t) && !HOUR.test(t) && !/\b(?:twice|two times)\b|二回|2回|二重/i.test(t)) return still(await guide(), await unlinked(), PAST.test(t) && !/\b(?:nothing|why)\b|なぜ|どうして|なんで/i.test(t));
       if (NEXT.test(t) && !HOW.test(t)) { const g = await guide(); return next(g) || still(g, await unlinked()); }
       if (LOST.test(t)) return now(await guide());
     }

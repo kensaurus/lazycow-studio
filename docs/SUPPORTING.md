@@ -23,7 +23,7 @@ If you give a name at checkout, it goes into [SUPPORTERS.md](SUPPORTERS.md) with
 | [**Backer**](https://buy.stripe.com/00w00l2Ao0LecqQb26bII0f) | ¥1,500 / $10 a month | Everything in Supporter. Your bug reports and feature requests are looked at first, with a reply within 3 business days. A vote on what is built next each month. |
 | [**Sponsor**](https://buy.stripe.com/6oU6oJ3Es2TmduUgmqbII0g) | ¥5,000 / $35 a month | Everything in Backer. Your logo and link in the README and the studio's About window ("Sponsored by"). One feature request a quarter goes to the top of the queue. |
 
-Checkout shows the price in your currency and adds tax where it applies.
+Checkout shows the whole amount in your currency before you pay.
 
 ### How the benefits work
 

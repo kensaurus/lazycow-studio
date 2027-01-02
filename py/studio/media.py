@@ -39,6 +39,8 @@ STILL = PHOTO | {".png", ".webp"}
 # What a footage file may be to ffmpeg. Never a playlist (DASH, HLS, concat): those name other files, and one called
 # IMG_2041.mp4 made Windows open a share on a stranger's computer (security review 24 Dec 2026).
 FOOTAGE_FORMATS = ["-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,mpeg,mpegvideo,avi,mxf"]
+# A recorded or generated voice: the sound files people have, and sound taken from a video.
+SOUND_FORMATS = ["-format_whitelist", "wav,w64,mp3,flac,ogg,aac,caf,aiff,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm"]
 _PLAYLIST = re.compile(rb"<MPD|<SmoothStreamingMedia|#EXTM3U|ffconcat", re.I)
 
 

@@ -26,6 +26,7 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 - **What it does:** you give it a folder of phone videos. It finds the good moments and makes short videos with words and music.
 - **What you do:** watch each one, and press **Approve** or **Reject**. Nothing goes out before that.
 - **What it costs:** nothing, for you and for a company of up to 3 people ([larger ones](#licence)). It runs on your own computer, and you need no account.
+- **How finished it is:** a public beta. We use it every day, and each version is installed and tested on Windows, Mac and Linux. Few people outside have used it so far, so expect small faults, and [tell us](https://github.com/kensaurus/lazycow-studio/issues).
 - **What it takes:** 10 to 30 minutes to set up, once. After that, about ten minutes a week.
 
 ## Which one are you?
@@ -87,8 +88,8 @@ Short films with a voice and subtitles. Press a picture. [All of them on one pag
    - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. Windows has not seen this file before. [Read every line of it](scripts/bootstrap/windows.ps1). No **Run anyway** there? This Windows opens only programs it already knows, often at a school or a company. Use another computer for now.
    - Mac: open **Start Lazycow.command**; the first time macOS stops it. Press **Done** (not Move to Trash). Within an hour, open **System Settings › Privacy & Security**, scroll down, and press **Open Anyway**. It asks for your Mac's password.
    - Linux: right-click **Start Lazycow.sh › Run as a Program** (or `bash "Start Lazycow.sh"` in a terminal).
-3. Press **Set it up**, and leave it. It asks nothing. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then the studio opens by itself.
-   - Mac and Linux: a window full of writing opens. That is normal. Press Enter at each question.
+3. Press **Set it up**, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then the studio opens by itself.
+   - Mac and Linux: a window full of writing opens. That is normal. It asks a few things; press Enter to take the suggestion.
 4. A blank page asks what you do. Say it in one sentence, and [your studio builds itself](#say-it-in-one-sentence-and-it-sets-itself-up). Or press **Skip**.
 
 If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).

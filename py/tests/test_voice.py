@@ -92,3 +92,19 @@ def test_a_silent_recording_is_refused(tmp_path):
     with pytest.raises(ValueError, match="no sound in it"):
         voice.keep(tmp_path / "voice", "Hello", _wav(tmp_path / "in.wav", "anullsrc=r=48000:cl=mono"))
     assert not list((tmp_path / "voice").glob("own-*"))
+
+
+def test_a_voice_file_that_is_really_a_playlist_is_refused(tmp_path):
+    """A playlist names other files. One called voice.wav must not make the studio read them (as media.FOOTAGE_FORMATS for videos)."""
+    import wave
+
+    from studio import voice
+
+    good = tmp_path / "good.wav"
+    with wave.open(str(good), "wb") as w:
+        w.setparams((1, 2, 48000, 0, "NONE", ""))
+        w.writeframes(b"".join(int(9000 * ((i // 60) % 2 * 2 - 1)).to_bytes(2, "little", signed=True) for i in range(48000)))
+    assert voice._clean(good, tmp_path / "out.wav")
+    trick = tmp_path / "voice.wav"
+    trick.write_text(f"ffconcat version 1.0\nfile '{good.name}'\n", encoding="utf-8")
+    assert not voice._clean(trick, tmp_path / "stolen.wav") and not (tmp_path / "stolen.wav").exists()

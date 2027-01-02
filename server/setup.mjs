@@ -28,7 +28,7 @@ export const SETTINGS = {
   "project.hashtags": { group: "project", type: "tags", max: 8, what: T("Hashtags", "ハッシュタグ"), does: { en: "Hashtags of the project's own, under every post. Two or three are enough." } },
   "project.place": { group: "project", type: "place", what: T("Home place", "拠点の場所"), does: { en: "Where footage must have been filmed to be used: {lat, lon, radiusKm}. Leave it alone unless the person's library holds footage from other places too; null uses everything." } },
   "project.banned": { group: "project", type: "words", max: 200, what: T("Words never used", "使わない言葉"), does: { en: "Words that may never be in a video or a post. The whole list: what is left out is allowed again." } },
-  "project.noPrices": { group: "project", type: "switch", what: T("No prices in videos", "動画に値段を出さない"), does: { en: "true: a line with a price is refused." } },
+  "project.noPrices": { group: "project", type: "switch", what: T("Prices in videos", "動画の中の値段"), does: { en: "true: a line with a price is refused." } },
   "project.timezone": { group: "project", type: "timezone", last: true, what: T("Time zone", "時間帯"), does: { en: "The viewers' time zone, such as Europe/Paris. Posting times follow it. The studio restarts by itself." } },
   "page.level": { group: "project", type: "choice", of: ["simple", "full"], what: T("Tools shown", "表示する道具"), does: { en: "simple: the few pages most people need. full: every tool." } },
   networks: { group: "post", type: "networks", what: T("Networks used", "使うSNS"), does: { en: "The networks this project makes and books posts for: the whole list. Turning one on signs in nowhere; the person does that." } },

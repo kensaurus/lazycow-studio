@@ -256,6 +256,53 @@ paths:
           content: { application/json: { schema: { type: object, properties: { stopping: { type: boolean } } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /api/places:
+    get:
+      tags: [System]
+      operationId: getPlaces
+      summary: Where this studio's files lie on this computer, and every folder there is to delete when Lazycow goes.
+      responses:
+        "200":
+          description: The folders. Nothing is changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  how: { type: string, enum: [setup, clone, store], description: How this studio was installed. }
+                  here: { type: boolean, description: "false when the page is open on another device: a folder cannot be opened from there." }
+                  folders: { type: array, items: { type: object, properties: { id: { type: string, enum: [videos, data, backups, footage, program] }, path: { type: string }, there: { type: boolean } } } }
+                  remove: { type: array, items: { type: string } }
+  /api/places/open:
+    post:
+      tags: [System]
+      operationId: openPlace
+      summary: Show one of the folders of /api/places in the computer's own file window.
+      description: Only a person's press on the page, on the computer Lazycow runs on, is accepted.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, enum: [videos, data, backups, footage, program] } } } } }
+      responses:
+        "200":
+          description: The window was asked for.
+          content: { application/json: { schema: { type: object, properties: { opened: { type: string } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/newer-data/use:
+    post:
+      tags: [System]
+      operationId: useOlderStudio
+      summary: Go on with this older Lazycow on a project that a newer one used last.
+      description: While /api/health has newerData, nothing is posted, booked or made by itself. This makes a backup, remembers the choice for this version and restarts. Only a person's press on the page is accepted.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The backup is made, and the studio restarts.
+          content: { application/json: { schema: { type: object, properties: { restarting: { type: boolean }, from: { type: string } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/update:
     post:
       tags: [System]
@@ -1964,7 +2011,7 @@ paths:
     post:
       tags: [Editing]
       operationId: vetoAsset
-      summary: Mark a clip that automatically made reels never pick again (or lift the mark).
+      summary: Mark a clip that automatically made reels never pick again (or lift the mark), or let one in that was taken for filler.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -1976,6 +2023,7 @@ paths:
               properties:
                 id: { type: integer }
                 "on": { type: boolean, default: true }
+                keep: { type: boolean, description: "true: use this clip although it looks like filler (ground, blur). The mark for never is lifted. false: back to the studio's own guess. With keep, the field on is not read." }
                 note: { type: string, maxLength: 200 }
       responses:
         "200":
@@ -1987,6 +2035,7 @@ paths:
                 properties:
                   id: { type: integer }
                   vetoed: { type: boolean }
+                  kept: { type: boolean }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/cover:
     post:
@@ -8397,7 +8446,7 @@ paths:
               properties:
                 id: { type: string }
                 whenIdle: { type: boolean, description: Wait for running jobs instead of refusing (the page sends true). }
-                after: { type: string, enum: [one, all], default: one, description: "What the wait is for: the video being made, or every video in the line. Sent again while a switch waits, it changes the choice." }
+                after: { type: string, enum: [one, all, now], default: one, description: "now (only while the sample project is open) opens the other one at once: a render is put back in its line and starts again when the sample is open. Otherwise: What the wait is for: the video being made, or every video in the line. Sent again while a switch waits, it changes the choice." }
                 there: { type: boolean, description: In a pinned studio, open the project in the main studio on this computer. }
                 cancel: { type: boolean, description: Drop a switch that is waiting. }
       responses:
@@ -9145,6 +9194,7 @@ components:
         lines: { type: array, maxItems: 6, items: { type: string } }
         seconds: { type: integer }
         eta: { type: [integer, "null"], description: Seconds left, from this machine's history. }
+        look: { type: string, description: "A build on its way: the upright picture, whole but without its music, to look at before the rest is ready." }
         cancellable: { type: boolean }
         place: { type: object, additionalProperties: true, description: "Why it stands there: why (asked | resumed | again | booked | line), at, network, says [en, ja]" }
     DraftRow:

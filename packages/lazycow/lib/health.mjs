@@ -81,10 +81,12 @@ export function whichSync(exe, { path = process.env.PATH || process.env.Path || 
   return "";
 }
 
-/** `<exe> -version` output, or "" when it does not run. */
+/** `<exe> -version` output, "" when it does not run, null when it did not answer in time: it is there, the computer is
+    busy (2 Jan 2027: four videos at once, and the studio said "missing" and "too weak" until its next start). */
 export function runVersion(exe) {
   try {
     const r = spawnSync(exe, ["-version"], { encoding: "utf8", timeout: 8000, windowsHide: true });
+    if (/** @type {any} */ (r.error)?.code === "ETIMEDOUT") return null;
     return r.status === 0 ? r.stdout || "" : "";
   } catch { return ""; }
 }
@@ -119,8 +121,8 @@ export function resolveTool(name, { env = process.env, toolsDir = "", platform =
   }
   const onPath = which(exe);
   if (!onPath) return out(null, null);
-  const v = parseFfmpegVersion(run(onPath));
-  return remember(out(onPath, "path", { version: v?.text ?? null, tooOld: versionTooOld(v, min) }));
+  const said = run(onPath), v = parseFfmpegVersion(said);
+  return remember(out(onPath, "path", { version: v?.text ?? null, tooOld: said !== null && versionTooOld(v, min) }));
 }
 
 /* What resolveTool last said about each path, so systemFacts can tell a PATH ffmpeg from the tools folder's. */
@@ -161,7 +163,8 @@ export function ffmpegStatus(path, { run = runVersion } = {}) {
   if (hit && hit.stamp === stamp) return hit.result;
   const text = run(path);
   const v = parseFfmpegVersion(text);
-  const result = { found: !!text, version: v?.text ?? null, tooOld: !!text && versionTooOld(v) };
+  // Kept, also when it was too slow to say: asked again at every look, it would hold up the whole studio each time.
+  const result = { found: !!text || text === null, version: v?.text ?? null, tooOld: !!text && versionTooOld(v) };
   statusCache.set(path, { stamp, result });
   return result;
 }
@@ -206,7 +209,7 @@ export function folderBytes(dir, depth = 3) {
 export function probeEncoders(ffmpeg) {
   if (!ffmpeg || (/[\\/]/.test(ffmpeg) && !existsSync(ffmpeg))) return { ffmpeg: false, hardware: [] };
   const r = spawnSync(ffmpeg, ["-hide_banner", "-encoders"], { encoding: "utf8", timeout: 8000, windowsHide: true });
-  if (r.error) return { ffmpeg: false, hardware: [] };
+  if (r.error) return { ffmpeg: /** @type {any} */ (r.error).code === "ETIMEDOUT", hardware: [] };
   const text = r.stdout || "";
   const hardware = [["h264_nvenc", "NVIDIA"], ["h264_amf", "AMD"], ["h264_qsv", "Intel"], ["h264_videotoolbox", "Apple"]]
     .filter(([name]) => text.includes(name)).map(([, vendor]) => vendor);

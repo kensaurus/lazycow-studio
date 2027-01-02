@@ -78,7 +78,7 @@ function renderKeys() {
   const { all: allKeys, set: ready, known: keysKnown } = keyCount();
   const refused = allKeys.filter(([k]) => keySet(k) && keyRejected(k)).length, keyView = { all: allKeys, ready, refused, known: keysKnown };
   const chromeBody = () => chromeLinkCard() || (helperView ? `<section class="sheet st-card chromelink"><h2>${ico("link", "sm")}<span>${tr("ly_ks.t.chrome")}</span>${sdSign("none", tr("ly_ks.st.notused"))}</h2><p>${esc(tr("ly_ks.chromeoff"))}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${esc(tr("nav.accounts"))}</a></p></section>` : "");
-  const bodies = { general: () => everydayCard({ ...keyView, keysKnown, keyCount: allKeys.length, spent, caps }), keys: () => keysCards(keyView), blocks: aiBlocksCard, llm: ownLlmCard, fallback: fbCard, caps: () => capsCards(caps, spent), studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, anywhere: anywhereCard, connect: connectCard, about: aboutUsageCard };
+  const bodies = { general: () => everydayCard({ ...keyView, keysKnown, keyCount: allKeys.length, spent, caps }), keys: () => keysCards(keyView), blocks: aiBlocksCard, llm: ownLlmCard, fallback: fbCard, caps: () => capsCards(caps, spent), studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, anywhere: anywhereCard, connect: connectCard, files: filesCard, about: aboutUsageCard };
   const cur = KEYS_SECS.some((s) => s[0] === keysSec) ? keysSec : "general";
   // Every section's status shows in the side list, so each part's data is asked for now (its card asks when it is empty).
   for (const [id] of KEYS_SECS) if (id !== cur && ["blocks", "llm", "brand", "chrome", "fallback"].includes(id)) bodies[id]();
@@ -89,6 +89,7 @@ function renderKeys() {
     <div class="kset${KEYS_SECS.find((s) => s[0] === cur)[3] === "everyday" ? "" : " one"}">${KEYS_SECS.find((s) => s[0] === cur)[3] === "everyday" ? keysNav(cur, st) : ""}
       <div class="ks-body" role="region" aria-label="${esc(tr(KEYS_SECS.find((s) => s[0] === cur)[2]))}">${bodies[cur]() || `<div class="sheet st-wait" role="status"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>`}</div></div>`;
   ksFilter();
+  const nav = document.querySelector(".ks-nav"), now = nav?.querySelector("[aria-current]"); if (now && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 48;  // one row in a narrow window: the open part stays in sight
   if (typing) { const s = document.querySelector("[data-kssearch]"); s?.focus(); try { s?.setSelectionRange(typing[0], typing[1]); } catch { /* type=search */ } }
 }
 /* ---------- layout pass (18 Nov): Settings › General as a settings page — a side list of its sections, each with a
@@ -101,14 +102,14 @@ function renderKeys() {
 let keysSec = "general", keysQ = "";
 // [id, icon, title, group]
 const KEYS_SECS = [["general", "home", "uix.everyday", "everyday"], ["anywhere", "phone", "aw.title", "everyday"], ["studio", "sun", "ly_ks.t.studio", "everyday"], ["brand", "user", "ly_ks.t.brand", "everyday"],
-  ["chrome", "link", "ly_ks.t.chrome", "everyday"], ["google", "play", "ly_ks.t.google", "everyday"], ["about", "info", "uix.about", "everyday"],
+  ["chrome", "link", "ly_ks.t.chrome", "everyday"], ["google", "play", "ly_ks.t.google", "everyday"], ["files", "folder", "yf.t", "everyday"], ["about", "info", "uix.about", "everyday"],
   ["keys", "shield", "ly_ks.t.keys", "ai"], ["caps", "wave", "ly_ks.t.caps", "ai"], ["blocks", "layers", "ly_ks.t.blocks", "ai"], ["llm", "type", "ly_ks.t.llm", "ai"], ["fallback", "refresh", "ly_ks.t.fallback", "ai"],
   ["connect", "chat", "ly_ks.t.connect", "agent"]];
-const KEYS_ALIAS = { phone: "anywhere", remote: "anywhere", security: "anywhere", motion: "studio", theme: "studio", colours: "studio", colors: "studio", spend: "caps", limits: "caps", youtube: "google", project: "brand", claude: "connect", mcp: "connect", ai: "keys", everyday: "general", usage: "about", level: "general", tz: "general", language: "general" };
+const KEYS_ALIAS = { privacy: "files", remove: "files", uninstall: "files", help: "files", phone: "anywhere", remote: "anywhere", security: "anywhere", motion: "studio", theme: "studio", colours: "studio", colors: "studio", spend: "caps", limits: "caps", youtube: "google", project: "brand", claude: "connect", mcp: "connect", ai: "keys", everyday: "general", usage: "about", level: "general", tz: "general", language: "general" };
 const keysSecOf = (x) => (KEYS_SECS.some((s) => s[0] === x) ? x : KEYS_ALIAS[x] || "general");
 function ksStatus(id, x) {
   const L = (k, v) => tr(k, v);
-  if (id === "keys") return x.refused ? [L("ly_ks.st.refused", { n: x.refused }), "warn"] : [L("ly_ks.st.keys", { n: x.ready, m: x.keyCount || KEY_FIELDS.length }), x.ready ? (x.ready < (x.keyCount || 0) ? "warn" : "ok") : "warn"];
+  if (id === "keys") return x.refused ? [L("ly_ks.st.refused", { n: x.refused }), "warn"] : [L("ly_ks.st.keys", { n: x.ready, m: x.keyCount || KEY_FIELDS.length }), x.ready ? "ok" : ""];
   if (id === "blocks") return wfView?.capabilities ? [L("ly_ks.st.on", { n: WF_CAPS.filter((c) => wfView.capabilities[c]?.on).length, m: WF_CAPS.length }), ""] : ["–", ""];
   if (id === "llm") { const c = aiView?.ownLlm || llmPresets?.ownLlm; return c ? [L("ly_ks.st.llmon", { m: c.model }), "ok"] : [L("ly_ks.st.notset"), ""]; }
   if (id === "fallback") {
@@ -116,13 +117,14 @@ function ksStatus(id, x) {
     const down = (fbView.providers || []).filter((p) => p.state !== "ok").length;
     return fbView.settings?.on === false ? [L("ly_ks.st.off"), ""] : down ? [L("ly_ks.st.down", { n: down }), "warn"] : [L("ly_ks.st.allok"), "ok"];
   }
-  if (id === "caps") return aiView && !aiView.unavailable ? [tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) }), (x.spent.total ?? 0) >= (x.caps.total ?? 20) * 0.8 ? "warn" : ""] : ["–", ""];
+  if (id === "caps") return aiView && !aiView.unavailable ? [tr("uix.capv", { u: usd(x.spent.total ?? 0), c: usd(x.caps.total ?? 20) }), (x.spent.total ?? 0) >= (x.caps.total ?? 20) * 0.8 ? "warn" : ""] : ["–", ""];
   if (id === "studio") return [L("ly_ks.st.studio", { t: tr("d_th." + themePref()), m: tr("mo." + moPref()) }), ""];
   if (id === "brand") return [brandView ? brandView.name || "–" : "–", ""];
   if (id === "chrome") { if (!helperView) return ["–", ""]; const b = helperView.browser || {}; return b.mode !== "extension" ? [L("ly_ks.st.notused"), ""] : b.connected ? [L("ly_ks.st.linked"), "ok"] : [L("ly_ks.st.notlinked"), "warn"]; }
   if (id === "google") return yt.appInfo === undefined ? ["–", ""] : yt.connected ? [yt.channel?.title || L("ly_ks.st.linked"), "ok"] : [L(yt.appInfo?.set ? "ly_ks.st.notlinked" : "ly_ks.st.noapp"), "warn"];
   if (id === "anywhere") return awStatus();
   if (id === "connect") return [L("ly_ks.st.connect"), ""];
+  if (id === "files") return [L("yf.st"), "ok"];
   if (id === "general") return [`${tr(uiLevel === "full" ? "uix.st.full" : "uix.st.simple")} · ${lang === "ja" ? "日本語" : "English"}${AUD_TZ ? " · " + AUD_TZ.split("/").pop().replace(/_/g, " ") : ""}`, ""];
   if (id === "about") return [about?.version ? `v${about.version}` : "", ""];
   return ["", ""];
@@ -440,7 +442,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const netInfo = (n) => {
     const x = st[n], c = connections[n], next = ahead(n);
     const acct = x.who || c?.account || chanOf(n)?.account || "";
-    const status = x.group === "wait" ? ["", tr("sd.wait")] : x.group === "ready" ? (unseenNet(n) ? ["warn", tr("t43_acc.unseen")] : ["ok", tr("am.ready")]) : ["warn", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : x.how === "studio" ? "acc.st.connect" : "am.step")];
+    const status = x.group === "wait" ? ["", tr("sd.wait")] : x.group === "ready" ? (unseenNet(n) ? ["warn", tr("t43_acc.unseen")] : ["ok", tr(x.how === "hand" ? "acc.st.hand" : "am.ready")]) : ["warn", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : x.how === "studio" ? "acc.st.connect" : "am.step")];
     if (c?.error && !c.connected) status[0] = "bad";
     // What the check just found is said here too: "Ready" beside a check that names a problem was two answers to one question.
     const found = ncFound(n); if (x.group === "ready" && !x.expiring && found) status.splice(0, 2, found, tr(found === "bad" ? "nc.fix" : "nc.look"));
@@ -451,7 +453,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const fresh = (id) => !accMap.seen.has(id);
   const netNode = (o) => (i) => mapNode({ kcls: AM_HOW[o.x.how].cls, logo: netLogo(chOf(o.n)), name: o.name, status: o.status, i, fresh: fresh(o.n), on: accMap.node === o.n, attr: `data-accnode="${esc(o.n)}"`, controls: "amDetail",
     cls: ["ready", "wait"].includes(o.x.group) ? "" : "wire-dash", title: o.name,
-    nums: o.next.length ? `${ico("cal", "sm")} ${esc(whenText(o.next[0].at).replace(/ JST$/, ""))}` : `<span class="meta">${esc(known ? "–" : bookingsWait())}</span>`,
+    nums: o.next.length ? `${ico("cal", "sm")} ${esc(whenText(o.next[0].at).replace(/ JST$/, ""))}` : `<span class="meta">${esc(!known ? bookingsWait() : o.n === "instagram" && o.x.how === "hand" ? tr("jn_a.igshort") : "–")}</span>`,
     after: o.x.expiring ? "" : o.c?.until ? tr("am.ends", { d: day(o.c.until) }) : o.stories ? tr("jn_a.stories", { n: o.next.length, s: o.stories }) : o.next.length > 1 ? tr("am.booked", { n: o.next.length }) : "",
     label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : known ? tr("am.nonext") : bookingsWait()}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
   const howStatus = (g) => {
@@ -769,6 +771,7 @@ function drawAccounts() {
   const errBox = (msg) => msg ? `<div class="accerr" role="alert">${ico("alert", "sm")}<div><b>${tr("acc.errtitle")}</b><span>${esc(msg)}</span></div></div>` : "";
   /* The way that needs no keys: one big button that opens the network's own sign-in page. */
   const fbSetup = (id, c) => `<form class="accform" data-accsetup="${esc(id)}">
+        <p class="meta">${ico("phone", "sm")} ${esc(tr("acc.fb.orhand"))}</p>
         <label><span class="meta">${tr("acc.fb.appid")}</span><input name="app_id" inputmode="numeric" autocomplete="off" spellcheck="false" required placeholder="${esc(c.signin.fields?.[0]?.placeholder || "")}" value="${esc(signDraft[id] || "")}"></label>
         <label><span class="meta">${tr("acc.fb.secret")}</span><input name="app_secret" type="password" autocomplete="off" spellcheck="false" required></label>
         ${errBox(signErr[id + ":setup"])}
@@ -812,7 +815,7 @@ function drawAccounts() {
     // A checked account (a connection's own name) first, then the handle saved for this project (networks.json
     // "accounts"), the generic channels.json wording last: 24 Nov the TikTok card still read the old handle after the
     // move to the new handle, and Pinterest read the old board name.
-    const named = s.account || s.who || "";
+    const named = s.account || (lang === "ja" && s.whoJa) || s.who || "";
     const sub = x.who ? `${ico("check", "sm")} ${esc(x.who)}` : esc(named);
     return `<div class="row">${netLogo(n === "youtube" ? "youtube" : n, 28)}<div class="acname"><b>${esc(NET_NAME[n] || n)}</b><div class="meta" title="${esc(x.who || named)}">${sub}</div></div>${pillOf(n, x)}</div>`; };
   const pillOf = (n, x) => {

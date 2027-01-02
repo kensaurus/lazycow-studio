@@ -108,3 +108,9 @@ def test_ffmpeg_bin_prefers_the_tools_folder_over_any_path_ffmpeg(monkeypatch, t
     assert config.ffmpeg_bin() == tmp_path / exe
     monkeypatch.setenv("STUDIO_FFMPEG", str(tmp_path / "mine"))
     assert config.ffmpeg_bin() == tmp_path / "mine"
+
+
+def test_a_path_ffmpeg_that_is_too_busy_to_answer_is_not_called_old():
+    m, _ = _machine(on_path={"ffmpeg": "/usr/bin/ffmpeg"})
+    r = resolve_tool("ffmpeg", env={}, tools="/none", windows=False, **{**m, "run": lambda _p: None})
+    assert (r["path"], r["too_old"]) == ("/usr/bin/ffmpeg", False)

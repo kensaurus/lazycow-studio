@@ -365,13 +365,13 @@ function renderReview() {
       r.sameWords > 0 ? "" : `<span class="tag t-match">${tr("rv.unique")}</span>`].join("");
     // What asks for a look before Yes; the rest says how the reel came about (simple mode folds it, 22 Dec 2026).
     const check = [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<span class="tag t-unsure">${ico("user", "sm")}${tr("rv.faces", { n: r.faces })}</span>` : "",
-      lookChecks(r).length ? `<button type="button" class="tag t-unsure" data-wolook="${esc(r.slug)}" data-kind="open" title="${esc(lookChecks(r).map((c) => `${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")}${tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length })}</button>` : "",
+      woOffHtml(r) || lookChecks(r).length ? `${woOffHtml(r)}<button type="button" class="tag t-unsure" data-wolook="${esc(r.slug)}" data-kind="open" title="${esc(lookChecks(r).map((c) => `${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")}${tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length })}</button>` : "",
       r.sameWords > 0 ? `<span class="tag t-mismatch">${tr("w.same", { n: r.sameWords })}</span>` : ""].join("");
     const openBtn = one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn${fixFirst(r) && !rvFast(r.slug) ? " primary" : ""}" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr(fixFirst(r) && !rvFast(r.slug) ? "jn_r.fix" : "rv.open")}</a>`;  // first when the plan check says fix it, last otherwise
     const fast = fixFirst(r) && rvFast(r.slug) && r.status !== "approved";
     const slowBtn = `<button class="primary" data-rvslower="${esc(r.slug)}" title="${esc(tr("rv_p.slowertip"))}" data-kind="make">${ico("clock", "sm")}${esc(tr("rv_p.slower"))}</button>`;
     const how = `${scoreMap?.[r.slug] && !fixFirst(r) ? vzScore(scoreMap[r.slug]) : ""}${tdWhyChip(r.slug)}`;
-    const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}&v=${r.updated || 0}" controls autoplay playsinline></video>`
+    const video = ready && revPlay === r.slug ? `<video class="rvvid" aria-label="${esc(reelName(r.slug))}" src="${file(m.outputs["9x16"])}&v=${r.updated || 0}" controls autoplay playsinline></video>`
       : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 720) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
     return `<article class="rvrow rvfocus panel" data-of="${esc(r.slug)}|${r.updated || 0}" aria-label="${esc(reelName(r.slug))}">${video}
       <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${uiLevel === "simple" || fixFirst(r) ? "" : scoreBadge(r.slug, true)}<span class="meta">${rvMeta(r)}</span></div>
@@ -478,7 +478,7 @@ function tdCut(made) {
    places left empty because no approved line suited the shots under them. */
 function tdKind(made) {
   const k = made?.kind; if (!k && !made?.leftOut) return "";
-  const parts = (k?.fellBack || []).map((p) => tr(`td_kind.p.${p}`)).join(lang === "ja" ? "・" : ", ");
+  const parts = [...new Set(k?.fellBack || [])].map((p) => tr(`td_kind.p.${p}`)).join(lang === "ja" ? "・" : ", ");
   return [k?.video ? (lang === "ja" ? k.video.ja : k.video.en) : "", k ? (lang === "ja" ? k.wordsJa || k.words : k.words) : "", parts ? tr("td_kind.fb", { p: parts }) : "",
     made.leftOut ? tr("td_kind.left", { n: made.leftOut }) : ""].filter(Boolean).join(" · ");
 }

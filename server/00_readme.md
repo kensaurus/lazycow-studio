@@ -42,6 +42,8 @@
   - A variable that changes is never handed over as a value (the copy would go stale): it lives in the one file that uses it, or is read through a getter (`state` in `posts`).
   - Still in `review.mjs`: the page and its files, health, restart, cancel, `/api/ui`, config, jobs, events, overview, and approve / consent / reject / re-roll, which is asked last because it matches every other POST. Restart and `/api/ui` write variables the server's timers and views read.
 - `bring-home.mjs`: an install from before 0.70 kept its first project's reels beside the code. They move to the data folder once, when the studio starts.
+- `data-age.mjs`: the version that last wrote this project's data. An older program that opens newer data backs it up, says so in red and posts nothing until a person decides (POST `/api/newer-data/use`).
+- `places.mjs`: the folders of Settings › Your files (`/api/places`), what to delete when Lazycow goes, and opening one of them on this computer (page part `ui/js/89-files.js`).
 - `shelf.mjs`: where a reel's cut clips lie. `public/mezz` is shared by every project of this program, so a project other than the main one puts a short mark before each reel's name (`py/studio/config.py` `shelf`); at start its earlier folders move under that mark.
 - `sample.mjs`: the sample cafe behind **Try it with a sample cafe** (POST `/api/workspaces/sample`): ten photos of `examples/sample-cafe` become ten moving clips in a project of their own with every network off.
 - `assistant.mjs`, `routes/assistant.mjs`: Make › Assistant (`ui/js/52-assistant.js`, `docs/assistant.md`). Starts the person's own Claude Code with a brief and a short list of MCP tools, reads its steps, and keeps the last 20 jobs in `DATA/assistant.json`.

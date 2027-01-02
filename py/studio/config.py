@@ -277,9 +277,11 @@ def resolve_tool(name: str, env: dict | None = None, tools: Path | str | None = 
     exists = exists or (lambda p: Path(p).is_file())
     which = which or shutil.which
 
-    def version_of(path: str) -> str:
+    def version_of(path: str) -> str | None:
         try:
             return subprocess.run([path, "-version"], capture_output=True, text=True, timeout=8).stdout or ""
+        except subprocess.TimeoutExpired:
+            return None  # it is there; the computer is too busy to answer, which says nothing about its age
         except (OSError, subprocess.SubprocessError):
             return ""
 
@@ -290,14 +292,15 @@ def resolve_tool(name: str, env: dict | None = None, tools: Path | str | None = 
     local = str(tools / exe)
     for path, source in ((chosen, "env"), (local, "tools")):
         if path and (source == "env" or exists(path)):
-            parsed = parse_ffmpeg_version(run(path))
+            parsed = parse_ffmpeg_version(run(path) or "")
             return {**out, "path": path, "source": source, "version": parsed[2] if parsed else None,
                     "too_old": bool(parsed) and parsed[:2] < tuple(minimum)}
     found = which(exe) or which(name)
     if not found:
         return out
-    parsed = parse_ffmpeg_version(run(found))
-    too_old = parsed is None or parsed[:2] < tuple(minimum)
+    said = run(found)
+    parsed = parse_ffmpeg_version(said or "")
+    too_old = said is not None and (parsed is None or parsed[:2] < tuple(minimum))
     return {**out, "path": found, "source": "path", "version": parsed[2] if parsed else None, "too_old": too_old}
 
 

@@ -131,7 +131,7 @@
     {
       "id": "day-here",
       "any": true,
-      "kind": { "en": "Any place: a day here", "ja": "どんな場所でも：ここの一日" },
+      "kind": { "en": "Anything: a day here", "ja": "なんでも：ここの一日" },
       "about": { "en": "Morning to evening, in a few shots.", "ja": "朝から夕方まで、いくつかのカットで。" },
       "icon": "sun",
       "theme": {
@@ -151,7 +151,7 @@
     {
       "id": "how-made",
       "any": true,
-      "kind": { "en": "Any place: how it is made", "ja": "どんな場所でも：できるまで" },
+      "kind": { "en": "Anything: how it is made", "ja": "なんでも：できるまで" },
       "about": { "en": "The work behind what you make.", "ja": "つくるものの裏側の仕事。" },
       "icon": "scissors",
       "theme": {
@@ -171,7 +171,7 @@
     {
       "id": "come-visit",
       "any": true,
-      "kind": { "en": "Any place: come and visit", "ja": "どんな場所でも：来てください" },
+      "kind": { "en": "Anything: come and visit", "ja": "なんでも：来てください" },
       "about": { "en": "The way here, the door, inside.", "ja": "ここまでの道、入口、中の様子。" },
       "icon": "pin",
       "theme": {

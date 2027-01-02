@@ -423,3 +423,60 @@ test("a script's fields: words typed right after a click into the next one are k
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("the keyboard alone: its place is kept, never on another video's Approve; page keys scroll, and a window holds Tab and gives the focus back", async (t) => {
+  if (!browser) return t.skip(why);
+  const stubs = returning(); stubs["/api/overview"].reels = ["kumo-1", "kumo-2"].map((s) => reel(s, "rendered"));
+  const { ctx, page, errors } = await open({ width: 640, height: 450, stubs });
+  await page.goto(`${base}/#/review`);
+  await page.locator("[data-revok]").first().waitFor();
+  const at = () => page.evaluate(() => { const a = document.activeElement; return a === document.body ? "body" : a.dataset.revok ? "approve" : a.id || a.tagName; });
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("End");
+  await page.waitForFunction(() => document.querySelector("#home").scrollTop > 0);
+  await page.evaluate(() => { window.renderHome = () => {}; });  // the page stands still, so only what this test takes away is gone
+  // The button under the keyboard is gone for good; the next video's Approve looks the same.
+  await page.evaluate(() => { const b = document.querySelector("[data-revok]"), next = b.cloneNode(true); next.dataset.revok = "kumo-other"; b.focus(); b.replaceWith(next); });
+  await page.waitForFunction(() => document.activeElement?.id === "home");
+  // A link with no id and no data is found again by what it is.
+  const kept = await page.evaluate(async () => {
+    const a = Object.assign(document.createElement("a"), { href: "#/learn", textContent: "Look" }), home = document.querySelector("#home");
+    home.append(a); a.focus(); const b = a.cloneNode(true); a.replaceWith(b);
+    await new Promise((ok) => setTimeout(ok, 700)); return document.activeElement === b;
+  });
+  assert.equal(kept, true);
+  await page.locator("#moreBtn").focus(); await page.keyboard.press("Enter"); await page.locator("#moreMenu [role=menuitem]").first().waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(await page.evaluate(() => moreOpen), false);
+  assert.notEqual(await at(), "body");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("after a yes the keyboard never stands on the yes of the next video, nor on any button that acts and does not say for what", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning() });
+  await page.goto(`${base}/#/posting`); await page.locator("#home").waitFor();
+  const buttons = await page.evaluate(() => {
+    BY.list = [{ slug: "kumo-1", posts: [] }, { slug: "kumo-2", posts: [] }]; return BY.list.map((x) => byAct(x));
+  }).catch(() => []);
+  for (const [i, html] of buttons.entries()) if (/data-by(yes|agreed)/.test(html)) assert.match(html, new RegExp(`data-by(yes|agreed)="kumo-${i + 1}"`));
+  await page.evaluate(() => { window.renderHome = () => {}; });
+  for (const kind of ["do", "send", "make", "ai", "drop"]) {
+    await page.keyboard.press("Shift");
+    await page.evaluate((k) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: "Yes" }); b.dataset.yes = "1"; b.dataset.kind = k;
+      document.querySelector("#home").append(b); b.focus(); const next = b.cloneNode(true); next.id = ""; next.className = "next"; b.replaceWith(next);
+    }, kind);
+    await page.waitForFunction(() => document.activeElement?.id === "home");
+    await page.evaluate(() => document.querySelector("#home .next").remove());
+  }
+  // In an open window the keyboard rests on the window, not on its first button.
+  await page.evaluate(() => {
+    const d = document.createElement("dialog"); d.id = "probeBox"; d.innerHTML = '<button type="button" data-kind="send">Send it</button><button type="button" id="gone">Look</button>';
+    document.body.append(d); d.showModal(); document.getElementById("gone").focus(); document.getElementById("gone").remove();
+  });
+  await page.waitForFunction(() => document.activeElement?.id === "probeBox");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

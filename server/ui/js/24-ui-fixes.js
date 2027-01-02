@@ -44,3 +44,15 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-palabout]")) return;
   palClose(); openAbout();
 });
+
+/* Back with a window open closes the window, and the page stays where the browser allows it (Chrome, Edge): the page changed behind it and the window stayed (2 Jan 2027). The studio's
+   own questions ("leave without saving?") stay: they are asked because of that step back. */
+window.navigation?.addEventListener("navigate", (e) => {
+  if (e.navigationType !== "traverse") return;
+  const open = [.../** @type {NodeListOf<HTMLDialogElement>} */ (document.querySelectorAll("dialog[open]:not(.ask)"))], old = [...document.querySelectorAll(".modal.on")];
+  if (!open.length && !old.length && !wsPanel) return;
+  if (e.cancelable) e.preventDefault();
+  for (const d of open) d.close();
+  if (wsPanel) { wsPanel = false; paintWs(); }  // the list of projects
+  for (const d of old) if (d.id === "themeModal") closeThemeEditor(); else d.classList.remove("on");
+});

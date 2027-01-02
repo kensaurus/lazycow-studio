@@ -134,6 +134,9 @@ async function mkUseStory(id) {
   const s = (MK.stories || []).find((x) => x.id === id);
   if (!s || MK.busy) return;
   MK.busy = id; renderHome(true);
+  // Pressed again: the theme that is there, not a second one with the same name (2 Jan 2027: "day-here" and "day-here-2").
+  const have = Object.keys(themes || {}).find((k) => (k === s.id || /^-\d+$/.test(k.slice(s.id.length))) && k.startsWith(s.id));
+  if (have) { try { await mkTheme(have); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); } MK.busy = null; return void renderHome(true); }
   let key = s.id;
   for (let n = 2; themes && themes[key]; n++) key = `${s.id.slice(0, 20)}-${n}`;
   try {

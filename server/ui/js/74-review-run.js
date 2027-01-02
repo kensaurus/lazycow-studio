@@ -79,7 +79,7 @@ function rrHold(slug, act, body) {
   r.status = RR.over.get(slug);
   if (act === "approve") aliveFly(pic, "post");
   if (revPlay === slug) revPlay = "";
-  renderHome(true); paintReelCount();
+  renderHome(true); paintReelCount(); $("#home").scrollTop = 0;  // what comes next starts at its top: in a low window only a dark picture was in sight
   toast(`${ico(act === "approve" ? "check" : "x", "sm")} ${esc(tr(act === "approve" ? "rr.yes" : "rr.no", { s: reelName(slug) }))} <button type="button" class="linkbtn" data-rrundo="1" data-kind="quiet">${esc(tr("rr.undo"))} (U)</button>`, RR_HOLD);
 }
 function rrUndo() {

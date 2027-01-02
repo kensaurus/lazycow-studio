@@ -67,7 +67,7 @@ test("Ctrl K finds a place by its new name, its old name and a plain word", asyn
   const places = new Function("tr", `${ks.match(/const KEYS_SECS = \[[\s\S]*?\]\];/)[0]}\n${src.match(/const JN_FOOT = [\s\S]*?\]\];/)[0]}\n${src.match(/const JN_SETS = \{[\s\S]*?\};/)[0]}\n${src.match(/function jnPlaces[\s\S]*?\n\}/)[0].replace(/\r/g, "")} return jnPlaces();`)((k) => k);
   const to = (q) => [...Object.entries(words).filter(([, w]) => w.includes(q)).map(([id]) => id), ...places.filter((p) => p[5].includes(q)).map((p) => p[4])];
   for (const [q, id] of [["mcp", "connect"], ["token", "connect"], ["fresh footage", "#/footage/health"], ["seen again", "#/footage/seen"], ["activity log", "log"], ["ai blocks", "#/keys/blocks"], ["spend", "#/keys/caps"]]) assert.ok(to(q).includes(id), q);
-  assert.equal(places.filter((p) => p[4].startsWith("#/keys/")).length, 11, "every settings section but Claude & API, which has its own entry");
+  assert.equal(places.filter((p) => p[4].startsWith("#/keys/")).length, 12, "every settings section but Claude & API, which has its own entry");
 });
 
 test("a page opened from the menu starts at its top; Back returns to where you were", () => {

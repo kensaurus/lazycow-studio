@@ -13,3 +13,9 @@
 .wo-easy { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; background: var(--panel); color: var(--text); padding: 16px 18px; margin: 0 0 14px; border-left: 4px solid var(--larch); }
 .wo-easy > div { flex: 1 1 40ch; } .wo-easy h2 { margin: 0 0 4px; } .wo-easy p { margin: 0; max-width: 70ch; }
 .acr-panel .accform > p { grid-column: 1 / -1; max-width: 80ch; }
+/* The clips that are left out, each with its picture, why, and the way back in. */
+#home .wo-who { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; width: 100%; } #home .wo-who li { min-width: 0; padding: 0; display: grid; grid-template-rows: 96px auto auto; background: var(--flat); color: var(--ink); border-radius: var(--r); overflow: hidden; } .wo-who img, .wo-who .vz-nopic { width: 100%; height: 96px; object-fit: cover; } .wo-who span:not(.vz-nopic) { display: flex; align-items: center; gap: 6px; padding: 7px 9px; font: 600 13px/1.3 var(--ui); } #home .wo-who button { margin: 0 6px 6px; min-height: 40px; justify-content: center; }
+.wo-det { margin-top: 8px; } .wo-det > summary { cursor: pointer; min-height: 32px; font: 600 14px/32px var(--ui); } .wo-det .wo-who { margin: 8px 0 0; }
+/* The words may not fit the pictures: said beside the video, with what to do (80-way-on.js woOffHtml). */
+.wo-off { margin: 12px 0; padding: 12px 14px; background: var(--card, #fff); color: var(--ink); border-left: 6px solid var(--warn, #b45309); border-radius: var(--r); max-width: 640px; }
+.wo-off p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; } .wo-off p svg { vertical-align: -3px; margin-right: 4px; } .wo-off .row { gap: 8px; }

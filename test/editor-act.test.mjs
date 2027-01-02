@@ -12,14 +12,19 @@ import { readFileSync } from "node:fs";
 const src = readFileSync(new URL("../server/ui/js/18-editor.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const code = src.slice(src.indexOf("const ACT_BUTTONS"), src.indexOf('$("#approve").onclick'));
 
-function page({ loadOverview = async () => {}, api = async () => ({ slug: "a" }) } = {}) {
-  const buttons = {}, went = [], location = { hash: "#/reel/a" };
+function page({ loadOverview = async () => {}, api = async () => ({ slug: "a" }), dirty = false } = {}) {
+  const buttons = {}, went = [], drafts = [], location = { hash: "#/reel/a" };
   const $ = (id) => (buttons[id] ||= { disabled: false, toggleAttribute() {} });
   const needsReview = () => [{ slug: "a" }, { slug: "b" }];
-  const act = new Function("$", "reel", "post", "api", "toast", "ico", "esc", "renderStatus", "loadOverview", "needsReview", "go", "location", "askText", "tr",
-    `${code}\nreturn act;`)($, { slug: "a" }, async () => "ok", api, () => {}, () => "", String, () => {}, loadOverview, needsReview, (s) => went.push(s), location, async () => "why", (k) => k);
-  return { act, went, location, locked: () => ["consent", "reject", "approve"].some((b) => $("#" + b).disabled) };
+  const act = new Function("$", "reel", "post", "api", "toast", "ico", "esc", "renderStatus", "loadOverview", "needsReview", "go", "location", "askText", "tr", "edit", "saved", "isDirty", "letGo", "clearDraft",
+    `${code}\nreturn act;`)($, { slug: "a" }, async () => "ok", api, () => {}, () => "", String, () => {}, loadOverview, needsReview, (s) => went.push(s), location, async () => "why", (k) => k, { slug: "a" }, "", () => dirty, () => drafts.push("kept"), () => drafts.push("dropped"));
+  return { act, went, drafts, location, locked: () => ["consent", "reject", "approve"].some((b) => $("#" + b).disabled) };
 }
+test("words typed and not saved stay as a draft when the video is rejected; an approved one leaves none", async () => {
+  const no = page({ dirty: true }); await no.act("reject"); assert.deepEqual(no.drafts, ["kept"]);
+  const yes = page(); await yes.act("approve"); assert.deepEqual(yes.drafts, ["dropped"]);
+});
+
 const settle = () => new Promise((r) => setImmediate(r));
 
 test("approve goes on to the next waiting reel, never back to the one just approved", async () => {

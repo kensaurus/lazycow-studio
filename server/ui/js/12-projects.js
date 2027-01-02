@@ -10,6 +10,20 @@ async function loadWorkspaces() {
   if (first && wsView) wsOpened();
 }
 /** The project they waited for is open: say so, and what became of the videos that were left in the line. */
+function wsLeftHtml() {
+  let was = null; try { was = JSON.parse(lsGet("lc.left", "null")); } catch { /* not ours */ }
+  if (!was?.id || !wsView?.list?.some((x) => x.id === was.id)) return "";
+  if (was.id === wsView.running) { lsSet("lc.left", "null"); return ""; }
+  return `<div class="notice ws-left" role="status">${ico("film", "sm")}<span>${esc(tr(was.half ? "ws.lefthalf" : "ws.left", was))}</span><button type="button" class="btn" data-wsleft="${esc(was.id)}" data-kind="open">${esc(tr(was.half ? "ws.lefton" : "ws.leftgo"))}</button><button type="button" class="icon" data-wsleft="" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-wsleft]"); if (!b) return;
+  const id = b.dataset.wsleft, name = wsView?.list?.find((x) => x.id === id)?.name;
+  if (!id) { lsSet("lc.left", "null"); return void renderHome(true); }
+  try { await switchProject(id, name); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+});
+Object.assign(I18N.en, { "ws.left": "“{t}” is in your project “{p}”.", "ws.leftgo": "Go and watch it", "ws.lefthalf": "“{t}” is not finished. It goes on when you open “{p}” again.", "ws.lefton": "Go on with it" });
+Object.assign(I18N.ja, { "ws.left": "「{t}」は、プロジェクト「{p}」の中にあります。", "ws.leftgo": "見に行く", "ws.lefthalf": "「{t}」はまだできていません。「{p}」を開くと、続きから作ります。", "ws.lefton": "続きを作る" });
 function wsOpened() {
   let was = null;
   try { was = JSON.parse(sessionStorage.getItem("lc.ws.opened") || "null"); sessionStorage.removeItem("lc.ws.opened"); } catch { /* private window */ }
@@ -213,10 +227,16 @@ document.addEventListener("change", async (e) => {
 });
 /* Open another project: the server restarts on its folders (a few seconds); the page reloads once it answers again.
    The Switch button (or Create and open) is the decision, so no extra "are you sure": nothing is lost by switching. */
-async function switchProject(id, name) {
+/** Leaving the sample at once: its video is not lost. Being made: it goes on when that project is open. Made and not watched: where it is. */
+function wsLeaving() {
+  const from = wsView?.running || "main", mine = (overview?.reels || []).filter((x) => !x.house), r = mine.find(busyJob) || mine.find((x) => x.rendered && x.status === "rendered");
+  if (r) lsSet("lc.left", JSON.stringify({ id: from, p: wsView?.list?.find((x) => x.id === from)?.name || "", t: reelName(r.slug), ...(busyJob(r) ? { half: 1 } : {}) }));
+}
+async function switchProject(id, name, now = false) {
   if (wsView?.pinned && id !== wsView.pinned) return openInMain(id, name);
+  if (now) wsLeaving();
   // Renders or uploads still running: the studio switches by itself when they end (never cuts one off).
-  const r = await post("/api/workspaces/switch", { id, whenIdle: true });
+  const r = await post("/api/workspaces/switch", { id, whenIdle: true, ...(now ? { after: "now" } : {}) });
   if (r.waiting) {
     wsView = { ...wsView, ...r }; paintWs(); paintWsChip();
     $("#wsModal .wsopen")?.scrollIntoView({ block: "nearest" });
@@ -253,6 +273,9 @@ function waitForSwitch() {
     let v = null;
     try { v = await api("/api/workspaces"); } catch { /* restarting on the new project */ }
     if (v && v.running !== from) {
+      // The video it waited for stays in the project it was made in: said on Today until it is looked at (2 Jan 2027: it seemed deleted).
+      const made = wsView?.pending?.slug, r = made && overview?.reels.find((x) => x.slug === made);
+      if (r) lsSet("lc.left", JSON.stringify({ id: from, p: wsView?.list?.find((x) => x.id === from)?.name || "", t: reelName(made) }));
       try { sessionStorage.setItem("lc.ws.opened", JSON.stringify({ k: wsView?.pending?.paused || 0, p: wsView?.list?.find((x) => x.id === from)?.name || "" })); } catch { /* private window */ }
       location.href = "/#/"; location.reload(); return;
     }
@@ -280,7 +303,7 @@ document.addEventListener("submit", async (e) => {
     f.elements.name.focus(); f.elements.name.select();
   } finally { go.disabled = false; }
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && wsPanel) { wsPanel = false; paintWs(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && wsPanel) { wsPanel = false; paintWs(); document.getElementById("wsBtn")?.focus({ preventScroll: true }); } });
 // Esc closes the footage viewer and the folder picker, as it closes every other dialog.
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || wsPanel || pal || !atHome() || page !== "footage") return;
@@ -523,7 +546,7 @@ document.addEventListener("click", async (e) => {
   box.querySelector("[data-fpbody]").innerHTML = fpHtml(); clearInterval(fpTimer); if (!collect.error) fpTimer = setInterval(fpLook, 3000); else collect = null;
 });
 Object.assign(I18N.en, { "fp.btn": "From my phone", "fp.1": "Put the phone on the same Wi-Fi as this computer.", "fp.2": "Point the phone's camera at the square, and press the link that appears.", "fp.3": "Choose your videos on the phone and send them. They arrive here.", "fp.none": "Waiting for the first one", "fp.got1": "1 has arrived", "fp.got": "{n} have arrived", "fp.wait": "The studio could not open the way in from your phone. Close this and press the button again.", "fp.fire": "Windows may ask about the network the first time: press Allow. This way in closes by itself after three hours.", "fp.fire1": "Windows may ask about the network the first time: press Allow.", "fp.done": "Done" });
-Object.assign(I18N.ja, { "fp.btn": "スマホから", "fp.1": "スマホを、このパソコンと同じWi-Fiにつなぎます。", "fp.2": "スマホのカメラを四角い模様に向けて、出てきたリンクを押します。", "fp.3": "スマホで動画を選んで送ります。ここに届きます。", "fp.none": "最初の1本を待っています", "fp.got1": "1本届きました", "fp.got": "{n}本届きました", "fp.wait": "スマホからの入口を開けませんでした。閉じて、もう一度ボタンを押してください。", "fp.fire1": "初めてのとき、Windowsがネットワークについて聞くことがあります。「許可」を押してください。", "fp.fire": "初めてのとき、Windowsがネットワークについて聞くことがあります。「許可」を押してください。この入口は3時間で自動的に閉じます。", "fp.done": "できました" });
+Object.assign(I18N.ja, { "fp.btn": "スマホから", "fp.1": "スマホを、このパソコンと同じWi-Fiにつなぎます。", "fp.2": "スマホのカメラを四角い模様に向けて、出てきたリンクを押します。", "fp.3": "スマホで動画を選んで送ります。ここに届きます。", "fp.none": "最初の1本を待っています", "fp.got1": "1本届きました", "fp.got": "{n}本届きました", "fp.wait": "スマホからの入口を開けませんでした。閉じて、もう一度ボタンを押してください。", "fp.fire1": "初めてのとき、Windowsがネットワークについて聞くことがあります。「許可」を押してください。", "fp.fire": "初めてのとき、Windowsがネットワークについて聞くことがあります。「許可」を押してください。この入口は3時間で自動的に閉じます。", "fp.done": "閉じる" });
 /* Where footage comes from: every place the studio reads, what kind of place it is (a Google Drive folder synced by
    Drive for desktop, a folder on this PC, the studio's own inbox for Google Photos picks and the drop box, the Google
    Form's upload folder), how many files it holds and when it was last checked. Always open: this is the page's map. */

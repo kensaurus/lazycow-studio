@@ -136,6 +136,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/57-windows.css-->
 <!--ui:css/57-words.css-->
 <!--ui:css/58-post.css-->
+<!--ui:css/59-files.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -305,6 +306,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
     <symbol id="i-chev-u" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+    <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
     <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19.5" r="1"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
@@ -490,6 +492,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <label for="newSlug" data-t="et.nname">Name (lowercase, dashes)</label><input type="text" id="newSlug" placeholder="e.g. office-1107">
     <label for="newSince" data-t="et.nsince">Prefer footage taken since (optional)</label><input type="date" id="newSince">
     <label><input type="checkbox" id="newFaces"> <span data-t="et.nfaces">Allow people's faces (needs consent before approval)</span></label>
+    <p id="newSay" class="warnline" role="alert"></p>
     <div class="row" style="justify-content:flex-end;margin-top:14px">
       <button id="newCancel" data-kind="quiet"><svg class="i"><use href="#i-x"/></svg><span data-t="et.ncancel">Cancel</span></button>
       <button id="newGo" class="primary" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg><span data-t="et.ngo">Make the draft</span></button>
@@ -645,4 +648,6 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/87-windows.js-->
 <!--ui:js/87-words.js-->
 <!--ui:js/88-post.js-->
+<!--ui:js/89-files.js-->
+<!--ui:js/90-keyboard.js-->
 </script>

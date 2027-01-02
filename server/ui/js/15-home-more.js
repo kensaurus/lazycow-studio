@@ -40,7 +40,7 @@ function homeFoundHtml() {
   const n = foot.look?.new || 0, job = foot.job, reading = job?.status === "running" && job.kind === "watch";
   if (!n && !reading) return "";
   const where = (foot.look?.sources || []).filter((s) => s.new > 0).map((s) => srcName(s)).join(", ");
-  const progress = `${esc(job?.label || tr("fr.reading"))}${job?.of ? ` · ${job.done || 0}/${job.of}` : ""}`;
+  const progress = `${esc(job?.label ? jobLabel(job.label) : tr("fr.reading"))}${job?.of ? ` · ${job.done || 0}/${job.of}` : ""}`;
   return `<section class="hm-first hm-found" aria-labelledby="hmFoundT"><span class="hm-firstico" aria-hidden="true">${ico("layers")}</span>
     <div><h3 id="hmFoundT">${esc(reading ? tr("fr.foundreading") : tr(n === 1 ? "fr.found1" : "fr.found", { n }))}</h3>
       <p class="meta" role="status">${reading ? `${ico("clock", "sm")} ${progress}` : esc(tr("fr.foundsub", { w: where || tr("src.l.rootAny") }))}</p></div>
@@ -67,7 +67,7 @@ function homeInSampleHtml() {
 document.addEventListener("click", async (e) => {
   if (e.target.closest?.("#hmTryBack")) {
     const from = wsView?.list?.find((w) => w.id === lsGet("lc.tryfrom", "main")) || wsView?.list?.find((w) => w.main);  // the project the sample was opened from
-    try { await switchProject(from?.id || "main", from?.name || "Main"); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+    try { await switchProject(from?.id || "main", from?.name || "Main", true); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
     return;
   }
   if (!e.target.closest?.("#hmTry") || sampleBusy) return;
@@ -93,7 +93,7 @@ let homeNeedsLate = false;
 document.addEventListener("focusout", (e) => { if (homeNeedsLate && e.target.closest?.("#hmNeeds")) setTimeout(homeNeedsPaint, 0); });
 function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
-  const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span></div>${homeInSampleHtml()}`;
+  const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span></div>${homeInSampleHtml()}${wsLeftHtml()}`;
   if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
   if (cmView === null) { cmView = undefined; loadComments(); }  // somebody waiting for an answer is one of the things that need you
   loadToday(); loadFootHealth(); if (!board.at) loadJobs();
